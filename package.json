@@ -34,7 +34,7 @@
     "@tauri-apps/plugin-sql": "^2.6.0",
     "@tauri-apps/plugin-updater": "~2.14.1",
     "ai": "^7.0.156",
-    "i18next": "^26.5.11",
+    "i18next": "^27.2.11",
     "kokoro-js": "^1.2.1",
     "onnxruntime-web": "1.18.0",
     "react": "^19.3.1",
