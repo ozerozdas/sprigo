@@ -565,6 +565,20 @@ button.bubble:hover{border-color:var(--blue)}
 .mem-forget{align-self:flex-start;font-weight:800;color:var(--red)}
 .summary-card{text-align:left;align-content:start;cursor:pointer;font:inherit;color:inherit}
 .summary-card:hover{border-color:var(--blue)}
+/* Profile: the four numbers fit one row, and drop to 2x2 where a row would squeeze the labels. */
+.profile-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.profile-stat{padding:var(--s-3) var(--s-2);align-content:center;justify-items:center;text-align:center}
+.profile-stat-value{font-size:var(--fs-24);font-weight:900;line-height:1.15;overflow-wrap:anywhere}
+.profile-stat-label{font-size:var(--fs-12);font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+@media (max-width:560px){.profile-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Goal card: the small edit control and a text-sized report link keep the header quiet. */
+.goal-edit{width:36px;height:36px;color:var(--text-muted)}
+.goal-edit:hover,.goal-edit:focus-visible{background:var(--surface);color:var(--blue)}
+.goal-report{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 var(--s-2)}
+.goal-figure{font-size:var(--fs-24);font-weight:900;line-height:1.15;overflow-wrap:anywhere}
+.goal-figure span{font-size:var(--fs-13);font-weight:700;color:var(--text-muted)}
+.goal-edit-row>.select{flex:none;min-width:9.5rem}
+.goal-edit-row>.input{flex:1;min-width:9.5rem;width:auto}
 @media (max-width:560px){.profile-cards{grid-template-columns:1fr}}
 /* Phones: the garden button goes under the name, so the name and date keep the full width. */
 @media (max-width:767px){.profile-head{display:grid;grid-template-columns:auto 1fr;row-gap:var(--s-3)}.profile-head .avatar{grid-row:span 2}.profile-garden{justify-self:start}}
@@ -892,4 +906,24 @@ html[data-theme="dark"] .garden-hero{background:var(--btd)}
   .wrapped-top{width:100%;padding:0 var(--s-4)}
   .wrapped-stage{flex:0 0 auto;width:100%;height:auto;max-height:none;border-radius:0;box-shadow:none}
   .wrapped-actions{width:100%;padding:0 var(--s-4)}
+}
+
+/* ===== Native-app text selection: an app, not a web page =====
+   The shell is unselectable by default, so labels and numbers do not drag into a selection (or into a drop target);
+   only text whose point is to be read and copied opts back in. WKWebView (the Tauri shell on macOS) needs the
+   prefixed property as well as the standard one. */
+body{-webkit-user-select:none;user-select:none;cursor:default}
+img,svg{-webkit-user-drag:none}
+/* Text controls keep their native selection and the I-beam of an editor; other controls keep their own cursor. */
+input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text}
+textarea,[contenteditable],.input:not([type=color]){cursor:text}
+/* Diagnostics and code are copied verbatim. */
+pre,code,kbd,samp{-webkit-user-select:text;user-select:text;cursor:text}
+/* Reading and copying surfaces, by existing class; `.selectable` marks one that has no stable class of its own.
+   :where() has zero specificity, so a button's own `cursor:pointer` still wins and a selectable card or chip
+   continues to read as a control. */
+:where(.selectable,.bubble,.chat,.call-transcript,.call-line,.call-fix,.guide,.guide-word,.grammar-unit,
+  .word-chip,.word-card,.mem-list,.mem-item,.sheet-wide,.boot-error .card,
+  .lesson-overlay .card,.lesson-overlay .ex-title,.lesson-overlay .ex-sub){
+  -webkit-user-select:text;user-select:text;cursor:text;
 }
