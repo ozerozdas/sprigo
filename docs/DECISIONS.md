@@ -114,6 +114,7 @@ Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - "Coming soon" in v1 · local Whisper (whisper.cpp) · provider STT
 - Decision: "coming soon" in v1
 - **Later:** local whisper.cpp with the model bundled in the app (no separate service; `whisper-rs` + Metal, `ggml-base-q5_1`). Deepgram is an optional cloud alternative.
+- **Now:** any OpenAI-compatible `/v1/audio/transcriptions` endpoint can be picked instead — a cloud vendor (OpenAI, Groq, SiliconFlow…) or the learner's own server — with the address, model and an optional key (kept in the keychain). The mic can also be paused and resumed during a call, so practising a sentence aloud doesn't reach the tutor.
 
 ## E. Scope and screens
 

@@ -7,7 +7,8 @@ import { elevenVoice, getElevenKey, loadKokoro, loadPiper, localTts, sayWithElev
 import { ELEVEN_VOICES, LOCAL_TTS } from "../ttsCloud";
 import { Icon } from "../icons";
 import { HelpButton } from "../Help";
-import { deepgramTranscribe, downloadWhisper, getDeepgramKey, listen, pickWhisper, removeWhisper, resetSttReady, setDeepgramKey, sttProvider, sttReady, whisperModels, type Listener, type SttProvider, type WhisperModel } from "../stt";
+import { customStt, customTranscribe, deepgramTranscribe, downloadWhisper, getCustomSttKey, getDeepgramKey, listen, pickWhisper, removeWhisper, resetSttReady, saveCustomStt, setCustomSttKey, setDeepgramKey, sttProvider, sttReady, whisperModels, type Listener, type SttProvider, type WhisperModel } from "../stt";
+import { CUSTOM_STT } from "../sttCloud";
 import { isNoise } from "../tutor";
 import { useLangName } from "./Profiles";
 import { wav16 } from "../wav";
@@ -287,7 +288,7 @@ export function SttRow() {
   const better = course && WHISPER_FOR[course.iso];
   return (
     <div className="od-row" style={gap("var(--s-4)")}>
-      <span className="od-field od-fill"><b>{t("settings.stt")}</b><span className="muted small">{t(v === "deepgram" ? "settings.sttDeepgram" : "settings.sttWhisper")}</span>
+      <span className="od-field od-fill"><b>{t("settings.stt")}</b><span className="muted small">{t(sttName(v))}</span>
         {v === "whisper" && better && model && model !== better &&
           <span className="small" style={{ color: "var(--orange)" }}>{t("voice.whisperFor", { lang: langName(course.iso), name: t(`voice.whisper${cap(better)}`) })}</span>}</span>
       <HelpButton topic="mic" />
@@ -299,21 +300,30 @@ export function SttRow() {
 const STT = [
   { p: "whisper", icon: "lock", color: "var(--green)" },
   { p: "deepgram", icon: "bolt", color: "var(--blue)" },
+  { p: "custom", icon: "spark", color: "var(--purple)" },
 ] as const;
-const sttName = (p: SttProvider) => (p === "deepgram" ? "settings.sttDeepgram" : "settings.sttWhisper");
+const sttName = (p: SttProvider) => `settings.stt${p === "deepgram" ? "Deepgram" : p === "custom" ? "Custom" : "Whisper"}`;
+const sttDesc = (p: SttProvider) => `voice.${p === "deepgram" ? "deepgramDesc" : p === "custom" ? "customDesc" : "whisperDesc"}`;
 
-// Picking saves. Deepgram needs its key first: without one, picking it opens the key sheet; with one, the gear edits it.
+// Picking saves. Deepgram and a custom recognizer need their settings first: without them, picking opens the sheet;
+// with them, the gear edits it.
 function SttSheet({ initial, onChange }: { initial: SttProvider; onChange: (v: SttProvider) => void }) {
   const { t } = useTranslation();
   const { toast, openSheet, closeSheet } = useApp();
   const [v, setV] = useState(initial);
   const [hasKey, setHasKey] = useState(false);
-  useEffect(() => { getDeepgramKey().then((k) => setHasKey(!!k)).catch(() => {}); }, []);
+  const [hasCustom, setHasCustom] = useState(false); // a custom recognizer was set up once
+  useEffect(() => {
+    getDeepgramKey().then((k) => setHasKey(!!k)).catch(() => {});
+    getSetting("stt.custom").then((x) => setHasCustom(!!x));
+  }, []);
   const back = () => openSheet(<SttSheet initial={v} onChange={onChange} />);
   const configure = () => openSheet(<DeepgramSheet onSaved={() => { onChange("deepgram"); openSheet(<SttSheet initial="deepgram" onChange={onChange} />); }} onCancel={back} />);
+  const configureCustom = () => openSheet(<CustomSttSheet onSaved={() => { onChange("custom"); openSheet(<SttSheet initial="custom" onChange={onChange} />); }} onCancel={back} />);
   const pick = async (next: SttProvider) => {
     if (next === v) return;
     if (next === "deepgram" && !hasKey) return configure();
+    if (next === "custom" && !hasCustom) return configureCustom();
     await setSetting("stt", next);
     resetSttReady();
     setV(next); onChange(next);
@@ -330,8 +340,9 @@ function SttSheet({ initial, onChange }: { initial: SttProvider; onChange: (v: S
               <span className="od-field od-fill"><b>{t(sttName(p))}</b><span className="muted small">{t(`voice.${p}Good`)}</span></span>
             </button>
             {p === "deepgram" && hasKey && <button className="icon-btn" aria-label={t("voice.configure", { name: "Deepgram" })} onClick={configure}><Icon name="gear" /></button>}
+            {p === "custom" && hasCustom && <button className="icon-btn" aria-label={t("voice.configure", { name: t("settings.sttCustom") })} onClick={configureCustom}><Icon name="gear" /></button>}
             {p === "whisper" && !isWeb && <button className="icon-btn" aria-label={t("voice.configure", { name: "Whisper" })} onClick={() => openSheet(<WhisperSheet onBack={back} />)}><Icon name="gear" /></button>}
-            <InfoTip label={t("voice.about", { name: p === "deepgram" ? "Deepgram" : "Whisper" })}>{t(p === "deepgram" ? "voice.deepgramDesc" : "voice.whisperDesc")}</InfoTip>
+            <InfoTip label={t("voice.about", { name: p === "deepgram" ? "Deepgram" : p === "custom" ? t("settings.sttCustom") : "Whisper" })}>{t(sttDesc(p))}</InfoTip>
           </div>
         ))}
       </div>
@@ -440,7 +451,7 @@ function SttTrySheet({ provider, onBack }: { provider: SttProvider; onBack: () =
     let mic: Listener | undefined, gone = false;
     (async () => {
       // No recognizer still opens the mic, so the level bar shows the mic itself works.
-      if (!(await sttReady())) setErr(t(provider === "deepgram" ? "voice.noKey" : "voice.whisperMissing"));
+      if (!(await sttReady())) setErr(t(provider === "deepgram" ? "voice.noKey" : provider === "custom" ? "voice.customMissing" : "voice.whisperMissing"));
       const l = await listen(lang, {
         level: setLevel,
         speech: () => setSpeaking(true),
@@ -465,6 +476,67 @@ function SttTrySheet({ provider, onBack }: { provider: SttProvider; onBack: () =
       </div>
       {err && <p className="small" role="status" style={{ color: "var(--red)", overflowWrap: "anywhere" }}>{err}</p>}
       <button className="btn btn-ghost btn-block" onClick={onBack}>{t("voice.back")}</button>
+    </div>
+  );
+}
+
+/** A custom OpenAI-compatible recognizer (any vendor, or a local server): address, model and an optional key; test it,
+ *  then save it and switch speech recognition to it. */
+function CustomSttSheet({ onSaved, onCancel }: { onSaved: () => void; onCancel: () => void }) {
+  const { t } = useTranslation();
+  const { toast, course } = useApp();
+  const lang = course?.iso ?? "en";
+  const [c, setC] = useState(CUSTOM_STT);
+  const [key, setKey] = useState("");
+  const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    customStt().then(setC);
+    getCustomSttKey().then((k) => setKey(k ?? "")).catch(() => {});
+  }, []);
+  const cfg = { baseURL: c.baseURL.trim(), model: c.model.trim() };
+  const ready = !!(cfg.baseURL && cfg.model);
+  const test = async () => {
+    setBusy(true); setStatus(null);
+    try {
+      await customTranscribe(wav16(new Float32Array(8000)), lang, cfg, key.trim() || null); // 0.5 s of silence
+      setStatus({ ok: true, msg: t("voice.connected") });
+    } catch (e) { setStatus({ ok: false, msg: `${t("ai.connectFailed")}: ${e instanceof Error ? e.message : String(e)}` }); }
+    finally { setBusy(false); }
+  };
+  const save = async () => {
+    setBusy(true);
+    try {
+      await saveCustomStt(cfg);
+      await setCustomSttKey(key.trim() || null);
+      await setSetting("stt", "custom");
+      resetSttReady();
+      toast(t("voice.saved"));
+      onSaved();
+    } catch (e) { setStatus({ ok: false, msg: (e as Error).message }); setBusy(false); }
+  };
+  const field = (k: "baseURL" | "model", label: string, placeholder: string) => (
+    <label className="od-field"><b>{label}</b>
+      <input className="input" spellCheck={false} value={c[k]} placeholder={placeholder} onChange={(e) => setC({ ...c, [k]: e.target.value })} />
+    </label>
+  );
+  return (
+    <div className="od-stack" style={sheet}>
+      <h3 className="od-center">{t("settings.sttCustom")}</h3>
+      <p className="small">{t("voice.customDesc")}</p>
+      {field("baseURL", t("voice.customUrl"), "https://api.openai.com/v1")}
+      {field("model", t("voice.customModel"), CUSTOM_STT.model)}
+      <label className="od-field"><b>{t("voice.customKey")}</b><span className="muted small">{t("voice.customKeyHint")}</span>
+        <input className="input" type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} />
+      </label>
+      {status && <p className="small" role="status" style={{ color: status.ok ? "var(--green)" : "var(--red)", overflowWrap: "anywhere" }}>{status.msg}</p>}
+      <div className="od-stack sheet-actions" style={gap("var(--s-3)")}>
+        <div className="od-row" style={gap("var(--s-3)")}>
+          <button className="btn btn-ghost" disabled={busy || !ready} onClick={test}>{t("ai.test")}</button>
+          <button className="btn btn-primary od-fill" disabled={busy || !ready} onClick={save}>{t("ai.save")}</button>
+        </div>
+        <button className="btn btn-ghost btn-block" onClick={onCancel}>{t("sheet.cancel")}</button>
+      </div>
     </div>
   );
 }

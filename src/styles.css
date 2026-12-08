@@ -674,7 +674,7 @@ html[data-theme="dark"]:not([data-contrast="high"]) .call-fix{color:var(--gold)}
 /* Hover labels for the call controls; the native title tooltip is slow and easy to miss. */
 [data-tip]{position:relative}
 [data-tip]:hover::after,[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:5;padding:var(--s-2) var(--s-3);border-radius:var(--r-sm);background:var(--text);color:var(--bg);font-size:var(--fs-13);font-weight:700;white-space:nowrap;pointer-events:none}
-.call-bar{display:flex;gap:var(--s-4);margin:0 auto}
+.call-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s-4);margin:0 auto}
 .call-btn{width:52px;height:52px;border-radius:var(--r-pill);display:flex;align-items:center;justify-content:center;background:var(--surface);color:var(--text)}
 .call-btn.on{background:var(--blue);color:var(--on-accent)}
 .call-btn.off{color:var(--red)}

@@ -2,20 +2,38 @@
 import { mark } from "./latency";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
-import { isTauri, isCompanion, getSetting } from "./db";
+import { isTauri, isCompanion, getSetting, setSetting } from "./db";
 import { VAD, VAD_IDLE, concat, cutTo, loudness, resample, rms, vadStep, type VadEvent } from "./audio";
 import { wav16 } from "./wav";
+import { CUSTOM_STT, transcribeMultipart, transcribeText, transcribeUrl, type CustomStt } from "./sttCloud";
 import { speechMetrics, type Utterance } from "./speech";
 
-export type SttProvider = "whisper" | "deepgram";
-export const sttProvider = async (): Promise<SttProvider> => ((await getSetting("stt")) === "deepgram" ? "deepgram" : "whisper");
+export type SttProvider = "whisper" | "deepgram" | "custom";
+const PROVIDERS: SttProvider[] = ["whisper", "deepgram", "custom"];
+export const sttProvider = async (): Promise<SttProvider> => {
+  const p = await getSetting("stt");
+  return PROVIDERS.includes(p as SttProvider) ? (p as SttProvider) : "whisper";
+};
 
-// ponytail: the dev browser preview has no keychain, so it keeps the key in localStorage. Never used in the app.
-const DEV_KEY = "sprigo.devkey.deepgram";
+// ponytail: the dev browser preview has no keychain, so it keeps the keys in localStorage. Never used in the app.
+const DEV_KEY = "sprigo.devkey.deepgram", DEV_CUSTOM_KEY = "sprigo.devkey.custom";
 export const getDeepgramKey = () => (isTauri ? invoke<string | null>("secret_get", { key: "stt-key.deepgram" }) : Promise.resolve(localStorage.getItem(DEV_KEY)));
 export async function setDeepgramKey(value: string | null) {
   if (isTauri) return invoke("secret_set", { key: "stt-key.deepgram", value });
   value ? localStorage.setItem(DEV_KEY, value) : localStorage.removeItem(DEV_KEY);
+}
+
+/** A recognizer the learner set up (DECISIONS D2): any vendor or local server with an OpenAI-compatible API. */
+export const customStt = async (): Promise<CustomStt> => {
+  try { return { ...CUSTOM_STT, ...JSON.parse((await getSetting("stt.custom")) ?? "{}") }; }
+  catch { return CUSTOM_STT; } // a corrupt setting must not break every utterance
+};
+export const saveCustomStt = (c: CustomStt) => setSetting("stt.custom", JSON.stringify(c));
+export const getCustomSttKey = () => (isTauri ? invoke<string | null>("secret_get", { key: "stt-key.custom" }) : Promise.resolve(localStorage.getItem(DEV_CUSTOM_KEY)));
+/** Empty/null: the server needs no key (a local one usually doesn't), so no Authorization header is sent. */
+export async function setCustomSttKey(value: string | null) {
+  if (isTauri) return invoke("secret_set", { key: "stt-key.custom", value });
+  value ? localStorage.setItem(DEV_CUSTOM_KEY, value) : localStorage.removeItem(DEV_CUSTOM_KEY);
 }
 
 const http = (isTauri ? tauriFetch : window.fetch.bind(window)) as typeof fetch;
@@ -28,6 +46,20 @@ export async function deepgramTranscribe(wav: Uint8Array, lang: string, key?: st
   });
   if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
   return (await r.json()).results?.channels?.[0]?.alternatives?.[0]?.transcript ?? "";
+}
+
+/** OpenAI-compatible transcription (`POST /v1/audio/transcriptions`) of a 16 kHz WAV; throws with the server's reply. */
+export async function customTranscribe(wav: Uint8Array, lang: string, cfg?: CustomStt, key?: string | null): Promise<string> {
+  const c = cfg ?? (await customStt());
+  key ??= await getCustomSttKey().catch(() => null);
+  const upload = transcribeMultipart(wav, c.model, lang);
+  const r = await http(transcribeUrl(c.baseURL), {
+    method: "POST",
+    headers: { ...(key ? { Authorization: `Bearer ${key}` } : {}), "Content-Type": upload.contentType },
+    body: upload.body as BodyInit,
+  });
+  if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
+  return transcribeText(await r.json());
 }
 
 /** Whisper model sizes (src-tauri/src/lib.rs `stt_file`): "base" ships with the app, the others are downloaded on demand. */
@@ -43,9 +75,15 @@ export function downloadWhisper(name: WhisperModel, onProgress: (p: number) => v
 }
 
 let ready: Promise<boolean> | undefined;
-/** Speaking available? Deepgram: key present. Whisper: model present in this build (always false in the browser preview). */
+/** Speaking available? Deepgram: key present. Custom: address and model set. Whisper: model present in this build
+ *  (always false in the browser preview). */
 export const sttReady = () => (ready ??= (async () => {
-  if ((await sttProvider()) === "deepgram") return !!(await getDeepgramKey().catch(() => null));
+  const p = await sttProvider();
+  if (p === "deepgram") return !!(await getDeepgramKey().catch(() => null));
+  if (p === "custom") {
+    const c = await customStt();
+    return !!(c.baseURL.trim() && c.model.trim());
+  }
   return isTauri ? invoke<boolean>("stt_ready").catch(() => false) : isCompanion;
 })());
 /** Call after the provider or the key changes. */
@@ -151,7 +189,9 @@ export type Recording = ReturnType<typeof startRecording>;
 /** Transcript of raw mic samples at `rate` Hz; under 0.3 s counts as nothing said. */
 async function transcribeSamples(all: Float32Array, rate: number, lang: string): Promise<string> {
   if (all.length < rate * 0.3) return "";
-  if ((await sttProvider()) === "deepgram") return deepgramTranscribe(wav16(resample(all, rate)), lang);
+  const provider = await sttProvider();
+  if (provider === "deepgram") return deepgramTranscribe(wav16(resample(all, rate)), lang);
+  if (provider === "custom") return customTranscribe(wav16(resample(all, rate)), lang);
   if (isCompanion) { // phone: the desktop's whisper (src-tauri/src/companion.rs), raw f32 samples
     const r = await fetch(`/transcribe?lang=${encodeURIComponent(lang)}`, { method: "POST", headers: { "X-Sprigo": "1" }, body: resample(all, rate) as BodyInit });
     if (!r.ok) throw new Error(await r.text());
