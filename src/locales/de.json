@@ -1283,6 +1283,7 @@
     "saveFailed": "Das Bild konnte nicht gespeichert werden.",
     "loading": "Dein Jahr wächst…",
     "error": "Dein Jahr konnte nicht geladen werden.",
+    "since": "Seit {{day}}",
     "cover": {
       "title": "Dein Jahr im Garten",
       "level": "Du bist bis {{level}} gewachsen · {{biome}}",

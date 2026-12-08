@@ -1283,6 +1283,7 @@
     "saveFailed": "Nem sikerült menteni a képet.",
     "loading": "Növekszik az éved…",
     "error": "Nem sikerült betölteni az évedet.",
+    "since": "{{day}} óta",
     "cover": {
       "title": "Az éved a kertben",
       "level": "{{level}} szintig nőttél · {{biome}}",

@@ -31,6 +31,7 @@ export type PersonaId = "nightOwl" | "earlyBird" | "marathoner" | "sprinter" | "
 export type Recap = {
   year: number;
   totalXp: number; // year-scoped: Σ enrollments when the profile began this year, else Σ xpDays in the year
+  xpSince: string | null; // first covered local day when the year's day buckets start after Jan 1, else null
   bestDayXp: number; // best day inside the year (max xpDays value; stats.bestDayXp for a profile begun this year)
   activeDays: number; // distinct xpDays keys in year
   longestStreak: number; // longest contiguous run of active days inside the year
@@ -78,7 +79,9 @@ const count = (m: Map<number, number>, k: number) => m.set(k, (m.get(k) ?? 0) + 
 /** Every derived value comes from `s`; `year` is explicit, so the same sources always give the same recap. */
 export function computeRecap(year: number, s: RecapSources): Recap {
   const { stats } = s;
-  const days = [...new Set(Object.keys(stats.xpDays).filter((d) => inYear(d, year)))].sort();
+  // Only days that earned XP are active days: a session can finish with 0 XP (quest-only practice), and counting
+  // those keys would inflate active days, bridge a streak across a gap, and crown a busiest month (L3).
+  const days = [...new Set(Object.keys(stats.xpDays).filter((d) => inYear(d, year) && (stats.xpDays[d] ?? 0) > 0))].sort();
   let longest = 0, run = 0;
   for (let i = 0; i < days.length; i++) {
     run = i > 0 && days[i] === addDays(days[i - 1], 1) ? run + 1 : 1;
@@ -121,13 +124,19 @@ export function computeRecap(year: number, s: RecapSources): Recap {
 
   // A year in review counts only this year's XP. `enrollments.xp` is all-time (the app never resets it), so it is
   // trustworthy only when the profile itself began inside the year — then every point is this year's. Otherwise use
-  // the day buckets, which `recordSession` keeps for XP_DAYS (400) days and therefore cover the whole year.
+  // the day buckets, which `recordSession` keeps for XP_DAYS (400) days and therefore cover the whole year once the
+  // app has run that long — but an older build kept only 90 days, hence `xpSince` below.
   // `activity` is not added on top: its XP is already inside those session day totals (and the loader carries only
   // `at`), so mixing the two sources would double count. `xpDays` is the source that spans the year.
   const createdInYear = inYear(localDay(s.profile.createdAt), year);
   const enrolledXp = s.enrollments.reduce((a, e) => a + e.xp, 0);
   const dayXp = days.reduce((a, d) => a + (stats.xpDays[d] ?? 0), 0);
   const totalXp = createdInYear && enrolledXp > 0 ? enrolledXp : dayXp;
+  // Coverage: the buckets keep XP_DAYS days, but a profile upgraded from a build that kept only 90 days starts
+  // later than the year. Then the totals above (and the days/streak beside them) are partial, and the copy says
+  // "since <day>" instead of implying the whole year. A genuinely new profile has nothing to be partial about.
+  const firstOfYear = `${year}-01-01`;
+  const xpSince = localDay(s.profile.createdAt) < firstOfYear && days.length > 0 && days[0] > firstOfYear ? days[0] : null;
   // Same scoping for the best day and the sprinter persona ratio: an all-time record from an earlier year must not
   // crown this year's learner a sprinter.
   const bestDayXp = days.length ? Math.max(...days.map((d) => stats.xpDays[d] ?? 0)) : createdInYear ? stats.bestDayXp : 0;
@@ -139,6 +148,7 @@ export function computeRecap(year: number, s: RecapSources): Recap {
   const recap: Omit<Recap, "persona"> = {
     year,
     totalXp,
+    xpSince,
     bestDayXp,
     activeDays: days.length,
     longestStreak: longest,
@@ -170,7 +180,7 @@ export function personaOf(r: Omit<Recap, "persona">): PersonaId | null {
   if (h !== null && (h >= 22 || h <= 4)) return "nightOwl";
   if (h !== null && h >= 5 && h <= 8) return "earlyBird";
   if (r.longestStreak >= 21 || r.activeDays >= 180) return "marathoner";
-  if (r.activeDays >= 7 && r.bestDayXp >= 2 * (r.totalXp / Math.max(1, r.activeDays))) return "sprinter";
+  if (r.totalXp > 0 && r.activeDays >= 7 && r.bestDayXp >= 2 * (r.totalXp / Math.max(1, r.activeDays))) return "sprinter";
   if (r.wordsLearned >= 300) return "collector";
   if (r.speakingMs >= 2 * 3_600_000 || (r.avgWpm !== null && r.avgWpm >= 90)) return "chatterbox";
   return null;

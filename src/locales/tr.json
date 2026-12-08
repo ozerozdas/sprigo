@@ -1275,6 +1275,7 @@
     "saveFailed": "Görsel kaydedilemedi.",
     "loading": "Yılın büyüyor…",
     "error": "Yılın yüklenemedi.",
+    "since": "{{day}} tarihinden beri",
     "cover": {
       "title": "Yılın bahçede",
       "level": "{{level}} seviyesine ulaştın · {{biome}}",

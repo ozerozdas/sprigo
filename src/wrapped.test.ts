@@ -28,7 +28,7 @@ test("computeRecap: empty sources give a safe zero recap, not NaN", () => {
   assert.deepEqual(
     r,
     {
-      year: 2026, totalXp: 0, bestDayXp: 0, activeDays: 0, longestStreak: 0, bestStreakAllTime: 0, wordsLearned: 0,
+      year: 2026, totalXp: 0, xpSince: null, bestDayXp: 0, activeDays: 0, longestStreak: 0, bestStreakAllTime: 0, wordsLearned: 0,
       firstWord: null, lastWord: null, speakingMs: 0, avgWpm: null, topTutor: null, topMonth: null, topWeekday: null,
       topHour: null, accuracy: null, mistakeCount: 0, journalCount: 0, achievementsEarned: 0, league: null, cefr: null,
       persona: null,
@@ -117,6 +117,38 @@ test("computeRecap: an all-time best day does not inflate this year's sprinter r
   assert.equal(r.persona, null, "10 XP on the best day is not double the 10 XP average");
 });
 
+test("computeRecap: a profile older than the year reports the first day its day buckets cover", () => {
+  // An install upgraded from a build that kept only 90 days of xpDays has nothing before ~October of the year.
+  const xpDays = { "2025-11-02": 40, "2026-09-14": 30, "2026-09-15": 10 };
+  const older = computeRecap(2026, {
+    ...ZERO, profile: { createdAt: utc(new Date(2024, 4, 1, 12)) }, stats: { ...NEW_STATS, xpDays },
+  });
+  assert.equal(older.xpSince, "2026-09-14", "the copy says 'since' instead of implying the whole year");
+  assert.equal(older.totalXp, 40, "and the total is the partial sum the buckets actually hold");
+
+  const covered = computeRecap(2026, {
+    ...ZERO, profile: { createdAt: utc(new Date(2024, 4, 1, 12)) },
+    stats: { ...NEW_STATS, xpDays: { ...xpDays, "2026-01-01": 5 } },
+  });
+  assert.equal(covered.xpSince, null, "a bucket on Jan 1 covers the whole year");
+
+  const fresh = computeRecap(2026, {
+    ...ZERO, profile: { createdAt: utc(new Date(2026, 8, 1, 12)) }, stats: { ...NEW_STATS, xpDays },
+  });
+  assert.equal(fresh.xpSince, null, "a profile begun this year has no earlier months to be missing");
+});
+
+test("computeRecap: zero-XP days are not active days, do not bridge a streak, and do not win a month", () => {
+  const xpDays = { "2026-01-05": 0, "2026-03-02": 5, "2026-03-03": 0, "2026-03-04": 5 };
+  const r = computeRecap(2026, {
+    ...ZERO, profile: { createdAt: utc(new Date(2026, 0, 1, 12)) }, stats: { ...NEW_STATS, xpDays },
+  });
+  assert.equal(r.activeDays, 2, "only the two days that earned XP");
+  assert.equal(r.longestStreak, 1, "Mar 3 earned nothing, so Mar 2 and Mar 4 are separate runs");
+  assert.equal(r.topMonth, "2026-03", "the empty January key is not a busiest month");
+  assert.equal(r.bestDayXp, 5);
+});
+
 test("computeRecap: top month/weekday/hour come from activity when present, xpDays otherwise", () => {
   const at = (h: number, m = 15) => utc(new Date(2026, 5, m, h, 30));
   const withActivity = computeRecap(2026, {
@@ -163,10 +195,11 @@ test("personaOf: marathoner at 21 rooted days, 20 is not enough", () => {
   assert.equal(persona({ activeDays: 180, longestStreak: 3, totalXp: 1000, bestDayXp: 60 }), "marathoner");
 });
 
-test("personaOf: sprinter needs a double average day and a week of days", () => {
+test("personaOf: sprinter needs a double average day, a week of days and some XP", () => {
   assert.equal(persona({ activeDays: 7, totalXp: 70, bestDayXp: 20 }), "sprinter");
   assert.equal(persona({ activeDays: 7, totalXp: 70, bestDayXp: 19 }), null);
   assert.equal(persona({ activeDays: 6, totalXp: 60, bestDayXp: 20 }), null, "six days is not a week");
+  assert.equal(persona({ activeDays: 7, totalXp: 0, bestDayXp: 20 }), null, "a day bucket with XP but no total is not a sprinter");
 });
 
 test("personaOf: collector, chatterbox, and priority order", () => {

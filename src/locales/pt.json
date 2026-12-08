@@ -1319,6 +1319,7 @@
     "saveFailed": "Não foi possível guardar a imagem.",
     "loading": "O teu ano está a crescer…",
     "error": "Não foi possível carregar o teu ano.",
+    "since": "Desde {{day}}",
     "cover": {
       "title": "O teu ano no jardim",
       "level": "Cresceste até {{level}} · {{biome}}",

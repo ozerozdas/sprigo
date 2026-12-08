@@ -38,6 +38,8 @@ export type SlideContent = {
   badge?: string;
   /** One supporting line under a title, e.g. the summary's persona description. */
   blurb?: string;
+  /** A quiet footnote above the brand line: "Since 14 Sep" when the year's data only starts there. */
+  since?: string;
   cefr?: Cefr | null;
   treeStage?: 0 | 1 | 2 | 3 | 4;
 };
@@ -241,6 +243,12 @@ function stackedCard(stats: SlideStat[], x: number, y: number, w: number, o: Car
   return s;
 }
 
+/** Same footnote on every background: one soft line, readable on cream and on green. */
+const SINCE_INK: Record<SlideId, string> = {
+  cover: "rgba(255,253,248,.72)", effort: "#6b4a10", habit: C.inkSoft, words: "rgba(255,253,248,.78)",
+  speaking: "rgba(255,253,248,.78)", accuracy: "rgba(255,253,248,.82)", achievements: C.greenDark, summary: "#f2d79a",
+};
+
 /** One slide. The same string feeds the inline preview and the PNG export. */
 export function buildSlideSvg(c: SlideContent): string {
   const base = `<svg xmlns="http://www.w3.org/2000/svg" width="${SLIDE_W}" height="${SLIDE_H}" viewBox="0 0 ${SLIDE_W} ${SLIDE_H}" role="img"><title>${esc(c.title)}</title>`;
@@ -396,6 +404,7 @@ export function buildSlideSvg(c: SlideContent): string {
       break;
     }
   }
+  if (c.since) s += text(M, 1592, fit(c.since, CONTENT_W, 30, 18), 700, SINCE_INK[c.id], c.since);
   return `${base}${s}</svg>`;
 }
 
@@ -422,6 +431,13 @@ export function fmtMonth(ym: string, locale: string) {
   const [y, m] = ym.split("-").map(Number);
   if (!y || !m) return ym;
   return new Intl.DateTimeFormat(locale, { month: "long" }).format(new Date(y, m - 1, 1));
+}
+
+/** "2026-09-14" → the locale's day and short month, e.g. "14 Sep" (the "since" footnote). */
+export function fmtDay(day: string, locale: string) {
+  const [y, m, d] = day.split("-").map(Number);
+  if (!y || !m || !d) return day;
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(new Date(y, m - 1, d));
 }
 
 /** Monday-first weekday index 0..6 → the locale's weekday name. */
