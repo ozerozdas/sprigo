@@ -4,6 +4,7 @@ import { useApp } from "./store";
 import { treeState, treeSvg } from "./tree";
 import { useLeague } from "./screens/Screens";
 import { CourseFlag, CourseSheet } from "./screens/Profiles";
+import { WrappedCard } from "./WrappedCard";
 
 const QUEST_KEY = { q1: "rail.qXp", q2: "rail.qLessons", q3: "rail.qPractice" } as const;
 
@@ -33,6 +34,8 @@ export function Rail() {
         <span className="stat-chip" role="img" aria-label={t("rail.gems", { count: s.gems })} style={{ color: "var(--gold-dark)" }}><Icon name="gem" />{s.gems}</span>
         {s.heartsOn && <span className="stat-chip" role="img" aria-label={t("rail.hearts", { count: s.hearts })} style={{ color: "var(--blue)" }}><Icon name="drop" />{s.hearts}</span>}
       </div></div>
+
+      <WrappedCard className="rail-wrapped" />
 
       <div className="rail-card">
         <div className="od-row" style={{ justifyContent: "space-between", marginBottom: "var(--s-3)" }}>

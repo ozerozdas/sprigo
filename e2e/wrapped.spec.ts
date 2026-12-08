@@ -89,7 +89,7 @@ test("the year in review opens by itself once, then stays in a card", async ({ p
   await expect(page.getByRole("dialog", { name: /in the garden$/ })).toBeHidden();
 
   // The card stays for the rest of the window and opens the deck again.
-  const card = page.locator(".center .wrapped-card");
+  const card = page.locator(".wrapped-card:visible");
   await expect(card).toBeVisible();
   await expect(card).toContainText("Your 2026 in the garden");
   await card.click();
@@ -122,10 +122,10 @@ test("outside the window there is no deck and no card", async ({ page }) => {
 
   await page.reload(); // the data is there; the window is not
   await expect(page.getByRole("dialog", { name: /in the garden$/ })).toBeHidden();
-  await expect(page.locator(".center .wrapped-card")).toHaveCount(0);
+  await expect(page.locator(".wrapped-card:visible")).toHaveCount(0);
 
   await page.clock.setFixedTime(new Date("2027-01-08T10:00:00")); // the window has closed for good
   await page.reload();
   await expect(page.getByRole("dialog", { name: /in the garden$/ })).toBeHidden();
-  await expect(page.locator(".center .wrapped-card")).toHaveCount(0);
+  await expect(page.locator(".wrapped-card:visible")).toHaveCount(0);
 });

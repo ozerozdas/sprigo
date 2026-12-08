@@ -900,6 +900,7 @@ html[data-theme="dark"] .garden-hero{background:var(--btd)}
 .wrapped-card:hover{background:var(--surface)}
 .wrapped-card-ico{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--r-pill);background:var(--sky);color:var(--blue)}
 .wrapped-card-cta{flex:none;font-weight:900;font-size:var(--fs-13);color:var(--blue)}
+@media(min-width:1100px){.wrapped-card.no-rail-only{display:none}} /* the rail carries it on wide screens */
 /* Phones: the stage runs edge to edge; the controls keep their insets. */
 @media(max-width:767px){
   .wrapped-overlay{gap:var(--s-3);padding:max(var(--s-3),env(safe-area-inset-top)) 0 max(var(--s-3),env(safe-area-inset-bottom))}
