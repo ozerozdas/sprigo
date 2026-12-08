@@ -1317,6 +1317,7 @@
     "unmute": "Activar la música",
     "save": "Guardar PNG",
     "copy": "Copiar imagen",
+    "share": "Compartir",
     "copyUnavailable": "Aquí no se puede copiar. Guarda el PNG.",
     "copyDone": "Imagen copiada",
     "copyFailed": "No se pudo copiar la imagen. Guarda el PNG.",

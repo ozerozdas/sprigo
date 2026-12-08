@@ -142,6 +142,7 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState<"save" | "copy" | null>(null);
+  const [menu, setMenu] = useState(false);
   const [muted, setMutedState] = useState(() => music.isMuted());
   const box = useRef<HTMLDivElement>(null);
   const canCopy = useMemo(canCopyPng, []);
@@ -190,7 +191,7 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
   );
   const current = contents[i];
 
-  const go = useCallback((d: number) => { setPaused(false); setI((n) => Math.max(0, Math.min(last, n + d))); }, [last]);
+  const go = useCallback((d: number) => { setPaused(false); setMenu(false); setI((n) => Math.max(0, Math.min(last, n + d))); }, [last]);
 
   // Move focus in on open and back to where it was on close.
   useEffect(() => {
@@ -224,7 +225,7 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
   }, [deck, reduce, paused, i, last]);
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
+    if (e.key === "Escape") { e.preventDefault(); if (menu) { setMenu(false); setPaused(false); } else onClose(); return; }
     if (e.key === "Tab") {
       const el = e.currentTarget;
       const list = [...el.querySelectorAll<HTMLElement>('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')]
@@ -310,16 +311,25 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
             onPointerEnter={(e) => { if (e.pointerType === "mouse") setPaused(true); }}
             onPointerLeave={(e) => { if (e.pointerType === "mouse") setPaused(false); }}
           >
-            <span className="wrapped-count" aria-hidden="true">{i + 1} / {slides.length}</span>
             <span className="wrapped-share">
-              {canCopy && (
-                <button className="btn" onClick={() => void exportPng("copy")} disabled={busy !== null}>
-                  {t("wrapped.copy")}
-                </button>
+              {menu && (
+                <span className="wrapped-menu" role="menu">
+                  <button role="menuitem" onClick={() => { setMenu(false); void exportPng("save"); }} disabled={busy !== null}>
+                    {t("wrapped.save")}
+                  </button>
+                  {canCopy && (
+                    <button role="menuitem" onClick={() => { setMenu(false); void exportPng("copy"); }} disabled={busy !== null}>
+                      {t("wrapped.copy")}
+                    </button>
+                  )}
+                </span>
               )}
-              {!canCopy && <span className="wrapped-hint">{t("wrapped.copyUnavailable")}</span>}
-              <button className="btn btn-primary" onClick={() => void exportPng("save")} disabled={busy !== null}>
-                {t("wrapped.save")}
+              <button className="btn btn-primary wrapped-share-btn" onClick={() => { setMenu((m) => !m); setPaused(true); }}
+                aria-haspopup="menu" aria-expanded={menu} disabled={busy !== null}>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+                </svg>
+                {t("wrapped.share")}
               </button>
             </span>
           </div>

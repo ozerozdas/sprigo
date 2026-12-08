@@ -66,20 +66,26 @@ test("the year in review opens by itself once, then stays in a card", async ({ p
   await page.reload();
   const deck = page.getByRole("dialog", { name: "Your 2026 in the garden" });
   await expect(deck).toBeVisible();
-  const count = deck.locator(".wrapped-count");
-  await expect(count).toHaveText(/^1 \/ \d+$/);
+  const done = deck.locator(".wrapped-bar.done"); // bars before the current slide
+  await expect(done).toHaveCount(0);
   await expect(deck.locator(".wrapped-art svg").first()).toBeVisible();
-  const slides = Number((await count.textContent())!.split("/")[1].trim());
+  const slides = await deck.locator(".wrapped-bar").count();
   expect(slides).toBeGreaterThan(2); // cover + summary alone would mean "nothing happened this year"
-  await expect(deck.locator(".wrapped-bar")).toHaveCount(slides);
+
+  // One Share button; its menu offers the export and closes on Escape without closing the deck.
+  await deck.getByRole("button", { name: "Share" }).click();
+  await expect(deck.getByRole("menuitem", { name: "Save PNG" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(deck.getByRole("menu")).toBeHidden();
+  await expect(deck).toBeVisible();
 
   await page.keyboard.press("ArrowRight");
-  await expect(count).toHaveText(`2 / ${slides}`);
+  await expect(done).toHaveCount(1);
   await page.keyboard.press("ArrowLeft");
-  await expect(count).toHaveText(`1 / ${slides}`);
+  await expect(done).toHaveCount(0);
 
   // Left alone, the deck advances by itself: the focus it takes on open must not pause it (7s a slide).
-  await expect(count).toHaveText(`2 / ${slides}`, { timeout: 9000 });
+  await expect(done).toHaveCount(1, { timeout: 9000 });
 
   await page.keyboard.press("Escape");
   await expect(deck).toBeHidden();

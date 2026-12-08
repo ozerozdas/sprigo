@@ -1281,6 +1281,7 @@
     "unmute": "Unmute music",
     "save": "Save PNG",
     "copy": "Copy image",
+    "share": "Share",
     "copyUnavailable": "Copy is not available here. Save the PNG instead.",
     "copyDone": "Image copied",
     "copyFailed": "The image could not be copied. Save the PNG instead.",

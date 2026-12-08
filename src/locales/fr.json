@@ -1317,6 +1317,7 @@
     "unmute": "Rétablir la musique",
     "save": "Enregistrer PNG",
     "copy": "Copier l'image",
+    "share": "Partager",
     "copyUnavailable": "La copie n'est pas disponible ici. Enregistre le PNG.",
     "copyDone": "Image copiée",
     "copyFailed": "Impossible de copier l'image. Enregistre le PNG.",
