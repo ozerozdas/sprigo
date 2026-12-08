@@ -78,6 +78,9 @@ test("the year in review opens by itself once, then stays in a card", async ({ p
   await page.keyboard.press("ArrowLeft");
   await expect(count).toHaveText(`1 / ${slides}`);
 
+  // Left alone, the deck advances by itself: the focus it takes on open must not pause it (7s a slide).
+  await expect(count).toHaveText(`2 / ${slides}`, { timeout: 9000 });
+
   await page.keyboard.press("Escape");
   await expect(deck).toBeHidden();
 
@@ -93,6 +96,22 @@ test("the year in review opens by itself once, then stays in a card", async ({ p
   await expect(page.getByRole("dialog", { name: "Your 2026 in the garden" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Your 2026 in the garden" })).toBeHidden();
+});
+
+test("a sheet at launch delays the deck instead of cancelling it", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-30T10:00:00")); // a Monday, before the window opens
+  await onboard(page);
+  await page.getByRole("button", { name: "Learn" }).click();
+  await runLesson(page, /Basic Greetings/);
+
+  await page.clock.setFixedTime(new Date("2026-12-07T10:00:00")); // the next Monday: a report is due, the window is open
+  await page.reload();
+  const report = page.getByRole("dialog", { name: "Weekly report" });
+  await expect(report).toBeVisible(); // the report has the slot first
+  const deck = page.getByRole("dialog", { name: /in the garden$/ });
+  await expect(deck).toBeHidden();
+  await report.getByRole("button", { name: "Close" }).click();
+  await expect(deck).toBeVisible(); // and the deck follows once the sheet is out of the way
 });
 
 test("outside the window there is no deck and no card", async ({ page }) => {

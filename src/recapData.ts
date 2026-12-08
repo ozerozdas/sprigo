@@ -1,7 +1,7 @@
 // DB → RecapSources for the Year in Review (src/wrapped.ts). Read-only SQL only, kept here because it spans
 // tables; every other query stays in src/db.ts next to the table it reads. PLAN §4.
 import { getProfile, listEnrollments, sqlHandle } from "./db";
-import { buildSlides, computeRecap, type RecapSources } from "./wrapped";
+import { buildSlides, computeRecap, type Recap, type RecapSources, type Slide } from "./wrapped";
 
 type WordRow = { word: string; createdAt: string };
 type SpeechRow = { createdAt: string; wpm: number; speechMs: number; words: number; who: string | null };
@@ -45,9 +45,24 @@ export async function loadRecapSources(profileId: number, year: number): Promise
   };
 }
 
+/** A year's deck, computed: the store keeps one for the deck's first open (#M5: one read, not two). */
+export type LoadedRecap = { recap: Recap; slides: Slide[]; has: boolean };
+
+/** Something actually happened this year. The achievements slide exists for any profile because sign-in draws a
+ *  league, so slide count alone would give every fresh profile a deck of zeros. */
+const hasData = (r: Recap) =>
+  r.totalXp > 0 || r.activeDays > 0 || r.wordsLearned > 0 || r.speakingMs > 0 ||
+  r.mistakeCount > 0 || r.achievementsEarned > 0 || r.journalCount > 0 || r.accuracy !== null;
+
+/** Reads the year once and builds both halves of the deck. */
+export async function loadRecap(profileId: number, year: number): Promise<LoadedRecap> {
+  const recap = computeRecap(year, await loadRecapSources(profileId, year));
+  const slides = buildSlides(recap);
+  return { recap, slides, has: slides.length > 2 && hasData(recap) };
+}
+
 /** Whether the year has something to recap: cover + summary alone (2 slides) are a year without data,
  *  so the deck is neither opened by itself nor offered on the path (PLAN §5, §8.3). */
 export async function recapHasContent(profileId: number, year: number): Promise<boolean> {
-  const sources = await loadRecapSources(profileId, year);
-  return buildSlides(computeRecap(year, sources)).length > 2;
+  return (await loadRecap(profileId, year)).has;
 }

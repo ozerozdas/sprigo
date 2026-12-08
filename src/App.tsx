@@ -227,6 +227,9 @@ export default function App() {
   const back = useRef<{ sheet?: HTMLElement; lesson?: HTMLElement }>({});
   // #43: the launch sheets and the weekly report each open on their own; the report must yield to them.
   const launchSheet = useRef(false);
+  // 1.17: the launch check settles here, so the Year in Review can await a slow update check instead of guessing.
+  const launchCheck = useRef<Promise<void>>(Promise.resolve());
+  const launchSettled = useRef(true);
   const activeProfile = useRef(profile?.id); // async work checks this before writing to the profile
   useEffect(() => { activeProfile.current = profile?.id; }, [profile?.id]);
   useEffect(() => {
@@ -275,11 +278,23 @@ export default function App() {
   useEffect(() => {
     if (!profile) return;
     launchSheet.current = true; // until this check settles, the launch sheet is "open or opening"
-    whatsNew().then(async (n) => {
-      const sheet = n ? <WhatsNewSheet {...n} /> : await findUpdate().then((u) => (u ? <UpdateSheet update={u} /> : null));
-      if (sheet) return openSheet(sheet);
-      launchSheet.current = false; // nothing to show: the weekly report may use the sheet
-    });
+    launchSettled.current = false;
+    let live = true;
+    launchCheck.current = (async () => {
+      try {
+        const n = await whatsNew();
+        const sheet = n ? <WhatsNewSheet {...n} /> : await findUpdate().then((u) => (u ? <UpdateSheet update={u} /> : null));
+        if (!live) return;
+        if (sheet) openSheet(sheet);
+        else launchSheet.current = false; // nothing to show: the weekly report may use the sheet
+      } catch (e) {
+        if (live) launchSheet.current = false;
+        console.error("launch sheet", e);
+      } finally {
+        if (live) launchSettled.current = true;
+      }
+    })();
+    return () => { live = false; };
   }, [!!profile]);
 
   // ponytail: a PIN-locked profile never auto-signs in, so its reminder only fires once someone signs in
@@ -304,11 +319,15 @@ export default function App() {
 
   // #43: the finished week's summary, once, on the first launch after a new week. A quiet week is marked seen without a sheet.
   const reported = useRef("");
-  // 1.17: the Year in Review yields to both, so it waits for the report and never covers a sheet that is open.
+  // 1.17: the Year in Review yields to both, so it waits for the launch check and the report, and never covers a sheet that is open.
   const reportDone = useRef<Promise<void>>(Promise.resolve());
   const reportOpened = useRef(false);
-  const sheetOpen = useRef(false);
-  useEffect(() => { sheetOpen.current = !!sheet; }, [sheet]);
+  // A closed sheet frees its slot: the report and the deck retry then, instead of being cancelled for the launch.
+  useEffect(() => {
+    if (sheet) return;
+    if (launchSettled.current) launchSheet.current = false;
+    reportOpened.current = false;
+  }, [sheet]);
   useEffect(() => {
     if (!ready || !profile) return; // the sheet box and its heading observer only exist once the app has rendered
     reportDone.current = Promise.resolve();
@@ -335,23 +354,25 @@ export default function App() {
 
   // 1.17: the Year in Review opens by itself once per profile per recap year, after the launch sheets and the
   // weekly report (PLAN §8.3). A year with only its cover and summary has nothing to show, so it waits for data.
-  const wrappedTried = useRef("");
+  // It awaits the launch check rather than latching on its refs: a slow update check delays the deck, never cancels it.
+  const wrappedOpened = useRef(false);
+  useEffect(() => { wrappedOpened.current = false; }, [profile?.id]);
   useEffect(() => {
-    if (!ready || !profile || !wrappedEntry?.has) return;
+    if (!ready || !profile || !wrappedEntry?.has || wrappedOpened.current) return;
     const { year } = wrappedEntry;
     if (profile.stats.wrappedShown === String(year)) return;
-    const key = `${profile.id}:${year}`;
-    if (wrappedTried.current === key) return; // once per launch, so a blocked open waits for the next one
-    wrappedTried.current = key;
     const id = profile.id;
-    reportDone.current
-      .then(() => {
-        if (activeProfile.current !== id) return;
-        if (launchSheet.current || reportOpened.current || sheetOpen.current) return; // their slot comes first
-        openWrapped(year);
-      })
-      .catch((e) => console.error("wrapped", e));
-  }, [ready, profile?.id, wrappedEntry]);
+    let live = true;
+    void (async () => {
+      await launchCheck.current; // the What's New / update check may still be on the network
+      await reportDone.current; // the weekly report has its slot too
+      if (!live || wrappedOpened.current || activeProfile.current !== id) return;
+      if (launchSheet.current || reportOpened.current || sheet) return; // that sheet goes first; retry when it closes
+      wrappedOpened.current = true;
+      openWrapped(year);
+    })().catch((e) => console.error("wrapped", e));
+    return () => { live = false; };
+  }, [ready, profile?.id, profile?.stats.wrappedShown, wrappedEntry, sheet]);
 
   if (bootError) return <BootErrorScreen e={bootError} />;
   if (!ready) return null;

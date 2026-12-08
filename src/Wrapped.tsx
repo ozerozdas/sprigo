@@ -8,7 +8,7 @@ import { loadRecapSources } from "./recapData";
 import { buildSlides, computeRecap, type Recap, type Slide, type SlideId } from "./wrapped";
 import { BIOMES } from "./biomes";
 import {
-  buildSlideSvg, fmtDuration, fmtHour, fmtMonth, fmtNumber, fmtPercent, fmtWeekday,
+  buildSlideSvg, fmtDay, fmtDuration, fmtHour, fmtMonth, fmtNumber, fmtPercent, fmtWeekday,
   type SlideContent, type SlideStat,
 } from "./wrappedSvg";
 import { canCopyPng, copyPng, savePng, svgToPng } from "./wrappedExport";
@@ -25,6 +25,8 @@ type Tr = (key: string, vars?: Record<string, string | number>) => string;
 function contentOf(id: SlideId, r: Recap, name: string, tr: Tr, locale: string, tutorName: (id: string) => string): SlideContent {
   const kicker = tr("wrapped.kicker"), year = r.year;
   const row = (label: string, value: string): SlideStat => ({ label, value });
+  // Says "since <day>" instead of implying the whole year when the XP buckets only start mid-year.
+  const since = r.xpSince ? tr("wrapped.since", { day: fmtDay(r.xpSince, locale) }) : undefined;
   switch (id) {
     case "cover":
       return {
@@ -44,7 +46,7 @@ function contentOf(id: SlideId, r: Recap, name: string, tr: Tr, locale: string, 
       ];
       return {
         id, kicker, year, title: tr("wrapped.effort.title"),
-        value: fmtNumber(r.totalXp, locale), unit: tr("wrapped.effort.xp"), stats,
+        value: fmtNumber(r.totalXp, locale), unit: tr("wrapped.effort.xp"), stats, since,
         note: r.topHour === null ? tr("wrapped.effort.noHour") : undefined,
       };
     }
@@ -52,7 +54,7 @@ function contentOf(id: SlideId, r: Recap, name: string, tr: Tr, locale: string, 
       return {
         id, kicker, year, title: tr("wrapped.habit.title"),
         value: fmtNumber(r.activeDays, locale), unit: tr("wrapped.habit.days"),
-        stats: [row(tr("wrapped.habit.run"), fmtNumber(r.longestStreak, locale))],
+        stats: [row(tr("wrapped.habit.run"), fmtNumber(r.longestStreak, locale))], since,
         note: r.persona ? tr(`wrapped.personas.${r.persona}.title`) : undefined,
         treeStage: r.activeDays >= 100 ? 4 : r.activeDays >= 40 ? 3 : r.activeDays >= 10 ? 2 : 1,
       };
@@ -100,7 +102,7 @@ function contentOf(id: SlideId, r: Recap, name: string, tr: Tr, locale: string, 
       ];
       return {
         id, kicker, year, title: tr("wrapped.summary.title"),
-        note: `${year} · ${name}`, stats,
+        note: `${year} · ${name}`, stats, since,
         unit: r.persona ? tr(`wrapped.personas.${r.persona}.title`) : "",
         blurb: r.persona ? tr(`wrapped.personas.${r.persona}.desc`) : undefined,
         treeStage: 4,
@@ -111,12 +113,12 @@ function contentOf(id: SlideId, r: Recap, name: string, tr: Tr, locale: string, 
 
 /** One flat reading of a slide for screen readers and the live region. */
 const describe = (c: SlideContent) =>
-  [c.title, c.value, c.unit, c.blurb, c.badge, ...(c.stats ?? []).map((s) => `${s.label}: ${s.value}`), c.note]
+  [c.title, c.value, c.unit, c.blurb, c.badge, ...(c.stats ?? []).map((s) => `${s.label}: ${s.value}`), c.note, c.since]
     .filter((x): x is string => !!x && x !== "—").join(". ");
 
 export function Wrapped({ year, onClose }: { year: number; onClose: () => void }) {
   const { t, i18n } = useTranslation();
-  const { profile, s, tutors, toast } = useApp();
+  const { profile, s, tutors, toast, takeWrappedDeck, markWrappedSeen } = useApp();
   const [deck, setDeck] = useState<{ recap: Recap; slides: Slide[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [i, setI] = useState(0);
@@ -134,12 +136,16 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
 
   useEffect(() => {
     if (!profile) return;
+    // The store already loaded the year once to decide whether there is a deck: its first open reuses that read.
+    const cached = takeWrappedDeck(year);
+    if (cached) { setDeck(cached); markWrappedSeen(year); return; }
     let live = true;
     loadRecapSources(profile.id, year)
       .then((sources) => {
         if (!live) return;
         const recap = computeRecap(year, sources);
         setDeck({ recap, slides: buildSlides(recap) });
+        markWrappedSeen(year); // seen only once the deck loaded: a failed read leaves the next launch its chance
       })
       .catch((e) => { console.error("wrapped", e); if (live) setFailed(true); });
     return () => { live = false; };
@@ -165,16 +171,20 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
   );
   const current = contents[i];
 
-  const go = useCallback((d: number) => setI((n) => Math.max(0, Math.min(last, n + d))), [last]);
+  const go = useCallback((d: number) => { setPaused(false); setI((n) => Math.max(0, Math.min(last, n + d))); }, [last]);
 
   // Move focus in on open and back to where it was on close.
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    requestAnimationFrame(() => box.current?.focus());
-    return () => { requestAnimationFrame(() => { if (before?.isConnected) before.focus({ preventScroll: true }); }); };
+    const raf = requestAnimationFrame(() => box.current?.focus());
+    return () => {
+      cancelAnimationFrame(raf);
+      requestAnimationFrame(() => { if (before?.isConnected) before.focus({ preventScroll: true }); });
+    };
   }, []);
 
-  // The story advances by itself unless the reader is pointing at it, focusing it, or asked for less motion.
+  // The story advances by itself unless the reader focuses one of its controls, points at its action strip,
+  // or asked for less motion. The overlay's own focus on open is not the reader: it must not pause the deck.
   useEffect(() => {
     if (!deck || reduce || paused || i >= last) return;
     const h = setTimeout(() => setI((n) => Math.min(last, n + 1)), AUTO_MS);
@@ -225,9 +235,7 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
       tabIndex={-1}
       ref={box}
       onKeyDown={onKey}
-      onPointerEnter={(e) => { if (e.pointerType === "mouse") setPaused(true); }}
-      onPointerLeave={(e) => { if (e.pointerType === "mouse") setPaused(false); }}
-      onFocusCapture={() => setPaused(true)}
+      onFocusCapture={(e) => { if (e.target !== e.currentTarget) setPaused(true); }}
       onBlurCapture={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setPaused(false); }}
     >
       <div className="wrapped-top">
@@ -258,11 +266,15 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
       ) : (
         <>
           <div className="wrapped-stage">
-            <div className="wrapped-art" role="img" aria-label={describe(current)} dangerouslySetInnerHTML={{ __html: buildSlideSvg(current) }} />
+            <div className="wrapped-art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: buildSlideSvg(current) }} />
             <button className="wrapped-tap prev" onClick={() => go(-1)} aria-label={t("wrapped.prev")} aria-disabled={i === 0} />
             <button className="wrapped-tap next" onClick={() => go(1)} aria-label={t("wrapped.next")} aria-disabled={i === last} />
           </div>
-          <div className="wrapped-actions">
+          <div
+            className="wrapped-actions"
+            onPointerEnter={(e) => { if (e.pointerType === "mouse") setPaused(true); }}
+            onPointerLeave={(e) => { if (e.pointerType === "mouse") setPaused(false); }}
+          >
             <span className="wrapped-count" aria-hidden="true">{i + 1} / {slides.length}</span>
             <span className="wrapped-share">
               {canCopy && (

@@ -11,7 +11,7 @@ import { FutureSchemaError } from "./migrate";
 import { DataDirError, LockedError, startHeartbeat } from "./datadir";
 import { onHandoff } from "./companion";
 import { wrappedWindow } from "./wrapped";
-import { recapHasContent } from "./recapData";
+import { loadRecap, type LoadedRecap } from "./recapData";
 
 export type Route = "learn" | "practice" | "league" | "shop" | "profile" | "stories" | "roleplay" | "friends" | "notifications" | "settings" | "garden" | "grammar" | "notes";
 const ROUTES: Route[] = ["learn", "practice", "league", "shop", "profile", "stories", "roleplay", "friends", "notifications", "settings", "garden", "grammar", "notes"];
@@ -75,6 +75,10 @@ type Ctx = {
   /** 1.17: the recap year with a deck worth showing while its window is open, and the deck open right now. */
   wrappedEntry: { year: number; has: boolean } | null;
   wrappedYear: number | null; openWrapped: (year: number) => void; closeWrapped: () => void;
+  /** The deck read at boot, handed to the deck's first open so opening does not read the year twice (#M5). */
+  takeWrappedDeck: (year: number) => LoadedRecap | null;
+  /** Seen only once the deck has loaded, so a failed read leaves the auto-open to the next launch (#M2). */
+  markWrappedSeen: (year: number) => void;
   theme: ThemePref; setTheme: (t: ThemePref) => void;
 };
 
@@ -100,6 +104,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [sheet, setSheet] = useState<ReactNode>(null);
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [wrappedEntry, setWrappedEntry] = useState<{ year: number; has: boolean } | null>(null);
+  const wrappedDeck = useRef<({ year: number } & LoadedRecap) | null>(null);
   const [wrappedYear, setWrappedYear] = useState<number | null>(null);
   const [theme, applyTheme] = useTheme();
   const toastT = useRef<number>(undefined);
@@ -110,16 +115,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const course = courses.find((c) => c.iso === enrollment?.course_iso) ?? null;
   useEffect(() => { if (enrollment) { db.doneSteps(enrollment.id).then(setDone); db.legendarySteps(enrollment.id).then(setLegendary); } }, [enrollment?.id]);
 
-  // 1.17: while the Year in Review window is open (Dec 1–Jan 7), find out once whether this profile's year has
-  // anything to show. The deck itself is computed again when it opens; this only gates the auto-open and the card.
+  // 1.17: while the Year in Review window is open (Dec 1–Jan 7), read this profile's year once to decide whether
+  // there is anything to show. The deck's first open reuses that read instead of loading the year again.
   useEffect(() => {
     setWrappedEntry(null);
+    wrappedDeck.current = null;
     if (!ready || !profile) return;
     const w = wrappedWindow(new Date());
     if (!w) return;
     let live = true;
-    recapHasContent(profile.id, w.year)
-      .then((has) => { if (live) setWrappedEntry({ year: w.year, has }); })
+    loadRecap(profile.id, w.year)
+      .then((deck) => {
+        if (!live) return;
+        wrappedDeck.current = { year: w.year, ...deck };
+        setWrappedEntry({ year: w.year, has: deck.has });
+      })
       .catch((e) => console.warn("wrapped", e));
     return () => { live = false; };
   }, [ready, profile?.id]);
@@ -263,18 +273,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     lessonId, startLesson: setLessonId, endLesson: () => setLessonId(null),
     wrappedEntry,
     wrappedYear,
-    openWrapped: (year) => {
-      setWrappedYear(year);
-      // Opening it — by itself or from the card — is seeing it: one auto-open per profile per year.
-      const shown = String(year);
-      setProfile((p) => {
-        if (!p || p.stats.wrappedShown === shown) return p;
-        const stats = { ...p.stats, wrappedShown: shown };
-        db.updateProfile(p.id, { stats });
-        return { ...p, stats };
-      });
-    },
+    openWrapped: (year) => setWrappedYear(year),
     closeWrapped: () => setWrappedYear(null),
+    // Seen only after the deck loaded (M2), and written outside a state updater (M3): opening is not seeing.
+    markWrappedSeen: (year) => {
+      if (!profile || profile.stats.wrappedShown === String(year)) return;
+      const stats = { ...profile.stats, wrappedShown: String(year) };
+      void db.updateProfile(profile.id, { stats }).catch((e) => console.warn("wrapped", e));
+      setProfile((p) => (p ? { ...p, stats: { ...p.stats, wrappedShown: String(year) } } : p));
+    },
+    takeWrappedDeck: (year) => {
+      const deck = wrappedDeck.current;
+      if (!deck || deck.year !== year) return null;
+      wrappedDeck.current = null; // first open only: a later open reads the year again
+      return { recap: deck.recap, slides: deck.slides, has: deck.has };
+    },
     theme,
     setTheme: (t) => { applyTheme(t); if (profile) value.updateProfile({ theme: t }); },
   };

@@ -4,7 +4,6 @@ import { useApp } from "./store";
 import { treeState, treeSvg } from "./tree";
 import { useLeague } from "./screens/Screens";
 import { CourseFlag, CourseSheet } from "./screens/Profiles";
-import { WrappedCard } from "./WrappedCard";
 
 const QUEST_KEY = { q1: "rail.qXp", q2: "rail.qLessons", q3: "rail.qPractice" } as const;
 
@@ -25,7 +24,6 @@ export function Rail() {
 
   return (
     <>
-      <WrappedCard />
       <div className="rail-card"><div className="stat-strip" style={{ justifyContent: "space-between" }}>
         {course && <button className="stat-chip course-chip" onClick={() => openSheet(<CourseSheet />)} aria-label={t("profiles.switchCourse")}><CourseFlag c={course} /></button>}
         <button className="stat-chip" style={{ color: tree.dry ? "var(--gold-dark)" : "var(--green)" }} onClick={() => go("garden")}
