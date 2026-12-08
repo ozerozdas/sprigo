@@ -244,7 +244,7 @@ function WordSheet({ word: w, example, lang }: { word: db.Word; example?: { text
   const [hint, setHint] = useState(false);
   const { closeSheet } = useApp();
   return (
-    <div className="od-stack" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties}>
+    <div className="od-stack selectable" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties}>
       <h3 style={{ margin: 0 }}>{w.word}</h3>
       <div className="od-row" style={{ "--od-gap": "var(--s-3)", justifyContent: "center" } as React.CSSProperties}>
         <span>{w.translation}</span>

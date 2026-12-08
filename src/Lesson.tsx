@@ -520,7 +520,7 @@ function ExplainSheet({ run }: { run: () => Promise<string> }) {
   useEffect(() => { run().then(setTxt, (e) => setTxt(`${t("ai.failed")}: ${(e as Error).message}`)); }, []);
   return <>
     <h3>{t("lesson.explain")}</h3>
-    <p role="status" style={{ margin: "var(--s-4) 0 var(--s-5)", whiteSpace: "pre-wrap" }}>{txt ?? t("ai.thinking")}</p>
+    <p role="status" className="selectable" style={{ margin: "var(--s-4) 0 var(--s-5)", whiteSpace: "pre-wrap" }}>{txt ?? t("ai.thinking")}</p>
     <button className="btn btn-primary btn-block" autoFocus onClick={closeSheet}>{t("lesson.gotIt")}</button>
   </>;
 }
