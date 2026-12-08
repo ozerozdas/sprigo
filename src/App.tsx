@@ -29,6 +29,7 @@ import { Notes } from "./screens/Notes";
 import { Settings } from "./screens/Settings";
 import { Avatar, ProfileGate, useLangName } from "./screens/Profiles";
 import { Practice, League, Shop, Profile, Stories, Roleplay, Friends, Notifications, LiveButton } from "./screens/Screens";
+import { Wrapped } from "./Wrapped";
 
 const NAV: { id: Route; icon: IconName }[] = [
   { id: "learn", icon: "home" }, { id: "practice", icon: "dumbbell" }, { id: "league", icon: "trophy" },
@@ -202,6 +203,7 @@ function FutureOrFailed({ e, future }: { e: BootError; future: boolean }) {
 export default function App() {
   const { t, i18n } = useTranslation();
   const { ready, bootError, profile, route, sheet, openSheet, closeSheet, toastMsg, toastOn, lessonId, endLesson, s, setS, course, tutors } = useApp();
+  const { wrappedEntry, wrappedYear, openWrapped, closeWrapped } = useApp();
   const langName = useLangName();
   const Screen = SCREENS[route];
   const resolve = (id: CharacterId) => characterOf(id, tutors);
@@ -302,15 +304,22 @@ export default function App() {
 
   // #43: the finished week's summary, once, on the first launch after a new week. A quiet week is marked seen without a sheet.
   const reported = useRef("");
+  // 1.17: the Year in Review yields to both, so it waits for the report and never covers a sheet that is open.
+  const reportDone = useRef<Promise<void>>(Promise.resolve());
+  const reportOpened = useRef(false);
+  const sheetOpen = useRef(false);
+  useEffect(() => { sheetOpen.current = !!sheet; }, [sheet]);
   useEffect(() => {
     if (!ready || !profile) return; // the sheet box and its heading observer only exist once the app has rendered
+    reportDone.current = Promise.resolve();
+    reportOpened.current = false;
     const week = reportDue(profile.stats.reportedWeek, today());
     if (!week) return;
     const key = `${profile.id}:${week}`;
     if (reported.current === key) return; // React StrictMode runs effects twice in development
     reported.current = key;
     const p = profile, id = p.id; // the queries may outlive the profile they belong to
-    (async () => {
+    reportDone.current = (async () => {
       const [words, speakMs] = await Promise.all([profileWordDays(id), speechMsDays(id)]);
       if (activeProfile.current !== id) { reported.current = ""; return; } // signed out or switched: nothing to mark
       const data = { xp: { [p.stats.day]: p.stats.todayXp, ...p.stats.xpDays }, words, speakMs };
@@ -319,16 +328,37 @@ export default function App() {
       if (!cur("xp") && !cur("words") && !cur("speak")) return;
       notify(t("goals.notifyTitle"), t("goals.notifyBody", { n: cur("xp") }));
       if (launchSheet.current) return; // never push the What's New / update sheet aside at launch
+      reportOpened.current = true;
       openSheet(<ReportSheet period="week" start={week} goals={goalsOf(p.stats)} data={data} />);
     })().catch((e) => console.error("weekly report", e));
   }, [ready, profile?.id]);
+
+  // 1.17: the Year in Review opens by itself once per profile per recap year, after the launch sheets and the
+  // weekly report (PLAN §8.3). A year with only its cover and summary has nothing to show, so it waits for data.
+  const wrappedTried = useRef("");
+  useEffect(() => {
+    if (!ready || !profile || !wrappedEntry?.has) return;
+    const { year } = wrappedEntry;
+    if (profile.stats.wrappedShown === String(year)) return;
+    const key = `${profile.id}:${year}`;
+    if (wrappedTried.current === key) return; // once per launch, so a blocked open waits for the next one
+    wrappedTried.current = key;
+    const id = profile.id;
+    reportDone.current
+      .then(() => {
+        if (activeProfile.current !== id) return;
+        if (launchSheet.current || reportOpened.current || sheetOpen.current) return; // their slot comes first
+        openWrapped(year);
+      })
+      .catch((e) => console.error("wrapped", e));
+  }, [ready, profile?.id, wrappedEntry]);
 
   if (bootError) return <BootErrorScreen e={bootError} />;
   if (!ready) return null;
   return (
     <>
       {!profile ? <ProfileGate /> : <>
-      <div className="app" inert={!!(lessonId || sheet)}>
+      <div className="app" inert={!!(lessonId || sheet || wrappedYear !== null)}>
         <aside className="sidebar" aria-label={t("nav.main")} inert={route === "garden"}>
           <div className="logo">sprigo</div>
           <nav>
@@ -348,9 +378,9 @@ export default function App() {
           </div>
         </main>
       </div>
-      <BottomNav inert={!!(lessonId || sheet) || route === "garden"} />
+      <BottomNav inert={!!(lessonId || sheet || wrappedYear !== null) || route === "garden"} />
 
-      <div inert={!!sheet}>
+      <div inert={!!sheet || wrappedYear !== null}>
       {lessonId && (lessonId.startsWith("story:") ? (story && <Story key={lessonId} {...story} />)
         : lessonId.startsWith("write:") ? (writing && <Writing key={lessonId} level={writing.level as Cefr} unit={writing.unit} />)
         : lessonId.startsWith("cards:") ? <Flashcards key={lessonId} deck={lessonId.slice(6)} />
@@ -358,6 +388,7 @@ export default function App() {
         : /^(chat|call|rehearse|drill):/.test(lessonId) ? (talk && talkCh && <Chat key={lessonId} talk={talk} ch={talkCh} />) : <Lesson id={lessonId} />)}
       </div>
       </>}
+      {profile && wrappedYear !== null && <Wrapped year={wrappedYear} onClose={closeWrapped} />}
 
       <div className={`sheet-scrim ${sheet ? "open" : ""}`} onClick={(e) => e.target === e.currentTarget && closeSheet()}>
         <div className="sheet" role="dialog" aria-modal="true" tabIndex={-1} ref={sheetBox}>{sheet}</div>

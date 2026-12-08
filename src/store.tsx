@@ -10,6 +10,8 @@ import { rollDay, today } from "./progress";
 import { FutureSchemaError } from "./migrate";
 import { DataDirError, LockedError, startHeartbeat } from "./datadir";
 import { onHandoff } from "./companion";
+import { wrappedWindow } from "./wrapped";
+import { recapHasContent } from "./recapData";
 
 export type Route = "learn" | "practice" | "league" | "shop" | "profile" | "stories" | "roleplay" | "friends" | "notifications" | "settings" | "garden" | "grammar" | "notes";
 const ROUTES: Route[] = ["learn", "practice", "league", "shop", "profile", "stories", "roleplay", "friends", "notifications", "settings", "garden", "grammar", "notes"];
@@ -70,6 +72,9 @@ type Ctx = {
   toast: (msg: string) => void; toastMsg: string; toastOn: boolean;
   sheet: ReactNode; openSheet: (n: ReactNode) => void; closeSheet: () => void;
   lessonId: string | null; startLesson: (id: string) => void; endLesson: () => void;
+  /** 1.17: the recap year with a deck worth showing while its window is open, and the deck open right now. */
+  wrappedEntry: { year: number; has: boolean } | null;
+  wrappedYear: number | null; openWrapped: (year: number) => void; closeWrapped: () => void;
   theme: ThemePref; setTheme: (t: ThemePref) => void;
 };
 
@@ -94,6 +99,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toastOn, setToastOn] = useState(false);
   const [sheet, setSheet] = useState<ReactNode>(null);
   const [lessonId, setLessonId] = useState<string | null>(null);
+  const [wrappedEntry, setWrappedEntry] = useState<{ year: number; has: boolean } | null>(null);
+  const [wrappedYear, setWrappedYear] = useState<number | null>(null);
   const [theme, applyTheme] = useTheme();
   const toastT = useRef<number>(undefined);
 
@@ -102,6 +109,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const enrollment = usable.find((e) => e.id === profile?.active_enrollment_id) ?? usable[0] ?? null;
   const course = courses.find((c) => c.iso === enrollment?.course_iso) ?? null;
   useEffect(() => { if (enrollment) { db.doneSteps(enrollment.id).then(setDone); db.legendarySteps(enrollment.id).then(setLegendary); } }, [enrollment?.id]);
+
+  // 1.17: while the Year in Review window is open (Dec 1–Jan 7), find out once whether this profile's year has
+  // anything to show. The deck itself is computed again when it opens; this only gates the auto-open and the card.
+  useEffect(() => {
+    setWrappedEntry(null);
+    if (!ready || !profile) return;
+    const w = wrappedWindow(new Date());
+    if (!w) return;
+    let live = true;
+    recapHasContent(profile.id, w.year)
+      .then((has) => { if (live) setWrappedEntry({ year: w.year, has }); })
+      .catch((e) => console.warn("wrapped", e));
+    return () => { live = false; };
+  }, [ready, profile?.id]);
 
   // Loads everything that belongs to a profile (E6) and applies its UI prefs.
   const login = useCallback(async (p: Profile) => {
@@ -172,7 +193,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     login,
     logout: async () => {
       await db.setSetting(LAST_PROFILE, null);
-      setProfile(null); setEnrollments([]); setTutors([]); setSheet(null); setLessonId(null);
+      setProfile(null); setEnrollments([]); setTutors([]); setSheet(null); setLessonId(null); setWrappedYear(null);
       location.hash = "learn";
     },
     createProfile: async (p, iso) => {
@@ -240,6 +261,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     toast, toastMsg, toastOn,
     sheet, openSheet: setSheet, closeSheet: () => setSheet(null),
     lessonId, startLesson: setLessonId, endLesson: () => setLessonId(null),
+    wrappedEntry,
+    wrappedYear,
+    openWrapped: (year) => {
+      setWrappedYear(year);
+      // Opening it — by itself or from the card — is seeing it: one auto-open per profile per year.
+      const shown = String(year);
+      setProfile((p) => {
+        if (!p || p.stats.wrappedShown === shown) return p;
+        const stats = { ...p.stats, wrappedShown: shown };
+        db.updateProfile(p.id, { stats });
+        return { ...p, stats };
+      });
+    },
+    closeWrapped: () => setWrappedYear(null),
     theme,
     setTheme: (t) => { applyTheme(t); if (profile) value.updateProfile({ theme: t }); },
   };

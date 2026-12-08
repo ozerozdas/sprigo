@@ -1,7 +1,7 @@
 // DB → RecapSources for the Year in Review (src/wrapped.ts). Read-only SQL only, kept here because it spans
 // tables; every other query stays in src/db.ts next to the table it reads. PLAN §4.
 import { getProfile, listEnrollments, sqlHandle } from "./db";
-import type { RecapSources } from "./wrapped";
+import { buildSlides, computeRecap, type RecapSources } from "./wrapped";
 
 type WordRow = { word: string; createdAt: string };
 type SpeechRow = { createdAt: string; wpm: number; speechMs: number; words: number; who: string | null };
@@ -43,4 +43,11 @@ export async function loadRecapSources(profileId: number, year: number): Promise
     words, speech, journal, mistakes, activity,
     steps: steps.map((s) => ({ stepId: s.stepId, legendary: s.legendary === 1 })),
   };
+}
+
+/** Whether the year has something to recap: cover + summary alone (2 slides) are a year without data,
+ *  so the deck is neither opened by itself nor offered on the path (PLAN §5, §8.3). */
+export async function recapHasContent(profileId: number, year: number): Promise<boolean> {
+  const sources = await loadRecapSources(profileId, year);
+  return buildSlides(computeRecap(year, sources)).length > 2;
 }

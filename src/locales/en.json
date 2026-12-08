@@ -1266,6 +1266,11 @@
   "wrapped": {
     "title": "Your {{year}} in the garden",
     "kicker": "Year in Review",
+    "entry": {
+      "title": "Your {{year}} in the garden",
+      "desc": "The harvest, the roots and every word you planted.",
+      "cta": "Open"
+    },
     "close": "Close",
     "prev": "Previous slide",
     "next": "Next slide",

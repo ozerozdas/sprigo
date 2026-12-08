@@ -102,6 +102,7 @@ function contentOf(id: SlideId, r: Recap, name: string, tr: Tr, locale: string, 
         id, kicker, year, title: tr("wrapped.summary.title"),
         note: `${year} · ${name}`, stats,
         unit: r.persona ? tr(`wrapped.personas.${r.persona}.title`) : "",
+        blurb: r.persona ? tr(`wrapped.personas.${r.persona}.desc`) : undefined,
         treeStage: 4,
       };
     }
@@ -110,7 +111,7 @@ function contentOf(id: SlideId, r: Recap, name: string, tr: Tr, locale: string, 
 
 /** One flat reading of a slide for screen readers and the live region. */
 const describe = (c: SlideContent) =>
-  [c.title, c.value, c.unit, c.badge, ...(c.stats ?? []).map((s) => `${s.label}: ${s.value}`), c.note]
+  [c.title, c.value, c.unit, c.blurb, c.badge, ...(c.stats ?? []).map((s) => `${s.label}: ${s.value}`), c.note]
     .filter((x): x is string => !!x && x !== "—").join(". ");
 
 export function Wrapped({ year, onClose }: { year: number; onClose: () => void }) {

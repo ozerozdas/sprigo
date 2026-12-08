@@ -881,6 +881,11 @@ html[data-theme="dark"] .garden-hero{background:var(--btd)}
 .wrapped-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 /* Reduced motion (the deck also stops auto-advancing): no progress fill, nothing to wait for. */
 .wrapped-overlay[data-reduce="true"] .wrapped-bar i{animation:none;transform:scaleX(0)}
+/* The entry card on the path and in the rail: the deck's front door while its window is open. */
+.wrapped-card{display:flex;align-items:center;gap:var(--s-4);width:100%;margin-bottom:var(--s-5);text-align:left}
+.wrapped-card:hover{background:var(--surface)}
+.wrapped-card-ico{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--r-pill);background:var(--sky);color:var(--blue)}
+.wrapped-card-cta{flex:none;font-weight:900;font-size:var(--fs-13);color:var(--blue)}
 /* Phones: the stage runs edge to edge; the controls keep their insets. */
 @media(max-width:767px){
   .wrapped-overlay{gap:var(--s-3);padding:max(var(--s-3),env(safe-area-inset-top)) 0 max(var(--s-3),env(safe-area-inset-bottom))}

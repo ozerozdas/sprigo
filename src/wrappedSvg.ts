@@ -411,9 +411,10 @@ export const fmtPercent = (part: number, total: number, locale: string) =>
 export function fmtDuration(ms: number, locale: string) {
   const totalMin = Math.max(0, Math.round(ms / 60_000));
   const h = Math.floor(totalMin / 60), m = totalMin % 60;
-  const n = (v: number) => new Intl.NumberFormat(locale).format(v);
-  if (!h) return `${n(m)}m`;
-  return m ? `${n(h)}h ${n(m)}m` : `${n(h)}h`;
+  const unit = (v: number, u: "hour" | "minute") =>
+    new Intl.NumberFormat(locale, { style: "unit", unit: u, unitDisplay: "short" }).format(v);
+  if (!h) return unit(m, "minute");
+  return m ? `${unit(h, "hour")} ${unit(m, "minute")}` : unit(h, "hour");
 }
 
 /** "2026-06" → the locale's month name. */
