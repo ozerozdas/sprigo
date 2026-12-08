@@ -11,7 +11,7 @@ const fresh = () => wrapSqlJs(new SQL.Database());
 const tables = async (db: ReturnType<typeof fresh>) =>
   (await db.select<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")).map((r) => r.name);
 
-const TABLES = ["ai_usage", "bookmarks", "content_cache", "device_settings", "enrollments", "journal", "memories", "mistakes", "profiles", "speech_sessions", "step_progress", "tutors", "unit_notes", "words"];
+const TABLES = ["activity", "ai_usage", "bookmarks", "content_cache", "device_settings", "enrollments", "journal", "memories", "mistakes", "profiles", "speech_sessions", "step_progress", "tutors", "unit_notes", "words"];
 
 /** Every table's rows, with row order normalised so snapshots compare independent of it. */
 const snapshot = async (db: ReturnType<typeof fresh>) => {
@@ -216,6 +216,29 @@ test("v11: drops rows whose parent is gone and keeps every valid row", async () 
   );
 });
 
+test("v13: activity dates a completion and speech_sessions.who is nullable", async () => {
+  const db = fresh();
+  await runMigrations(db, MIGRATIONS.filter((m) => m.v < 13));
+  await db.execute(`
+INSERT INTO profiles(id, name, color, ui_lang, native_lang, stats) VALUES (1, 'a', 'green', 'en', 'en', '{}');
+INSERT INTO enrollments(id, profile_id, course_iso, level) VALUES (10, 1, 'es', 'A1')`);
+  const before = await db.select<{ name: string }>("PRAGMA table_info(speech_sessions)");
+  assert.equal(before.find((c) => c.name === "who"), undefined, "v12 has no who column");
+
+  await runMigrations(db, MIGRATIONS);
+  const cols = await db.select<{ name: string; notnull: number }>("PRAGMA table_info(speech_sessions)");
+  assert.equal(cols.find((c) => c.name === "who")?.notnull, 0);
+
+  await db.execute("INSERT INTO activity(profile_id, enrollment_id, step_id, xp, at) VALUES (1, 10, 'A1:greetings', 10, '2026-03-04 19:30:00')");
+  await db.execute("INSERT INTO activity(profile_id, enrollment_id, xp) VALUES (1, NULL, 5)");
+  const rows = await db.select<{ step_id: string | null; xp: number; at: string }>("SELECT step_id, xp, at FROM activity ORDER BY id");
+  assert.equal(rows.length, 2);
+  assert.deepEqual([rows[0].step_id, rows[0].xp, rows[0].at], ["A1:greetings", 10, "2026-03-04 19:30:00"]);
+  assert.deepEqual([rows[1].step_id, rows[1].xp], [null, 5], "the step and the enrollment are optional");
+  assert.match(rows[1].at, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
+  assert.deepEqual(await db.select("PRAGMA foreign_key_check"), []);
+});
+
 test("v11: a v10 database with no orphans comes through untouched", async () => {
   const db = fresh();
   await runMigrations(db, MIGRATIONS.filter((m) => m.v < 11));
@@ -239,7 +262,7 @@ INSERT INTO speech_sessions(profile_id, enrollment_id, mode, utterances, silence
   (1, NULL, 'free', 1, 0, 90, 0.2, 0, 0.1, 0, 5, 0, 3000)`);
   const before = await snapshot(db);
 
-  await runMigrations(db, MIGRATIONS);
+  await runMigrations(db, MIGRATIONS.filter((m) => m.v <= 11));
   assert.deepEqual(await snapshot(db), before, "v11 removes nothing when every parent exists");
   assert.deepEqual(await db.select("PRAGMA foreign_key_check"), []);
 });

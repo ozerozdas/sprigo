@@ -368,7 +368,7 @@ pub fn run() {
             oauth::openrouter_signin, oauth::openrouter_cancel,
             companion::companion_set, companion::companion_status, companion::companion_reply,
             data::data_location, data::set_data_dir, data::dir_ok, data::file_exists, data::lock_read, data::lock_write,
-            data::lock_remove, data::backups_list, data::backups_remove, data::copy_file, data::write_text, data::is_sqlite, data::install_db])
+            data::lock_remove, data::backups_list, data::backups_remove, data::copy_file, data::write_text, data::write_bytes, data::is_sqlite, data::install_db])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| match event {

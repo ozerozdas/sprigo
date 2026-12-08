@@ -197,12 +197,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const ids = [stepId].flat(); // several when a unit test is passed
       for (const id of ids) await db.markDone(enrollment.id, id);
       if (xp) await db.addXp(enrollment.id, xp);
+      // 1.17: date the completion for the Year in Review; a failed row never breaks a finished lesson.
+      if (profile) for (const [i, id] of ids.entries()) void db.logActivity(profile.id, enrollment.id, id, i ? 0 : xp).catch(() => {});
       setDone((d) => new Set([...d, ...ids]));
       setEnrollments((es) => es.map((e) => e.id === enrollment.id ? { ...e, xp: e.xp + xp } : e));
     },
     gainXp: async (xp) => {
       if (!enrollment || !xp) return;
       await db.addXp(enrollment.id, xp);
+      if (profile) void db.logActivity(profile.id, enrollment.id, null, xp).catch(() => {});
       setEnrollments((es) => es.map((e) => e.id === enrollment.id ? { ...e, xp: e.xp + xp } : e));
     },
     markLegendary: async (stepId) => {
@@ -219,6 +222,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const moveTo = next && levels.indexOf(next) > levels.indexOf(enrollment.level) ? next : null;
       await db.completeLevel(enrollment.id, ids, moveTo);
       if (xp) await db.addXp(enrollment.id, xp);
+      if (xp && profile) void db.logActivity(profile.id, enrollment.id, null, xp).catch(() => {});
       setDone((d) => new Set([...d, ...ids]));
       setEnrollments((es) => es.map((e) => e.id === enrollment.id ? { ...e, xp: e.xp + xp, level: moveTo ?? e.level } : e));
       setViewLevel(null);

@@ -178,6 +178,12 @@ pub fn write_text(path: String, text: String) -> Result<(), String> {
     std::fs::write(path, text).map_err(err)
 }
 
+/// Writes a binary file the learner picked in a save dialog (the Year in Review PNG, 1.17).
+#[tauri::command]
+pub fn write_bytes(path: String, bytes: Vec<u8>) -> Result<(), String> {
+    std::fs::write(path, bytes).map_err(err)
+}
+
 /// Only SQLite files can be imported.
 #[tauri::command]
 pub fn is_sqlite(path: String) -> bool {
