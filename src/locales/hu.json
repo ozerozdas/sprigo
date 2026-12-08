@@ -1264,100 +1264,100 @@
     "checkFailed": "A bejegyzést nem sikerült ellenőrizni."
   },
   "wrapped": {
-    "title": "Your {{year}} in the garden",
-    "kicker": "Year in Review",
+    "title": "{{year}} éved a kertben",
+    "kicker": "Évösszegzés",
     "entry": {
-      "title": "Your {{year}} in the garden",
-      "desc": "The harvest, the roots and every word you planted.",
-      "cta": "Open"
+      "title": "{{year}} éved a kertben",
+      "desc": "A szüret, a gyökerek és minden szó, amit elültettél.",
+      "cta": "Megnyitás"
     },
-    "close": "Close",
-    "prev": "Previous slide",
-    "next": "Next slide",
-    "save": "Save PNG",
-    "copy": "Copy image",
-    "copyUnavailable": "Copy is not available here. Save the PNG instead.",
-    "copyDone": "Image copied",
-    "copyFailed": "The image could not be copied. Save the PNG instead.",
-    "saved": "Image saved",
-    "saveFailed": "The image could not be saved.",
-    "loading": "Growing your year…",
-    "error": "Your year could not be loaded.",
+    "close": "Bezárás",
+    "prev": "Előző dia",
+    "next": "Következő dia",
+    "save": "PNG mentése",
+    "copy": "Kép másolása",
+    "copyUnavailable": "Itt nem lehet másolni. Mentsd el inkább a PNG-t.",
+    "copyDone": "Kép másolva",
+    "copyFailed": "Nem sikerült másolni a képet. Mentsd el a PNG-t.",
+    "saved": "Kép mentve",
+    "saveFailed": "Nem sikerült menteni a képet.",
+    "loading": "Növekszik az éved…",
+    "error": "Nem sikerült betölteni az évedet.",
     "cover": {
-      "title": "Your year in the garden",
-      "level": "You grew to {{level}} · {{biome}}",
-      "noLevel": "A fresh patch of soil, ready for roots"
+      "title": "Az éved a kertben",
+      "level": "{{level}} szintig nőttél · {{biome}}",
+      "noLevel": "Egy friss földfolt, készen a gyökerekre"
     },
     "effort": {
-      "title": "The harvest",
-      "xp": "XP gathered",
-      "best": "Best day",
-      "month": "Busiest month",
-      "weekday": "Favourite day",
-      "hour": "Peak hour",
-      "noHour": "Your roots kept their own time"
+      "title": "A szüret",
+      "xp": "Összegyűjtött XP",
+      "best": "Legjobb nap",
+      "month": "Legaktívabb hónap",
+      "weekday": "Kedvenc nap",
+      "hour": "Csúcsóra",
+      "noHour": "A gyökereid a maguk ritmusában nőttek"
     },
     "habit": {
-      "title": "Roots",
-      "days": "Days in the garden",
-      "run": "Longest run of roots (days)"
+      "title": "Gyökerek",
+      "days": "Napok a kertben",
+      "run": "Leghosszabb gyökérlánc (nap)"
     },
     "words": {
-      "title": "New words",
-      "count": "Words planted",
-      "first": "First sprout",
-      "last": "Last bloom"
+      "title": "Új szavak",
+      "count": "Elültetett szavak",
+      "first": "Első csíra",
+      "last": "Utolsó virág"
     },
     "speaking": {
-      "title": "Your voice",
-      "time": "Time spoken",
-      "wpm": "Words per minute",
-      "tutor": "Most time with",
-      "noTutor": "Long talks with your tutors"
+      "title": "A hangod",
+      "time": "Beszédidő",
+      "wpm": "Szó percenként",
+      "tutor": "Legtöbb idő ezzel",
+      "noTutor": "Hosszú beszélgetések a tanáraiddal"
     },
     "accuracy": {
-      "title": "Sharp eyes",
-      "rate": "Answers correct",
-      "mistakes": "Mistakes turned into lessons",
-      "noRate": "Every mistake is a seed"
+      "title": "Éles szem",
+      "rate": "Helyes válaszok",
+      "mistakes": "Hibákból lett tanulságok",
+      "noRate": "Minden hiba egy mag"
     },
     "achievements": {
-      "title": "Prizes",
-      "count": "Achievements earned",
-      "league": "League",
-      "noLeague": "Your first league is waiting"
+      "title": "Díjak",
+      "count": "Elért eredmények",
+      "league": "Liga",
+      "noLeague": "Az első ligád rád vár"
     },
     "summary": {
-      "title": "That was your year",
+      "title": "Ez volt az éved",
       "xp": "XP",
-      "days": "Days",
-      "words": "Words",
-      "level": "Level"
+      "days": "Nap",
+      "words": "Szó",
+      "level": "Szint"
     },
     "personas": {
       "nightOwl": {
-        "title": "Night owl",
-        "desc": "Your best work happens when the garden is quiet."
+        "title": "Éjjeli bagoly",
+        "desc": "A legjobb ötleteid akkor jönnek, amikor a kert csendes."
       },
       "earlyBird": {
-        "title": "Early bird",
-        "desc": "You plant before the sun is high."
+        "title": "Korán kelő",
+        "desc": "Még a napkelte előtt elültetsz."
       },
       "marathoner": {
-        "title": "Marathoner",
-        "desc": "You keep showing up, day after day."
+        "title": "Maratonista",
+        "desc": "Nap mint nap ott vagy."
       },
       "sprinter": {
         "title": "Sprinter",
-        "desc": "You can gather a whole week's harvest in one day."
+        "desc": "Egy hét szüretét beszeded egyetlen nap alatt."
       },
       "collector": {
-        "title": "Collector",
-        "desc": "Your word garden keeps on filling up."
+        "title": "Gyűjtő",
+        "desc": "A szókerted egyre csak telik."
       },
       "chatterbox": {
-        "title": "Chatterbox",
-        "desc": "You never run out of things to say."
+        "title": "Fecsegő",
+        "desc": "Sosem fogy ki belőled a szó."
       }
     }
   }

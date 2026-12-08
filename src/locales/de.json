@@ -1264,100 +1264,100 @@
     "checkFailed": "Der Eintrag konnte nicht geprüft werden."
   },
   "wrapped": {
-    "title": "Your {{year}} in the garden",
-    "kicker": "Year in Review",
+    "title": "Dein {{year}} im Garten",
+    "kicker": "Jahresrückblick",
     "entry": {
-      "title": "Your {{year}} in the garden",
-      "desc": "The harvest, the roots and every word you planted.",
-      "cta": "Open"
+      "title": "Dein {{year}} im Garten",
+      "desc": "Die Ernte, die Wurzeln und jedes Wort, das du gepflanzt hast.",
+      "cta": "Öffnen"
     },
-    "close": "Close",
-    "prev": "Previous slide",
-    "next": "Next slide",
-    "save": "Save PNG",
-    "copy": "Copy image",
-    "copyUnavailable": "Copy is not available here. Save the PNG instead.",
-    "copyDone": "Image copied",
-    "copyFailed": "The image could not be copied. Save the PNG instead.",
-    "saved": "Image saved",
-    "saveFailed": "The image could not be saved.",
-    "loading": "Growing your year…",
-    "error": "Your year could not be loaded.",
+    "close": "Schließen",
+    "prev": "Vorherige Folie",
+    "next": "Nächste Folie",
+    "save": "PNG speichern",
+    "copy": "Bild kopieren",
+    "copyUnavailable": "Kopieren ist hier nicht verfügbar. Speichere das PNG.",
+    "copyDone": "Bild kopiert",
+    "copyFailed": "Das Bild konnte nicht kopiert werden. Speichere das PNG.",
+    "saved": "Bild gespeichert",
+    "saveFailed": "Das Bild konnte nicht gespeichert werden.",
+    "loading": "Dein Jahr wächst…",
+    "error": "Dein Jahr konnte nicht geladen werden.",
     "cover": {
-      "title": "Your year in the garden",
-      "level": "You grew to {{level}} · {{biome}}",
-      "noLevel": "A fresh patch of soil, ready for roots"
+      "title": "Dein Jahr im Garten",
+      "level": "Du bist bis {{level}} gewachsen · {{biome}}",
+      "noLevel": "Ein frisches Stück Erde, bereit für Wurzeln"
     },
     "effort": {
-      "title": "The harvest",
-      "xp": "XP gathered",
-      "best": "Best day",
-      "month": "Busiest month",
-      "weekday": "Favourite day",
-      "hour": "Peak hour",
-      "noHour": "Your roots kept their own time"
+      "title": "Die Ernte",
+      "xp": "XP gesammelt",
+      "best": "Bester Tag",
+      "month": "Aktivster Monat",
+      "weekday": "Lieblingstag",
+      "hour": "Beste Stunde",
+      "noHour": "Deine Wurzeln tickten nach eigener Uhr"
     },
     "habit": {
-      "title": "Roots",
-      "days": "Days in the garden",
-      "run": "Longest run of roots (days)"
+      "title": "Wurzeln",
+      "days": "Tage im Garten",
+      "run": "Längste Wurzelreihe (Tage)"
     },
     "words": {
-      "title": "New words",
-      "count": "Words planted",
-      "first": "First sprout",
-      "last": "Last bloom"
+      "title": "Neue Wörter",
+      "count": "Gepflanzte Wörter",
+      "first": "Erster Keimling",
+      "last": "Letzte Blüte"
     },
     "speaking": {
-      "title": "Your voice",
-      "time": "Time spoken",
-      "wpm": "Words per minute",
-      "tutor": "Most time with",
-      "noTutor": "Long talks with your tutors"
+      "title": "Deine Stimme",
+      "time": "Sprechzeit",
+      "wpm": "Wörter pro Minute",
+      "tutor": "Meiste Zeit mit",
+      "noTutor": "Lange Gespräche mit deinen Tutoren"
     },
     "accuracy": {
-      "title": "Sharp eyes",
-      "rate": "Answers correct",
-      "mistakes": "Mistakes turned into lessons",
-      "noRate": "Every mistake is a seed"
+      "title": "Scharfer Blick",
+      "rate": "Richtige Antworten",
+      "mistakes": "Fehler, die zu Lektionen wurden",
+      "noRate": "Jeder Fehler ist ein Samen"
     },
     "achievements": {
-      "title": "Prizes",
-      "count": "Achievements earned",
-      "league": "League",
-      "noLeague": "Your first league is waiting"
+      "title": "Preise",
+      "count": "Errungenschaften",
+      "league": "Liga",
+      "noLeague": "Deine erste Liga wartet"
     },
     "summary": {
-      "title": "That was your year",
+      "title": "Das war dein Jahr",
       "xp": "XP",
-      "days": "Days",
-      "words": "Words",
-      "level": "Level"
+      "days": "Tage",
+      "words": "Wörter",
+      "level": "Stufe"
     },
     "personas": {
       "nightOwl": {
-        "title": "Night owl",
-        "desc": "Your best work happens when the garden is quiet."
+        "title": "Nachteule",
+        "desc": "Deine besten Ideen kommen, wenn der Garten schweigt."
       },
       "earlyBird": {
-        "title": "Early bird",
-        "desc": "You plant before the sun is high."
+        "title": "Frühaufsteher",
+        "desc": "Du pflanzt, bevor die Sonne hoch steht."
       },
       "marathoner": {
-        "title": "Marathoner",
-        "desc": "You keep showing up, day after day."
+        "title": "Marathonläufer",
+        "desc": "Du tauchst auf, Tag für Tag."
       },
       "sprinter": {
         "title": "Sprinter",
-        "desc": "You can gather a whole week's harvest in one day."
+        "desc": "Du holst eine ganze Woche Ernte an einem Tag rein."
       },
       "collector": {
-        "title": "Collector",
-        "desc": "Your word garden keeps on filling up."
+        "title": "Sammler",
+        "desc": "Dein Wortgarten füllt sich immer weiter."
       },
       "chatterbox": {
-        "title": "Chatterbox",
-        "desc": "You never run out of things to say."
+        "title": "Quasselstrippe",
+        "desc": "Dir gehen nie die Worte aus."
       }
     }
   }
