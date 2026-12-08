@@ -288,6 +288,8 @@
     "month": "Monatsziel",
     "weekShort": "Woche",
     "monthShort": "Monat",
+    "editWeek": "Wochenziel bearbeiten",
+    "editMonth": "Monatsziel bearbeiten",
     "measure": "Messgröße",
     "target": "Ziel",
     "targetAria": "Ziel pro {{period}}",
@@ -295,6 +297,7 @@
     "lastWeek": "Letzte Woche: {{n}} {{unit}}",
     "lastMonth": "Letzter Monat: {{n}} {{unit}}",
     "report": "Bericht",
+    "save": "Speichern",
     "weekReport": "Wochenbericht",
     "monthReport": "Monatsbericht",
     "range": "{{from}} – {{to}}",
@@ -1262,5 +1265,109 @@
     "checkTitle": "Dein Eintrag, geprüft",
     "checkNoAi": "Richte die KI ein, um deinen Eintrag prüfen zu lassen.",
     "checkFailed": "Der Eintrag konnte nicht geprüft werden."
+  },
+  "wrapped": {
+    "title": "Dein {{year}} im Garten",
+    "kicker": "Jahresrückblick",
+    "entry": {
+      "title": "Dein {{year}} im Garten",
+      "desc": "Die Ernte, die Wurzeln und jedes Wort, das du gepflanzt hast.",
+      "cta": "Öffnen"
+    },
+    "close": "Schließen",
+    "prev": "Vorherige Folie",
+    "next": "Nächste Folie",
+    "mute": "Musik stummschalten",
+    "unmute": "Musik einschalten",
+    "save": "PNG speichern",
+    "copy": "Bild kopieren",
+    "share": "Teilen",
+    "copyUnavailable": "Kopieren ist hier nicht verfügbar. Speichere das PNG.",
+    "copyDone": "Bild kopiert",
+    "copyFailed": "Das Bild konnte nicht kopiert werden. Speichere das PNG.",
+    "saved": "Bild gespeichert",
+    "saveFailed": "Das Bild konnte nicht gespeichert werden.",
+    "loading": "Dein Jahr wächst…",
+    "error": "Dein Jahr konnte nicht geladen werden.",
+    "since": "Seit {{day}}",
+    "cover": {
+      "title": "Dein Jahr im Garten",
+      "level": "Du bist bis {{level}} gewachsen · {{biome}}",
+      "noLevel": "Ein frisches Stück Erde, bereit für Wurzeln"
+    },
+    "effort": {
+      "title": "Die Ernte",
+      "xp": "XP gesammelt",
+      "best": "Bester Tag",
+      "month": "Aktivster Monat",
+      "weekday": "Lieblingstag",
+      "hour": "Beste Stunde",
+      "noHour": "Deine Wurzeln tickten nach eigener Uhr"
+    },
+    "habit": {
+      "title": "Wurzeln",
+      "days": "Tage im Garten",
+      "run": "Längste Wurzelreihe",
+      "runValue_one": "{{count}} Tag",
+      "runValue_other": "{{count}} Tage"
+    },
+    "words": {
+      "title": "Neue Wörter",
+      "count": "Gepflanzte Wörter",
+      "first": "Erster Keimling",
+      "last": "Letzte Blüte"
+    },
+    "speaking": {
+      "title": "Deine Stimme",
+      "time": "Sprechzeit",
+      "wpm": "Wörter pro Minute",
+      "tutor": "Meiste Zeit mit",
+      "noTutor": "Lange Gespräche mit deinen Tutoren"
+    },
+    "accuracy": {
+      "title": "Scharfer Blick",
+      "rate": "Richtige Antworten",
+      "mistakes": "Fehler, die zu Lektionen wurden",
+      "noRate": "Jeder Fehler ist ein Samen"
+    },
+    "achievements": {
+      "title": "Preise",
+      "count": "Errungenschaften",
+      "league": "Liga",
+      "noLeague": "Deine erste Liga wartet"
+    },
+    "summary": {
+      "title": "Das war dein Jahr",
+      "xp": "XP",
+      "days": "Tage",
+      "words": "Wörter",
+      "level": "Stufe"
+    },
+    "personas": {
+      "nightOwl": {
+        "title": "Nachteule",
+        "desc": "Deine besten Ideen kommen, wenn der Garten schweigt."
+      },
+      "earlyBird": {
+        "title": "Frühaufsteher",
+        "desc": "Du pflanzt, bevor die Sonne hoch steht."
+      },
+      "marathoner": {
+        "title": "Marathonläufer",
+        "desc": "Du tauchst auf, Tag für Tag."
+      },
+      "sprinter": {
+        "title": "Sprinter",
+        "desc": "Du holst eine ganze Woche Ernte an einem Tag rein."
+      },
+      "collector": {
+        "title": "Sammler",
+        "desc": "Dein Wortgarten füllt sich immer weiter."
+      },
+      "chatterbox": {
+        "title": "Quasselstrippe",
+        "desc": "Dir gehen nie die Worte aus."
+      }
+    }
   }
 }

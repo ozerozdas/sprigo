@@ -16,7 +16,7 @@ const GRADES = [[1, "again"], [2, "hard"], [3, "good"], [4, "easy"]] as const;
 /** `deck`: "due", "all", or a unit id of the current level (My words from that unit). */
 export function Flashcards({ deck }: { deck: string }) {
   const { t } = useTranslation();
-  const { course, enrollment, s, setS } = useApp();
+  const { course, enrollment, profile, s, setS } = useApp();
   const lang = course?.iso ?? "en";
   const [queue, setQueue] = useState<db.Word[] | null>(null);
   const [p, setP] = useState(0);
@@ -46,6 +46,8 @@ export function Flashcards({ deck }: { deck: string }) {
     if (p + 1 < q.length) return setP(p + 1);
     const n = new Set(q.map((w) => w.word)).size, xp = (5 + n * 2) * xpMult(s), gems = Math.floor(n / 5);
     setS((x) => recordSession(x, { xp, gems, kind: "practice" }, today()));
+    // 1.17: date the session for the Year in Review, like every store action; a failed row never breaks a review.
+    if (profile) void db.logActivity(profile.id, enrollment.id, null, xp).catch(() => {});
     sfx("done");
     setResult({ xp, gems });
   };

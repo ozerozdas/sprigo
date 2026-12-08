@@ -6,5 +6,5 @@ export function deleteProfileSql(id: number) {
   if (!Number.isInteger(id)) throw new Error(`Invalid profile id: ${id}`);
   const mine = `SELECT id FROM enrollments WHERE profile_id = ${id}`;
   const byEnrollment = ["words", "mistakes", "content_cache", "step_progress", "bookmarks", "unit_notes"].map((t) => `DELETE FROM ${t} WHERE enrollment_id IN (${mine});`);
-  return ["BEGIN;", ...byEnrollment, `DELETE FROM enrollments WHERE profile_id = ${id};`, `DELETE FROM journal WHERE profile_id = ${id};`, `DELETE FROM memories WHERE profile_id = ${id};`, `DELETE FROM tutors WHERE profile_id = ${id};`, `DELETE FROM speech_sessions WHERE profile_id = ${id};`, `DELETE FROM profiles WHERE id = ${id};`, "COMMIT;"].join("\n");
+  return ["BEGIN;", ...byEnrollment, `DELETE FROM enrollments WHERE profile_id = ${id};`, `DELETE FROM journal WHERE profile_id = ${id};`, `DELETE FROM memories WHERE profile_id = ${id};`, `DELETE FROM tutors WHERE profile_id = ${id};`, `DELETE FROM speech_sessions WHERE profile_id = ${id};`, `DELETE FROM activity WHERE profile_id = ${id};`, `DELETE FROM profiles WHERE id = ${id};`, "COMMIT;"].join("\n");
 }

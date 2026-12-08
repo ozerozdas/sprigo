@@ -288,6 +288,8 @@
     "month": "Havi cél",
     "weekShort": "hét",
     "monthShort": "hónap",
+    "editWeek": "Heti cél szerkesztése",
+    "editMonth": "Havi cél szerkesztése",
     "measure": "Mérőszám",
     "target": "Cél értéke",
     "targetAria": "Cél értéke: {{period}}",
@@ -295,6 +297,7 @@
     "lastWeek": "Múlt héten: {{n}} {{unit}}",
     "lastMonth": "Múlt hónapban: {{n}} {{unit}}",
     "report": "Jelentés",
+    "save": "Mentés",
     "weekReport": "Heti jelentés",
     "monthReport": "Havi jelentés",
     "range": "{{from}} – {{to}}",
@@ -1262,5 +1265,109 @@
     "checkTitle": "Az ellenőrzött bejegyzésed",
     "checkNoAi": "Állítsd be az AI-t a bejegyzés ellenőrzéséhez.",
     "checkFailed": "A bejegyzést nem sikerült ellenőrizni."
+  },
+  "wrapped": {
+    "title": "{{year}} éved a kertben",
+    "kicker": "Évösszegzés",
+    "entry": {
+      "title": "{{year}} éved a kertben",
+      "desc": "A szüret, a gyökerek és minden szó, amit elültettél.",
+      "cta": "Megnyitás"
+    },
+    "close": "Bezárás",
+    "prev": "Előző dia",
+    "next": "Következő dia",
+    "mute": "Zene némítása",
+    "unmute": "Zene bekapcsolása",
+    "save": "PNG mentése",
+    "copy": "Kép másolása",
+    "share": "Megosztás",
+    "copyUnavailable": "Itt nem lehet másolni. Mentsd el inkább a PNG-t.",
+    "copyDone": "Kép másolva",
+    "copyFailed": "Nem sikerült másolni a képet. Mentsd el a PNG-t.",
+    "saved": "Kép mentve",
+    "saveFailed": "Nem sikerült menteni a képet.",
+    "loading": "Növekszik az éved…",
+    "error": "Nem sikerült betölteni az évedet.",
+    "since": "{{day}} óta",
+    "cover": {
+      "title": "Az éved a kertben",
+      "level": "{{level}} szintig nőttél · {{biome}}",
+      "noLevel": "Egy friss földfolt, készen a gyökerekre"
+    },
+    "effort": {
+      "title": "A szüret",
+      "xp": "Összegyűjtött XP",
+      "best": "Legjobb nap",
+      "month": "Legaktívabb hónap",
+      "weekday": "Kedvenc nap",
+      "hour": "Csúcsóra",
+      "noHour": "A gyökereid a maguk ritmusában nőttek"
+    },
+    "habit": {
+      "title": "Gyökerek",
+      "days": "Napok a kertben",
+      "run": "Leghosszabb gyökérlánc",
+      "runValue_one": "{{count}} nap",
+      "runValue_other": "{{count}} nap"
+    },
+    "words": {
+      "title": "Új szavak",
+      "count": "Elültetett szavak",
+      "first": "Első csíra",
+      "last": "Utolsó virág"
+    },
+    "speaking": {
+      "title": "A hangod",
+      "time": "Beszédidő",
+      "wpm": "Szó percenként",
+      "tutor": "Legtöbb idő ezzel",
+      "noTutor": "Hosszú beszélgetések a tanáraiddal"
+    },
+    "accuracy": {
+      "title": "Éles szem",
+      "rate": "Helyes válaszok",
+      "mistakes": "Hibákból lett tanulságok",
+      "noRate": "Minden hiba egy mag"
+    },
+    "achievements": {
+      "title": "Díjak",
+      "count": "Elért eredmények",
+      "league": "Liga",
+      "noLeague": "Az első ligád rád vár"
+    },
+    "summary": {
+      "title": "Ez volt az éved",
+      "xp": "XP",
+      "days": "Nap",
+      "words": "Szó",
+      "level": "Szint"
+    },
+    "personas": {
+      "nightOwl": {
+        "title": "Éjjeli bagoly",
+        "desc": "A legjobb ötleteid akkor jönnek, amikor a kert csendes."
+      },
+      "earlyBird": {
+        "title": "Korán kelő",
+        "desc": "Még a napkelte előtt elültetsz."
+      },
+      "marathoner": {
+        "title": "Maratonista",
+        "desc": "Nap mint nap ott vagy."
+      },
+      "sprinter": {
+        "title": "Sprinter",
+        "desc": "Egy hét szüretét beszeded egyetlen nap alatt."
+      },
+      "collector": {
+        "title": "Gyűjtő",
+        "desc": "A szókerted egyre csak telik."
+      },
+      "chatterbox": {
+        "title": "Fecsegő",
+        "desc": "Sosem fogy ki belőled a szó."
+      }
+    }
   }
 }

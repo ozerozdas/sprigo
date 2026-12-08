@@ -89,6 +89,10 @@ function db() {
 
 /** Opens (and migrates) the database now; the boot sequence calls this first so folder/lock errors surface there. */
 export const openDb = () => db().then(() => {});
+
+/** The open (migrated) handle, for a module that keeps its own read-only SQL (src/recapData.ts).
+ *  Every other query lives in this file, next to the table it reads. */
+export const sqlHandle = () => db();
 /** Tauri: consistent copy of the live database into `<dataDir>/backups/<name>`, returns its path. */
 export const backupNow = async (name: string) => snapshot(await db(), name);
 
@@ -187,6 +191,13 @@ export async function markLegendary(enrollmentId: number, stepId: string) {
 }
 export async function markDone(enrollmentId: number, stepId: string) {
   await (await db()).execute("INSERT INTO step_progress(enrollment_id, step_id, state) VALUES ($1, $2, 'done') ON CONFLICT DO UPDATE SET state = 'done'", [enrollmentId, stepId]);
+}
+
+// ---- Activity (1.17: dated completions for the Year in Review; src/wrapped.ts reads them) ----
+
+/** One dated completion, for the recap's hour/month/weekday. Additive and optional: callers ignore a failure. */
+export async function logActivity(profileId: number, enrollmentId: number | null, stepId: string | null, xp: number) {
+  await (await db()).execute("INSERT INTO activity(profile_id, enrollment_id, step_id, xp) VALUES ($1, $2, $3, $4)", [profileId, enrollmentId, stepId, xp]);
 }
 
 // ---- Bookmarks (#45; per enrollment, targets resolved against the course at render time) ----
@@ -451,12 +462,12 @@ export async function deleteTutor(profileId: number, id: string) {
 
 // ---- Speech signals (SPR-25, src/speech.ts) ----
 
-export async function saveSpeechSession(profileId: number, enrollmentId: number | null, x: SpeechSummary, conditions: Conditions | null, avoided: string | null = null) {
+export async function saveSpeechSession(profileId: number, enrollmentId: number | null, x: SpeechSummary, conditions: Conditions | null, avoided: string | null = null, who: string | null = null) {
   await (await db()).execute(
-    `INSERT INTO speech_sessions(profile_id, enrollment_id, mode, utterances, silences, latency_ms, wpm, pause_ratio, long_pauses, level, fillers, words, native_words, speech_ms, conditions, avoided)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+    `INSERT INTO speech_sessions(profile_id, enrollment_id, mode, utterances, silences, latency_ms, wpm, pause_ratio, long_pauses, level, fillers, words, native_words, speech_ms, conditions, avoided, who)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
     [profileId, enrollmentId, conditions?.mode ?? "chat", x.utterances, x.silences, x.latencyMs, x.wpm, x.pauseRatio, x.longPauses, x.level, x.fillers, x.words, x.nativeWords, x.speechMs,
-      conditions && JSON.stringify(conditions), avoided]);
+      conditions && JSON.stringify(conditions), avoided, who]);
 }
 
 /** The last `limit` voice sessions, oldest first: the coaching card (SPR-27, tutor calls only) and the drills (every mode) read them. */

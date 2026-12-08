@@ -2,7 +2,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockOllama } from "./mockAi";
 
-test.beforeEach(async ({ page }) => { await mockOllama(page); });
+test.beforeEach(async ({ page }) => {
+  await mockOllama(page);
+  // 1.17: mid-year, outside the Year in Review window, so a reload after a journal entry never raises the deck.
+  await page.clock.setFixedTime(new Date("2026-06-15T10:00:00"));
+});
 
 /** First run: create a profile learning Spanish, then save the (mocked) local Ollama model. */
 async function onboard(page: Page) {
@@ -59,15 +63,16 @@ test("an unsaved journal draft survives switching to the unit notes and back", a
 
 test("an unsaved journal draft survives opening and closing an earlier entry", async ({ page }) => {
   const yesterday = "Ayer fui al mercado con mi vecina.";
-  // Two fixed local days: the entry saved on the first one becomes an earlier entry on the second.
-  await page.clock.setFixedTime(new Date("2026-01-05T10:00:00Z"));
+  // Two fixed local days (mid-year, outside the Year in Review window): the entry saved on the first one becomes an
+  // earlier entry on the second.
+  await page.clock.setFixedTime(new Date("2026-06-05T10:00:00Z"));
   await onboard(page);
   await page.getByRole("button", { name: "Notes", exact: true }).click();
   await page.getByLabel("Today's journal entry").fill(yesterday);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Saved");
 
-  await page.clock.setFixedTime(new Date("2026-01-06T10:00:00Z"));
+  await page.clock.setFixedTime(new Date("2026-06-06T10:00:00Z"));
   await page.reload();
   await page.getByRole("button", { name: "Notes", exact: true }).click();
   const box = page.getByLabel("Today's journal entry");

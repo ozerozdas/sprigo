@@ -565,6 +565,20 @@ button.bubble:hover{border-color:var(--blue)}
 .mem-forget{align-self:flex-start;font-weight:800;color:var(--red)}
 .summary-card{text-align:left;align-content:start;cursor:pointer;font:inherit;color:inherit}
 .summary-card:hover{border-color:var(--blue)}
+/* Profile: the four numbers fit one row, and drop to 2x2 where a row would squeeze the labels. */
+.profile-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.profile-stat{padding:var(--s-3) var(--s-2);align-content:center;justify-items:center;text-align:center}
+.profile-stat-value{font-size:var(--fs-24);font-weight:900;line-height:1.15;overflow-wrap:anywhere}
+.profile-stat-label{font-size:var(--fs-12);font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+@media (max-width:560px){.profile-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Goal card: the small edit control and a text-sized report link keep the header quiet. */
+.goal-edit{width:36px;height:36px;color:var(--text-muted)}
+.goal-edit:hover,.goal-edit:focus-visible{background:var(--surface);color:var(--blue)}
+.goal-report{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 var(--s-2)}
+.goal-figure{font-size:var(--fs-24);font-weight:900;line-height:1.15;overflow-wrap:anywhere}
+.goal-figure span{font-size:var(--fs-13);font-weight:700;color:var(--text-muted)}
+.goal-edit-row>.select{flex:none;min-width:9.5rem}
+.goal-edit-row>.input{flex:1;min-width:9.5rem;width:auto}
 @media (max-width:560px){.profile-cards{grid-template-columns:1fr}}
 /* Phones: the garden button goes under the name, so the name and date keep the full width. */
 @media (max-width:767px){.profile-head{display:grid;grid-template-columns:auto 1fr;row-gap:var(--s-3)}.profile-head .avatar{grid-row:span 2}.profile-garden{justify-self:start}}
@@ -835,3 +849,98 @@ html[data-theme="dark"] .garden-hero{background:var(--btd)}
 .grammar-unit summary svg{width:18px;height:18px;color:var(--text-faint);transition:transform .2s}
 .grammar-unit[open] summary svg{transform:rotate(180deg)}
 .grammar-unit[open] > .od-stack{padding-bottom:var(--s-5)}
+
+/* ===== Year in Review (SPR-12): a full-screen story deck =====
+   Above the sheets (.sheet-scrim 150), below the toast (200). The backdrop is dark in both themes: a story reads
+   as a stage, and the slide art is a fixed light palette (src/wrappedSvg.ts) rather than theme tokens. */
+.wrapped-overlay{
+  position:fixed;inset:0;z-index:180;display:flex;flex-direction:column;align-items:center;gap:var(--s-4);
+  padding:max(var(--s-4),env(safe-area-inset-top)) max(var(--s-4),env(safe-area-inset-right))
+    max(var(--s-4),env(safe-area-inset-bottom)) max(var(--s-4),env(safe-area-inset-left));
+  background:rgba(20,17,12,.55);
+  -webkit-backdrop-filter:blur(18px) saturate(1.1);backdrop-filter:blur(18px) saturate(1.1);
+  color:#fff;overflow-y:auto;overscroll-behavior:contain;
+}
+/* The app stays visible but blurred behind the stage; readers who ask for less transparency or more contrast
+   get the opaque stage instead, so text never sits on a moving background. */
+@media (prefers-reduced-transparency:reduce){
+  .wrapped-overlay{background:#14110c;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media (prefers-contrast:more){
+  .wrapped-overlay{background:#14110c;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+.wrapped-overlay:focus{outline:none}
+.wrapped-top{display:flex;align-items:center;gap:var(--s-4);width:min(100%,420px);flex:none}
+.wrapped-progress{flex:1;display:flex;gap:var(--s-1)}
+.wrapped-bar{position:relative;flex:1 1 0;height:4px;border-radius:var(--r-pill);background:rgb(255 255 255 / .28);overflow:hidden}
+.wrapped-bar.done{background:rgb(255 255 255 / .9)}
+.wrapped-bar i{position:absolute;inset:0;background:#fff;transform-origin:left center;animation:wrapped-fill 7s linear forwards}
+@keyframes wrapped-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.wrapped-close{
+  width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;
+  border-radius:var(--r-pill);color:#fff;background:rgb(255 255 255 / .12);
+}
+.wrapped-close:hover{background:rgb(255 255 255 / .22)}
+.wrapped-close .ic > svg{width:22px;height:22px}
+/* Sound on/off sits next to close; when muted the glyph itself shows the cross and dims. */
+.wrapped-sound[aria-pressed="true"]{color:rgb(255 255 255 / .55)}
+/* The 9:16 stage: height comes from the flex row, width follows the slide aspect, capped by the viewport. */
+.wrapped-stage{
+  position:relative;flex:1 1 auto;min-height:0;align-self:center;width:auto;aspect-ratio:9/16;max-width:100%;
+  border-radius:var(--r-card);overflow:hidden;background:#fffdf8;box-shadow:0 12px 40px rgb(0 0 0 / .45);
+}
+.wrapped-art{position:absolute;inset:0;background:#fffdf8}
+.wrapped-art svg{display:block;width:100%;height:100%}
+/* Invisible left/right tap zones over the slide; the handlers clamp at the ends. */
+.wrapped-tap{position:absolute;inset-block:0;width:36%;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wrapped-tap.prev{inset-inline-start:0}
+.wrapped-tap.next{inset-inline-end:0}
+.wrapped-tap[aria-disabled="true"]{cursor:default}
+.wrapped-actions{display:flex;justify-content:center;width:min(100%,420px);flex:none}
+.wrapped-share{position:relative;display:flex}
+.wrapped-share-btn{display:inline-flex;align-items:center;gap:var(--s-2)}
+.wrapped-menu{position:absolute;bottom:calc(100% + var(--s-2));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;min-width:12rem;padding:var(--s-2);border-radius:var(--r-card);background:#2a241c;box-shadow:0 8px 24px rgb(0 0 0 / .35)}
+.wrapped-menu button{padding:var(--s-3) var(--s-4);border-radius:calc(var(--r-card) - 4px);color:#fff;font-weight:800;font-size:var(--fs-14);text-align:left;cursor:pointer}
+.wrapped-menu button:hover,.wrapped-menu button:focus-visible{background:rgb(255 255 255 / .1)}
+.wrapped-actions .btn{padding:var(--s-3) var(--s-4);font-size:var(--fs-13)}
+.wrapped-loading{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s-4);padding:var(--s-6);text-align:center}
+.wrapped-loading p{color:rgb(255 255 255 / .8);font-weight:700}
+/* Visually hidden live region: the reading of the current slide for screen readers. */
+.wrapped-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+/* Reduced motion (the deck also stops auto-advancing): no progress fill, nothing to wait for. */
+.wrapped-overlay[data-reduce="true"] .wrapped-bar i{animation:none;transform:scaleX(0)}
+/* The entry card on the path and in the rail: the deck's front door while its window is open. */
+.wrapped-card{display:flex;align-items:center;gap:var(--s-4);width:100%;margin-bottom:var(--s-5);text-align:left}
+.wrapped-card:hover{background:var(--surface)}
+.wrapped-card-ico{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--r-pill);background:var(--sky);color:var(--blue)}
+.wrapped-card-cta{flex:none;font-weight:900;font-size:var(--fs-13);color:var(--blue)}
+@media(min-width:1100px){.wrapped-card.no-rail-only{display:none}} /* the rail carries it on wide screens */
+/* Phones: the stage runs edge to edge; the controls keep their insets. */
+@media(max-width:767px){
+  .wrapped-overlay{gap:var(--s-3);padding:max(var(--s-3),env(safe-area-inset-top)) 0 max(var(--s-3),env(safe-area-inset-bottom))}
+  .wrapped-top{width:100%;padding:0 var(--s-4)}
+  .wrapped-stage{flex:0 0 auto;width:100%;height:auto;max-height:none;border-radius:0;box-shadow:none}
+  .wrapped-actions{width:100%;padding:0 var(--s-4)}
+}
+
+/* ===== Native-app text selection: an app, not a web page =====
+   The shell is unselectable by default, so labels and numbers do not drag into a selection (or into a drop target);
+   only text whose point is to be read and copied opts back in. WKWebView (the Tauri shell on macOS) needs the
+   prefixed property as well as the standard one. */
+body{-webkit-user-select:none;user-select:none;cursor:default}
+img,svg{-webkit-user-drag:none}
+/* Text controls keep their native selection and the I-beam of an editor; other controls keep their own cursor. */
+input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text}
+textarea,[contenteditable],.input:not([type=color]){cursor:text}
+/* Diagnostics and code are copied verbatim. */
+pre,code,kbd,samp{-webkit-user-select:text;user-select:text;cursor:text}
+/* Reading and copying surfaces, by existing class; `.selectable` marks one that has no stable class of its own.
+   :where() has zero specificity, so a button's own `cursor:pointer` still wins and a selectable card or chip
+   continues to read as a control. */
+:where(.selectable,.bubble,.chat,.call-transcript,.call-line,.call-fix,.guide,.guide-word,.grammar-unit,
+  .word-chip,.word-card,.mem-list,.mem-item,.sheet-wide,.boot-error .card,
+  .lesson-overlay .card,.lesson-overlay .ex-title,.lesson-overlay .ex-sub){
+  -webkit-user-select:text;user-select:text;cursor:text;
+}
+.wrapped-reward{display:inline-flex;align-items:center;gap:2px;margin-inline-start:var(--s-1);padding:2px 8px;border-radius:var(--r-pill);background:rgb(255 255 255 / .2);font-size:var(--fs-12)}
+.wrapped-reward svg{width:14px;height:14px}

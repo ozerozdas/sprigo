@@ -3,6 +3,7 @@
 //! the sql plugin (`VACUUM INTO`, `ATTACH`), so they are not scoped here either.
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::ipc::{InvokeBody, Request};
 use tauri::Manager;
 
 const DB: &str = "sprigo.db";
@@ -176,6 +177,61 @@ pub fn copy_file(from: String, to: String) -> Result<(), String> {
 #[tauri::command]
 pub fn write_text(path: String, text: String) -> Result<(), String> {
     std::fs::write(path, text).map_err(err)
+}
+
+/// Writes the PNG the learner picked in a save dialog (the Year in Review, 1.17). The bytes are the raw IPC body,
+/// so a multi-MB PNG is never JSON-encoded as a number array, and the path rides in a percent-encoded header
+/// (headers are ASCII only). Only a `.png` in an existing folder is written, never over a non-regular file.
+#[tauri::command]
+pub fn write_bytes(request: Request<'_>) -> Result<(), String> {
+    let path = request
+        .headers()
+        .get("x-sprigo-path")
+        .and_then(|v| v.to_str().ok())
+        .and_then(percent_decode)
+        .ok_or_else(|| "missing or invalid file path".to_string())?;
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err("the PNG data must be sent as raw bytes".into());
+    };
+    write_png(&path, bytes)
+}
+
+/// `encodeURIComponent` keeps the header ASCII; turn it back into the path's bytes (UTF-8 paths included).
+fn percent_decode(s: &str) -> Option<String> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'%' if i + 2 < b.len() => {
+                let hex = std::str::from_utf8(&b[i + 1..i + 3]).ok()?;
+                out.push(u8::from_str_radix(hex, 16).ok()?);
+                i += 3;
+            }
+            c => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// The checks `write_bytes` promises: an absolute path with a parent, a `.png` name, and no non-regular file in the
+/// way, so the save dialog's result cannot be turned into a write to a device, a folder or a symlink.
+fn write_png(path: &str, bytes: &[u8]) -> Result<(), String> {
+    let p = Path::new(path);
+    if !p.is_absolute() || p.parent().is_none() {
+        return Err(format!("not an absolute file path: {path}"));
+    }
+    let png = p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("png"));
+    if !png {
+        return Err(format!("only .png files can be written: {path}"));
+    }
+    match std::fs::symlink_metadata(p) {
+        Ok(m) if !m.file_type().is_file() => Err(format!("not a regular file: {path}")),
+        _ => std::fs::write(p, bytes).map_err(err),
+    }
 }
 
 /// Only SQLite files can be imported.

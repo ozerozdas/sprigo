@@ -21,6 +21,8 @@ export type Stats = {
   accuracy: Partial<Record<Graded, [right: number, total: number]>>; // graded answers per exercise type, all time (#31)
   goals: Goals; // #43: weekly and monthly targets, per profile; their reports are derived, never stored
   reportedWeek: string; // #43: Monday of the last week whose summary was shown ("" = none yet)
+  wrappedShown: string; // 1.17: the last year whose Year in Review opened by itself ("" = none yet)
+  wrappedRewarded: string; // 1.17: the last year whose first shared slide paid the share reward ("" = none yet)
 };
 export type Graded = "choice" | "bank" | "input" | "match" | "speak";
 
@@ -40,7 +42,7 @@ export const NEW_STATS: Stats = {
   gems: 0, todayXp: 0, bestDayXp: 0, chests: 0, day: "", lastActive: null, quests: QUESTS,
   doubleXpUntil: 0, legendTickets: 0, madnessBest: 0, league: null, weekXp: 0,
   reminderOn: false, reminded: "", speakOn: true, bargeIn: true, memoryOn: true, speechOn: true, xpDays: {}, accuracy: {},
-  goals: { week: { ...DEFAULT_GOALS.week }, month: { ...DEFAULT_GOALS.month } }, reportedWeek: "",
+  goals: { week: { ...DEFAULT_GOALS.week }, month: { ...DEFAULT_GOALS.month } }, reportedWeek: "", wrappedShown: "", wrappedRewarded: "",
 };
 
 /** Shop "Double XP": 15 minutes of ×2 on everything earned. */
@@ -82,8 +84,9 @@ export function recordSession(s0: Stats, r: { xp: number; gems: number; kind: "l
   };
 }
 
-/** Days kept in `xpDays`; older ones are dropped so the stats JSON stays small. */
-export const XP_DAYS = 90;
+/** Days kept in `xpDays`; older ones are dropped so the stats JSON stays small. A year plus a month of margin,
+ *  so the Year in Review (Dec 1–Jan 7) still sees every day of the year it recaps. */
+export const XP_DAYS = 400;
 function logXp(days: Record<string, number>, day: string, xp: number) {
   const from = addDays(day, 1 - XP_DAYS);
   return Object.fromEntries([...Object.entries(days).filter(([d]) => d >= from && d !== day), [day, (days[day] ?? 0) + xp]]);

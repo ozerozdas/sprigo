@@ -301,6 +301,8 @@
     "month": "Objetivo mensual",
     "weekShort": "semana",
     "monthShort": "mes",
+    "editWeek": "Editar objetivo semanal",
+    "editMonth": "Editar objetivo mensual",
     "measure": "Medida",
     "target": "Meta",
     "targetAria": "Meta de cada {{period}}",
@@ -308,6 +310,7 @@
     "lastWeek": "La semana pasada: {{n}} {{unit}}",
     "lastMonth": "El mes pasado: {{n}} {{unit}}",
     "report": "Informe",
+    "save": "Guardar",
     "weekReport": "Informe semanal",
     "monthReport": "Informe mensual",
     "range": "{{from}} – {{to}}",
@@ -1298,5 +1301,110 @@
     "checkTitle": "Tu entrada, revisada",
     "checkNoAi": "Configura la IA para que revise tu entrada.",
     "checkFailed": "No se pudo revisar la entrada."
+  },
+  "wrapped": {
+    "title": "Tu {{year}} en el jardín",
+    "kicker": "Tu año en resumen",
+    "entry": {
+      "title": "Tu {{year}} en el jardín",
+      "desc": "La cosecha, las raíces y cada palabra que sembraste.",
+      "cta": "Abrir"
+    },
+    "close": "Cerrar",
+    "prev": "Diapositiva anterior",
+    "next": "Siguiente diapositiva",
+    "mute": "Silenciar la música",
+    "unmute": "Activar la música",
+    "save": "Guardar PNG",
+    "copy": "Copiar imagen",
+    "share": "Compartir",
+    "copyUnavailable": "Aquí no se puede copiar. Guarda el PNG.",
+    "copyDone": "Imagen copiada",
+    "copyFailed": "No se pudo copiar la imagen. Guarda el PNG.",
+    "saved": "Imagen guardada",
+    "saveFailed": "No se pudo guardar la imagen.",
+    "loading": "Tu año está creciendo…",
+    "error": "No se pudo cargar tu año.",
+    "since": "Desde el {{day}}",
+    "cover": {
+      "title": "Tu año en el jardín",
+      "level": "Creciste hasta {{level}} · {{biome}}",
+      "noLevel": "Un trozo de tierra fresco, listo para echar raíces"
+    },
+    "effort": {
+      "title": "La cosecha",
+      "xp": "XP conseguida",
+      "best": "Mejor día",
+      "month": "Mes más activo",
+      "weekday": "Día favorito",
+      "hour": "Hora punta",
+      "noHour": "Tus raíces siguieron su propio ritmo"
+    },
+    "habit": {
+      "title": "Raíces",
+      "days": "Días en el jardín",
+      "run": "Secuencia de raíces más larga",
+      "runValue_one": "{{count}} día",
+      "runValue_many": "{{count}} días",
+      "runValue_other": "{{count}} días"
+    },
+    "words": {
+      "title": "Palabras nuevas",
+      "count": "Palabras sembradas",
+      "first": "Primer brote",
+      "last": "Última flor"
+    },
+    "speaking": {
+      "title": "Tu voz",
+      "time": "Tiempo hablado",
+      "wpm": "Palabras por minuto",
+      "tutor": "Más tiempo con",
+      "noTutor": "Largas charlas con tus tutores"
+    },
+    "accuracy": {
+      "title": "Ojo de lince",
+      "rate": "Respuestas correctas",
+      "mistakes": "Errores convertidos en lecciones",
+      "noRate": "Cada error es una semilla"
+    },
+    "achievements": {
+      "title": "Premios",
+      "count": "Logros conseguidos",
+      "league": "Liga",
+      "noLeague": "Tu primera liga te espera"
+    },
+    "summary": {
+      "title": "Ese fue tu año",
+      "xp": "XP",
+      "days": "Días",
+      "words": "Palabras",
+      "level": "Nivel"
+    },
+    "personas": {
+      "nightOwl": {
+        "title": "Búho nocturno",
+        "desc": "Lo mejor de ti sale cuando el jardín está en calma."
+      },
+      "earlyBird": {
+        "title": "Madrugador",
+        "desc": "Siembras antes de que el sol suba."
+      },
+      "marathoner": {
+        "title": "Maratoniano",
+        "desc": "Apareces un día tras otro."
+      },
+      "sprinter": {
+        "title": "Velocista",
+        "desc": "Puedes recoger la cosecha de una semana en un día."
+      },
+      "collector": {
+        "title": "Coleccionista",
+        "desc": "Tu jardín de palabras no deja de llenarse."
+      },
+      "chatterbox": {
+        "title": "Charlatán",
+        "desc": "Nunca te quedas sin palabras."
+      }
+    }
   }
 }
