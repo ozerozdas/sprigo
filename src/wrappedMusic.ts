@@ -1,144 +1,131 @@
-// Ambient music for the Year in Review, generated locally with the Web Audio API: no audio files, no dependencies,
-// no network. A calm eight-bar loop at 84 BPM in C major pentatonic (soft plucked lead, warm pad, light low pulse),
-// mastered quietly through a lowpass and a compressor. Deterministic: a seeded walk over the scale, the same on every
-// launch. The deck calls start() on open and stop() on close; this module owns the graph, the scheduler and the
-// visibility/gesture listeners. Every Web Audio call is guarded, so a webview without sound cannot break the deck.
+// Music for the Year in Review, generated locally with the Web Audio API: no audio files, no dependencies, no
+// network. An upbeat, original eight-bar loop at 118 BPM in C major over a I–V–vi–IV progression: a bright plucked
+// hook, offbeat chord stabs, a bouncing eighth-note bass, and a light synthesized kit (kick, clap, hats). Mastered
+// quietly through a lowpass and a compressor. Fully deterministic: the same loop on every launch. The deck calls
+// start() on open and stop() on close; this module owns the graph, the scheduler and the visibility/gesture
+// listeners. Every Web Audio call is guarded, so a webview without sound cannot break the deck.
 
-const BPM = 84;
-const BEAT = 60 / BPM; // 0.714s
-const BAR = BEAT * 4; // 2.857s
+const BPM = 118;
+const BEAT = 60 / BPM; // 0.508s
+const STEP = BEAT / 2; // one eighth note
+const BAR = BEAT * 4;
 const BARS = 8;
-const LOOP = BAR * BARS; // 22.86s
-const MASTER = 0.12; // the quiet ceiling: the lowpass and compressor keep everything under it gentle
+const LOOP = BAR * BARS; // 16.3s
+const MASTER = 0.14; // the quiet ceiling: the lowpass and compressor keep everything under it gentle
 const SILENT = 0.0001; // exponential ramps cannot reach 0
-const FADE_IN = 1.5;
+const FADE_IN = 1.2;
 const FADE_OUT = 0.8;
 const LOOKAHEAD = 2; // seconds of audio kept scheduled ahead of the clock
 const MUTE_KEY = "sprigo.wrappedMuted";
 
-/** C major pentatonic over an octave and a half: C4, D4, E4, G4, A4, C5, D5, E5. */
-const LEAD_SCALE = [60, 62, 64, 67, 69, 72, 74, 76];
-/** Open-voiced sevenths, one bar each: Cmaj7, Am7, Fmaj7, G7 (MIDI notes, low register). */
-const CHORDS = [
-  [48, 55, 64],
-  [45, 52, 60],
-  [41, 48, 57],
-  [43, 50, 59],
-];
-/** The pad root, one light thump under each bar. */
-const PULSE = [48, 45, 41, 43];
-/** Chord tones as LEAD_SCALE indexes, so the phrases land on the harmony at the start of a bar. */
-const ANCHORS = [
-  [0, 2, 3, 5, 7],
-  [4, 0, 2, 7],
-  [4, 0, 2, 7],
-  [3, 1, 6],
+/** One chord per bar, I–V–vi–IV twice: C, G, Am, F. Mid-register triads for the stabs, roots for the bass. */
+const CHORDS = [[60, 64, 67], [59, 62, 67], [57, 60, 64], [57, 60, 65]];
+const ROOTS = [36, 43, 45, 41];
+
+/** The hook, written by hand: [eighth slot, MIDI note] per bar. Bars 4–7 answer bars 0–3 and climb to a top C. */
+const HOOK: [number, number][][] = [
+  [[0, 76], [1, 76], [2, 79], [4, 76], [6, 74]],
+  [[0, 74], [2, 71], [3, 74], [4, 79], [6, 74]],
+  [[0, 72], [1, 72], [2, 76], [4, 81], [5, 79], [6, 76]],
+  [[0, 77], [2, 76], [4, 72], [6, 74]],
+  [[0, 76], [1, 76], [2, 79], [4, 76], [6, 74]],
+  [[0, 74], [2, 79], [3, 81], [4, 79], [6, 74]],
+  [[0, 76], [2, 72], [4, 76], [5, 79], [6, 81]],
+  [[0, 84], [2, 81], [3, 79], [4, 77], [6, 76]],
 ];
 
 const midiHz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
-/** mulberry32: a fixed seed gives the same melody every launch, without Math.random. */
-function seeded(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-type LeadNote = { at: number; midi: number; vel: number };
-
-/** The lead line, generated once: a stepwise walk, an anchor on beats 1 and 3, and a rest into the loop. */
-function makeLead(): LeadNote[] {
-  const rnd = seeded(0x5eed1e);
-  const notes: LeadNote[] = [];
-  let degree = 3; // G4
-  for (let bar = 0; bar < BARS; bar++) {
-    const slots = [0, 4];
-    for (const slot of [2, 3, 5, 6, 7]) if (rnd() < 0.42) slots.push(slot);
-    slots.sort((a, b) => a - b);
-    for (const slot of slots) {
-      if (bar === BARS - 1 && slot === 6) continue; // the last bar breathes before the loop turns over
-      const step = Math.max(-2, Math.min(2, Math.round((rnd() - 0.5) * 4)));
-      degree = Math.max(0, Math.min(LEAD_SCALE.length - 1, degree + step));
-      if (slot === 0 || slot === 4) {
-        const anchors = ANCHORS[bar % ANCHORS.length];
-        degree = anchors.reduce((best, x) => (Math.abs(x - degree) < Math.abs(best - degree) ? x : best), anchors[0]);
-      }
-      notes.push({
-        at: bar * BAR + (slot * BEAT) / 2,
-        midi: LEAD_SCALE[degree],
-        vel: (slot === 0 || slot === 4 ? 0.82 : 0.55) + rnd() * 0.16,
-      });
-    }
+/** One shared second of white noise per context, for the clap and the hats. */
+const noiseOf = new WeakMap<AudioContext, AudioBuffer>();
+function noise(ctx: AudioContext): AudioBuffer {
+  let b = noiseOf.get(ctx);
+  if (!b) {
+    b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = b.getChannelData(0);
+    let x = 0x2f6b1d;
+    for (let i = 0; i < d.length; i++) { x = (x * 1664525 + 1013904223) >>> 0; d[i] = x / 2147483648 - 1; }
+    noiseOf.set(ctx, b);
   }
-  return notes;
+  return b;
 }
 
-const LEAD = makeLead();
-
-/** A warm, slowly swelling pad note: sine with a soft attack and a release that spills into the next bar. */
-function pad(ctx: AudioContext, dest: AudioNode, at: number, midi: number, hold: number) {
+/** A tone with a shaped envelope; every node disconnects itself when it ends. */
+function tone(ctx: AudioContext, dest: AudioNode, at: number, hz: number, type: OscillatorType, peak: number, attack: number, decay: number) {
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(midiHz(midi), at);
+  osc.type = type;
+  osc.frequency.setValueAtTime(hz, at);
   gain.gain.setValueAtTime(SILENT, at);
-  gain.gain.linearRampToValueAtTime(0.06, at + 0.7);
-  gain.gain.setValueAtTime(0.06, at + hold);
-  gain.gain.linearRampToValueAtTime(SILENT, at + hold + 0.7);
+  gain.gain.exponentialRampToValueAtTime(peak, at + attack);
+  gain.gain.exponentialRampToValueAtTime(SILENT, at + attack + decay);
   osc.connect(gain).connect(dest);
   osc.start(at);
-  osc.stop(at + hold + 0.72);
+  osc.stop(at + attack + decay + 0.02);
   osc.onended = () => { gain.disconnect(); osc.disconnect(); };
+  return osc;
 }
 
-/** A soft plucked note: triangle with a quick attack and a natural decay. */
-function pluck(ctx: AudioContext, dest: AudioNode, at: number, midi: number, vel: number) {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(midiHz(midi), at);
-  gain.gain.setValueAtTime(SILENT, at);
-  gain.gain.exponentialRampToValueAtTime(0.42 * vel, at + 0.012);
-  gain.gain.exponentialRampToValueAtTime(SILENT, at + 0.8);
-  osc.connect(gain).connect(dest);
-  osc.start(at);
-  osc.stop(at + 0.84);
-  osc.onended = () => { gain.disconnect(); osc.disconnect(); };
+/** The hook: a bright pluck (square, softened by the master lowpass) doubled an octave down in triangle. */
+function lead(ctx: AudioContext, dest: AudioNode, at: number, midi: number) {
+  tone(ctx, dest, at, midiHz(midi), "square", 0.09, 0.008, 0.32);
+  tone(ctx, dest, at, midiHz(midi - 12), "triangle", 0.16, 0.008, 0.36);
 }
 
-/** One quiet low thump at the head of a bar. */
-function thump(ctx: AudioContext, dest: AudioNode, at: number, midi: number) {
-  const osc = ctx.createOscillator();
+/** A short offbeat chord stab. */
+function stab(ctx: AudioContext, dest: AudioNode, at: number, chord: number[]) {
+  for (const m of chord) tone(ctx, dest, at, midiHz(m), "triangle", 0.07, 0.006, 0.16);
+}
+
+function bass(ctx: AudioContext, dest: AudioNode, at: number, midi: number) {
+  tone(ctx, dest, at, midiHz(midi), "triangle", 0.34, 0.01, 0.2);
+}
+
+/** Kick: a sine that drops from 140 Hz to 45 Hz. */
+function kick(ctx: AudioContext, dest: AudioNode, at: number) {
+  const osc = tone(ctx, dest, at, 140, "sine", 0.6, 0.004, 0.24);
+  osc.frequency.exponentialRampToValueAtTime(45, at + 0.18);
+}
+
+/** Filtered noise for the clap (band) and the hats (high). */
+function hiss(ctx: AudioContext, dest: AudioNode, at: number, type: BiquadFilterType, hz: number, peak: number, decay: number) {
+  const src = ctx.createBufferSource();
+  src.buffer = noise(ctx);
+  const filter = ctx.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = hz;
   const gain = ctx.createGain();
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(midiHz(midi), at);
   gain.gain.setValueAtTime(SILENT, at);
-  gain.gain.linearRampToValueAtTime(0.22, at + 0.025);
-  gain.gain.exponentialRampToValueAtTime(SILENT, at + 1.2);
-  osc.connect(gain).connect(dest);
-  osc.start(at);
-  osc.stop(at + 1.24);
-  osc.onended = () => { gain.disconnect(); osc.disconnect(); };
+  gain.gain.exponentialRampToValueAtTime(peak, at + 0.003);
+  gain.gain.exponentialRampToValueAtTime(SILENT, at + decay);
+  src.connect(filter).connect(gain).connect(dest);
+  src.start(at);
+  src.stop(at + decay + 0.02);
+  src.onended = () => { gain.disconnect(); filter.disconnect(); src.disconnect(); };
 }
 
 function scheduleLoop(ctx: AudioContext, dest: AudioNode, t0: number) {
   for (let bar = 0; bar < BARS; bar++) {
-    const at = t0 + bar * BAR;
-    for (const midi of CHORDS[bar % CHORDS.length]) pad(ctx, dest, at, midi, BAR);
-    thump(ctx, dest, at, PULSE[bar % PULSE.length]);
+    const b = t0 + bar * BAR;
+    const chord = CHORDS[bar % CHORDS.length];
+    const root = ROOTS[bar % ROOTS.length];
+    for (let s = 0; s < 8; s++) {
+      const at = b + s * STEP;
+      if (s === 0 || s === 4 || (s === 7 && bar % 2 === 1)) kick(ctx, dest, at);
+      if (s === 2 || s === 6) hiss(ctx, dest, at, "bandpass", 1500, 0.32, 0.14);
+      hiss(ctx, dest, at, "highpass", 7000, s % 2 ? 0.09 : 0.05, 0.05);
+      if (s % 2 === 1) stab(ctx, dest, at, chord);
+      if (s !== 1 && s !== 5) bass(ctx, dest, at, s === 3 || s === 7 ? root + 12 : root);
+    }
+    for (const [slot, midi] of HOOK[bar]) lead(ctx, dest, b + slot * STEP, midi);
   }
-  for (const n of LEAD) pluck(ctx, dest, t0 + n.at, n.midi, n.vel);
 }
 
-/** The master chain: soften the highs, tame the peaks, then the quiet 0.12 ceiling. */
+/** The master chain: soften the highs, tame the peaks, then the quiet ceiling. */
 function makeGraph(ctx: AudioContext) {
   const input = ctx.createBiquadFilter();
   input.type = "lowpass";
-  input.frequency.value = 2600;
+  input.frequency.value = 6000;
   input.Q.value = 0.7;
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -12;
