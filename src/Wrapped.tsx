@@ -127,7 +127,7 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
   const box = useRef<HTMLDivElement>(null);
   const canCopy = useMemo(canCopyPng, []);
 
-  const tr = useCallback<Tr>((key, vars) => String(t(key, vars)), [t]);
+  const tr = useCallback<Tr>((key, vars) => String(t(key, vars ?? {})), [t]);
   const locale = i18n.language;
   const tutorName = useCallback(
     (id: string) => characterOf(id as CharacterId, tutors)?.name ?? id,
