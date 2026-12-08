@@ -1277,6 +1277,8 @@
     "close": "Schließen",
     "prev": "Vorherige Folie",
     "next": "Nächste Folie",
+    "mute": "Musik stummschalten",
+    "unmute": "Musik einschalten",
     "save": "PNG speichern",
     "copy": "Bild kopieren",
     "copyUnavailable": "Kopieren ist hier nicht verfügbar. Speichere das PNG.",
@@ -1304,7 +1306,9 @@
     "habit": {
       "title": "Wurzeln",
       "days": "Tage im Garten",
-      "run": "Längste Wurzelreihe (Tage)"
+      "run": "Längste Wurzelreihe",
+      "runValue_one": "{{count}} Tag",
+      "runValue_other": "{{count}} Tage"
     },
     "words": {
       "title": "Neue Wörter",

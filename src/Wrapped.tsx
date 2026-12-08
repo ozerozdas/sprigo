@@ -15,6 +15,7 @@ import { canCopyPng, copyPng, savePng, svgToPng } from "./wrappedExport";
 import { characterOf } from "./tutors";
 import type { CharacterId } from "./characters";
 import { Icon } from "./icons";
+import * as music from "./wrappedMusic";
 
 /** How long a slide stays before the deck moves on by itself. */
 const AUTO_MS = 7000;
@@ -54,7 +55,7 @@ function contentOf(id: SlideId, r: Recap, name: string, tr: Tr, locale: string, 
       return {
         id, kicker, year, title: tr("wrapped.habit.title"),
         value: fmtNumber(r.activeDays, locale), unit: tr("wrapped.habit.days"),
-        stats: [row(tr("wrapped.habit.run"), fmtNumber(r.longestStreak, locale))], since,
+        stats: [row(tr("wrapped.habit.run"), tr("wrapped.habit.runValue", { count: r.longestStreak }))], since,
         note: r.persona ? tr(`wrapped.personas.${r.persona}.title`) : undefined,
         treeStage: r.activeDays >= 100 ? 4 : r.activeDays >= 40 ? 3 : r.activeDays >= 10 ? 2 : 1,
       };
@@ -86,10 +87,13 @@ function contentOf(id: SlideId, r: Recap, name: string, tr: Tr, locale: string, 
       };
     }
     case "achievements": {
-      const stats = r.league ? [row(tr("wrapped.achievements.league"), tr(`league.tier${r.league.tier}`))] : [];
+      const earned = r.achievementsEarned > 0;
+      // With no prize earned, the league is the hero instead of a giant "0"; the league row would only repeat it.
+      const stats = earned && r.league ? [row(tr("wrapped.achievements.league"), tr(`league.tier${r.league.tier}`))] : [];
       return {
         id, kicker, year, title: tr("wrapped.achievements.title"),
-        value: fmtNumber(r.achievementsEarned, locale), unit: tr("wrapped.achievements.count"), stats,
+        value: earned ? fmtNumber(r.achievementsEarned, locale) : r.league ? tr(`league.tier${r.league.tier}`) : "",
+        unit: tr(earned ? "wrapped.achievements.count" : "wrapped.achievements.league"), stats,
         note: r.league ? undefined : tr("wrapped.achievements.noLeague"),
       };
     }
@@ -116,6 +120,20 @@ const describe = (c: SlideContent) =>
   [c.title, c.value, c.unit, c.blurb, c.badge, ...(c.stats ?? []).map((s) => `${s.label}: ${s.value}`), c.note, c.since]
     .filter((x): x is string => !!x && x !== "—").join(". ");
 
+/** The shared icon set has no speaker, so the sound control draws its own small glyph. */
+function SoundGlyph({ off }: { off: boolean }) {
+  return (
+    <span aria-hidden="true" className="ic">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z" />
+        {off
+          ? <path d="M16 9.5l5 5M21 9.5l-5 5" />
+          : <><path d="M15.5 9a4 4 0 0 1 0 6" /><path d="M18 6.5a7.5 7.5 0 0 1 0 11" /></>}
+      </svg>
+    </span>
+  );
+}
+
 export function Wrapped({ year, onClose }: { year: number; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const { profile, s, tutors, toast, takeWrappedDeck, markWrappedSeen } = useApp();
@@ -124,6 +142,7 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState<"save" | "copy" | null>(null);
+  const [muted, setMutedState] = useState(() => music.isMuted());
   const box = useRef<HTMLDivElement>(null);
   const canCopy = useMemo(canCopyPng, []);
 
@@ -182,6 +201,19 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
       requestAnimationFrame(() => { if (before?.isConnected) before.focus({ preventScroll: true }); });
     };
   }, []);
+
+  // Ambient music plays for as long as the deck is open: start on mount, fade out and close on close/unmount.
+  // The module handles the autoplay-policy retry on the first gesture and the pause while the document is hidden.
+  useEffect(() => {
+    music.start();
+    return () => music.stop();
+  }, []);
+
+  const toggleMuted = () => {
+    const next = !muted;
+    music.setMuted(next);
+    setMutedState(next);
+  };
 
   // The story advances by itself unless the reader focuses one of its controls, points at its action strip,
   // or asked for less motion. The overlay's own focus on open is not the reader: it must not pause the deck.
@@ -251,6 +283,9 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
             </span>
           ))}
         </div>
+        <button className="wrapped-close wrapped-sound" onClick={toggleMuted} aria-pressed={muted} aria-label={t(muted ? "wrapped.unmute" : "wrapped.mute")}>
+          <SoundGlyph off={muted} />
+        </button>
         <button className="wrapped-close" onClick={onClose} aria-label={t("wrapped.close")}>
           <Icon name="x" />
         </button>

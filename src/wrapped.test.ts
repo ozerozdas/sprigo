@@ -250,3 +250,11 @@ test("buildSlides: a swap keeps the slide, a zero metric removes it", () => {
   const noSpeaking = buildSlides({ ...base, topTutor: "ada" });
   assert.ok(!noSpeaking.some((s) => s.id === "speaking"), "no time means no slide even with a tutor");
 });
+
+test("buildSlides: the prizes slide survives on the league alone", () => {
+  const slides = buildSlides({ ...base, achievementsEarned: 0, league: { tier: 4 } });
+  const prizes = slides.find((s) => s.id === "achievements");
+  assert.ok(prizes, "with no prize earned the league is still worth a slide");
+  assert.deepEqual(prizes!.missing, [], "the league supplies the headline, so no line is missing");
+  assert.ok(!buildSlides({ ...base, achievementsEarned: 0, league: null }).some((s) => s.id === "achievements"));
+});

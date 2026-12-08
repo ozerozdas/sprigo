@@ -1313,6 +1313,8 @@
     "close": "Chiudi",
     "prev": "Diapositiva precedente",
     "next": "Diapositiva successiva",
+    "mute": "Disattiva la musica",
+    "unmute": "Attiva la musica",
     "save": "Salva PNG",
     "copy": "Copia immagine",
     "copyUnavailable": "Qui non puoi copiare. Salva il PNG.",
@@ -1340,7 +1342,10 @@
     "habit": {
       "title": "Radici",
       "days": "Giorni nel giardino",
-      "run": "Catena di radici più lunga (giorni)"
+      "run": "Catena di radici più lunga",
+      "runValue_one": "{{count}} giorno",
+      "runValue_many": "{{count}} giorni",
+      "runValue_other": "{{count}} giorni"
     },
     "words": {
       "title": "Parole nuove",

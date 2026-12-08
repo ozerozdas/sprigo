@@ -1269,6 +1269,8 @@
     "close": "Kapat",
     "prev": "Önceki slayt",
     "next": "Sonraki slayt",
+    "mute": "Müziği kapat",
+    "unmute": "Müziği aç",
     "save": "PNG olarak kaydet",
     "copy": "Görseli kopyala",
     "copyUnavailable": "Burada kopyalama yok. PNG olarak kaydet.",
@@ -1296,7 +1298,9 @@
     "habit": {
       "title": "Kökler",
       "days": "Bahçedeki günler",
-      "run": "En uzun kök zinciri (gün)"
+      "run": "En uzun kök zinciri",
+      "runValue_one": "{{count}} gün",
+      "runValue_other": "{{count}} gün"
     },
     "words": {
       "title": "Yeni kelimeler",

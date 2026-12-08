@@ -1277,6 +1277,8 @@
     "close": "Bezárás",
     "prev": "Előző dia",
     "next": "Következő dia",
+    "mute": "Zene némítása",
+    "unmute": "Zene bekapcsolása",
     "save": "PNG mentése",
     "copy": "Kép másolása",
     "copyUnavailable": "Itt nem lehet másolni. Mentsd el inkább a PNG-t.",
@@ -1304,7 +1306,9 @@
     "habit": {
       "title": "Gyökerek",
       "days": "Napok a kertben",
-      "run": "Leghosszabb gyökérlánc (nap)"
+      "run": "Leghosszabb gyökérlánc",
+      "runValue_one": "{{count}} nap",
+      "runValue_other": "{{count}} nap"
     },
     "words": {
       "title": "Új szavak",

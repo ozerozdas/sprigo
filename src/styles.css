@@ -857,7 +857,17 @@ html[data-theme="dark"] .garden-hero{background:var(--btd)}
   position:fixed;inset:0;z-index:180;display:flex;flex-direction:column;align-items:center;gap:var(--s-4);
   padding:max(var(--s-4),env(safe-area-inset-top)) max(var(--s-4),env(safe-area-inset-right))
     max(var(--s-4),env(safe-area-inset-bottom)) max(var(--s-4),env(safe-area-inset-left));
-  background:#14110c;color:#fff;overflow-y:auto;overscroll-behavior:contain;
+  background:rgba(20,17,12,.55);
+  -webkit-backdrop-filter:blur(18px) saturate(1.1);backdrop-filter:blur(18px) saturate(1.1);
+  color:#fff;overflow-y:auto;overscroll-behavior:contain;
+}
+/* The app stays visible but blurred behind the stage; readers who ask for less transparency or more contrast
+   get the opaque stage instead, so text never sits on a moving background. */
+@media (prefers-reduced-transparency:reduce){
+  .wrapped-overlay{background:#14110c;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media (prefers-contrast:more){
+  .wrapped-overlay{background:#14110c;-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 .wrapped-overlay:focus{outline:none}
 .wrapped-top{display:flex;align-items:center;gap:var(--s-4);width:min(100%,420px);flex:none}
@@ -872,6 +882,8 @@ html[data-theme="dark"] .garden-hero{background:var(--btd)}
 }
 .wrapped-close:hover{background:rgb(255 255 255 / .22)}
 .wrapped-close .ic > svg{width:22px;height:22px}
+/* Sound on/off sits next to close; when muted the glyph itself shows the cross and dims. */
+.wrapped-sound[aria-pressed="true"]{color:rgb(255 255 255 / .55)}
 /* The 9:16 stage: height comes from the flex row, width follows the slide aspect, capped by the viewport. */
 .wrapped-stage{
   position:relative;flex:1 1 auto;min-height:0;align-self:center;width:auto;aspect-ratio:9/16;max-width:100%;

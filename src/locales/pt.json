@@ -1313,6 +1313,8 @@
     "close": "Fechar",
     "prev": "Diapositivo anterior",
     "next": "Diapositivo seguinte",
+    "mute": "Silenciar a música",
+    "unmute": "Ativar a música",
     "save": "Guardar PNG",
     "copy": "Copiar imagem",
     "copyUnavailable": "Copiar não está disponível aqui. Guarda o PNG.",
@@ -1340,7 +1342,10 @@
     "habit": {
       "title": "Raízes",
       "days": "Dias no jardim",
-      "run": "Maior sequência de raízes (dias)"
+      "run": "Maior sequência de raízes",
+      "runValue_one": "{{count}} dia",
+      "runValue_many": "{{count}} dias",
+      "runValue_other": "{{count}} dias"
     },
     "words": {
       "title": "Palavras novas",

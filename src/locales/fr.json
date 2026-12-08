@@ -1313,6 +1313,8 @@
     "close": "Fermer",
     "prev": "Diapositive précédente",
     "next": "Diapositive suivante",
+    "mute": "Couper la musique",
+    "unmute": "Rétablir la musique",
     "save": "Enregistrer PNG",
     "copy": "Copier l'image",
     "copyUnavailable": "La copie n'est pas disponible ici. Enregistre le PNG.",
@@ -1340,7 +1342,10 @@
     "habit": {
       "title": "Racines",
       "days": "Jours au jardin",
-      "run": "Plus longue suite de racines (jours)"
+      "run": "Plus longue suite de racines",
+      "runValue_one": "{{count}} jour",
+      "runValue_many": "{{count}} jours",
+      "runValue_other": "{{count}} jours"
     },
     "words": {
       "title": "Nouveaux mots",

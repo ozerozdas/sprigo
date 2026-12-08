@@ -1313,6 +1313,8 @@
     "close": "Cerrar",
     "prev": "Diapositiva anterior",
     "next": "Siguiente diapositiva",
+    "mute": "Silenciar la música",
+    "unmute": "Activar la música",
     "save": "Guardar PNG",
     "copy": "Copiar imagen",
     "copyUnavailable": "Aquí no se puede copiar. Guarda el PNG.",
@@ -1340,7 +1342,10 @@
     "habit": {
       "title": "Raíces",
       "days": "Días en el jardín",
-      "run": "Secuencia de raíces más larga (días)"
+      "run": "Secuencia de raíces más larga",
+      "runValue_one": "{{count}} día",
+      "runValue_many": "{{count}} días",
+      "runValue_other": "{{count}} días"
     },
     "words": {
       "title": "Palabras nuevas",

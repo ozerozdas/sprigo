@@ -361,7 +361,7 @@ export function buildSlideSvg(c: SlideContent): string {
         sprig(150, 1480, 64, C.greenDark, 0.22) +
         header(c, "rgba(46,42,36,.45)") +
         text(M, 452, fit(c.title, CONTENT_W, 66), 900, C.ink, c.title) +
-        text(M, 800, fit(c.value ?? "—", 480, 250, 90), 900, C.greenDark, c.value ?? "—") +
+        text(M, 800, fit(c.value ?? "—", 560, 250, 72), 900, C.greenDark, c.value ?? "—") +
         text(M, 892, fit(c.unit ?? "", 700, 46, 22), 800, C.inkSoft, c.unit ?? "") +
         statCard(c.stats ?? [], M, 1020, CONTENT_W, CARD_LIGHT) +
         (c.note ? text(M, 1540, fit(c.note, CONTENT_W, 34, 20), 700, C.greenDark, c.note) : "") +
