@@ -29,7 +29,7 @@ import { Notes } from "./screens/Notes";
 import { Settings } from "./screens/Settings";
 import { Avatar, ProfileGate, useLangName } from "./screens/Profiles";
 import { Practice, League, Shop, Profile, Stories, Roleplay, Friends, Notifications, LiveButton } from "./screens/Screens";
-import { Wrapped } from "./Wrapped";
+import { Wrapped } from "./WrappedDeck";
 
 const NAV: { id: Route; icon: IconName }[] = [
   { id: "learn", icon: "home" }, { id: "practice", icon: "dumbbell" }, { id: "league", icon: "trophy" },

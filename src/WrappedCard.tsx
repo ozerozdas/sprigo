@@ -1,5 +1,5 @@
 // The Year in Review's own front door: a card in the rail (wide screens) or on the path while its window is open (PLAN §8.3).
-// The deck itself is src/Wrapped.tsx; whether there is anything to recap is decided in the store (recapHasContent).
+// The deck itself is src/WrappedDeck.tsx; whether there is anything to recap is decided in the store (recapHasContent).
 import { useTranslation } from "react-i18next";
 import { Icon } from "./icons";
 import { useApp } from "./store";
