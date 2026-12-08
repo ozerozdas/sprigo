@@ -1,0 +1,283 @@
+// The Year in Review overlay: a full-screen story deck. One SVG slide (src/wrappedSvg.ts) is shown at a time,
+// with story-style progress, keyboard/pointer navigation, an auto-advance that yields to the reader, and
+// share actions through src/wrappedExport.ts. Slides come from the pure recap in src/wrapped.ts.
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { useApp } from "./store";
+import { loadRecapSources } from "./recapData";
+import { buildSlides, computeRecap, type Recap, type Slide, type SlideId } from "./wrapped";
+import { BIOMES } from "./biomes";
+import {
+  buildSlideSvg, fmtDuration, fmtHour, fmtMonth, fmtNumber, fmtPercent, fmtWeekday,
+  type SlideContent, type SlideStat,
+} from "./wrappedSvg";
+import { canCopyPng, copyPng, savePng, svgToPng } from "./wrappedExport";
+import { characterOf } from "./tutors";
+import type { CharacterId } from "./characters";
+import { Icon } from "./icons";
+
+/** How long a slide stays before the deck moves on by itself. */
+const AUTO_MS = 7000;
+
+type Tr = (key: string, vars?: Record<string, string | number>) => string;
+
+/** The slide's text, translated once here: the SVG builder never reads i18n. */
+function contentOf(id: SlideId, r: Recap, name: string, tr: Tr, locale: string, tutorName: (id: string) => string): SlideContent {
+  const kicker = tr("wrapped.kicker"), year = r.year;
+  const row = (label: string, value: string): SlideStat => ({ label, value });
+  switch (id) {
+    case "cover":
+      return {
+        id, kicker, year,
+        title: tr("wrapped.cover.title"),
+        value: String(year),
+        note: name,
+        badge: r.cefr ? tr("wrapped.cover.level", { level: r.cefr, biome: tr(`biome.${BIOMES[r.cefr].id}`) }) : tr("wrapped.cover.noLevel"),
+        cefr: r.cefr,
+      };
+    case "effort": {
+      const stats = [
+        row(tr("wrapped.effort.best"), `${fmtNumber(r.bestDayXp, locale)} XP`),
+        ...(r.topMonth ? [row(tr("wrapped.effort.month"), fmtMonth(r.topMonth, locale))] : []),
+        ...(r.topWeekday !== null ? [row(tr("wrapped.effort.weekday"), fmtWeekday(r.topWeekday, locale))] : []),
+        ...(r.topHour !== null ? [row(tr("wrapped.effort.hour"), fmtHour(r.topHour, locale))] : []),
+      ];
+      return {
+        id, kicker, year, title: tr("wrapped.effort.title"),
+        value: fmtNumber(r.totalXp, locale), unit: tr("wrapped.effort.xp"), stats,
+        note: r.topHour === null ? tr("wrapped.effort.noHour") : undefined,
+      };
+    }
+    case "habit":
+      return {
+        id, kicker, year, title: tr("wrapped.habit.title"),
+        value: fmtNumber(r.activeDays, locale), unit: tr("wrapped.habit.days"),
+        stats: [row(tr("wrapped.habit.run"), fmtNumber(r.longestStreak, locale))],
+        note: r.persona ? tr(`wrapped.personas.${r.persona}.title`) : undefined,
+        treeStage: r.activeDays >= 100 ? 4 : r.activeDays >= 40 ? 3 : r.activeDays >= 10 ? 2 : 1,
+      };
+    case "words": {
+      const stats = [
+        ...(r.firstWord ? [row(tr("wrapped.words.first"), r.firstWord.word)] : []),
+        ...(r.lastWord ? [row(tr("wrapped.words.last"), r.lastWord.word)] : []),
+      ];
+      return { id, kicker, year, title: tr("wrapped.words.title"), value: fmtNumber(r.wordsLearned, locale), unit: tr("wrapped.words.count"), stats };
+    }
+    case "speaking": {
+      const stats = [
+        ...(r.avgWpm !== null ? [row(tr("wrapped.speaking.wpm"), fmtNumber(Math.round(r.avgWpm), locale))] : []),
+        ...(r.topTutor ? [row(tr("wrapped.speaking.tutor"), tutorName(r.topTutor))] : []),
+      ];
+      return {
+        id, kicker, year, title: tr("wrapped.speaking.title"),
+        value: fmtDuration(r.speakingMs, locale), unit: tr("wrapped.speaking.time"), stats,
+        note: r.topTutor === null ? tr("wrapped.speaking.noTutor") : undefined,
+      };
+    }
+    case "accuracy": {
+      const stats = r.mistakeCount ? [row(tr("wrapped.accuracy.mistakes"), fmtNumber(r.mistakeCount, locale))] : [];
+      return {
+        id, kicker, year, title: tr("wrapped.accuracy.title"),
+        value: r.accuracy ? fmtPercent(r.accuracy.right, r.accuracy.total, locale) : "",
+        unit: tr("wrapped.accuracy.rate"), stats,
+        note: r.accuracy ? undefined : tr("wrapped.accuracy.noRate"),
+      };
+    }
+    case "achievements": {
+      const stats = r.league ? [row(tr("wrapped.achievements.league"), tr(`league.tier${r.league.tier}`))] : [];
+      return {
+        id, kicker, year, title: tr("wrapped.achievements.title"),
+        value: fmtNumber(r.achievementsEarned, locale), unit: tr("wrapped.achievements.count"), stats,
+        note: r.league ? undefined : tr("wrapped.achievements.noLeague"),
+      };
+    }
+    case "summary": {
+      const stats = [
+        row(tr("wrapped.summary.xp"), fmtNumber(r.totalXp, locale)),
+        row(tr("wrapped.summary.days"), fmtNumber(r.activeDays, locale)),
+        row(tr("wrapped.summary.words"), fmtNumber(r.wordsLearned, locale)),
+        row(tr("wrapped.summary.level"), r.cefr ?? "—"),
+      ];
+      return {
+        id, kicker, year, title: tr("wrapped.summary.title"),
+        note: `${year} · ${name}`, stats,
+        unit: r.persona ? tr(`wrapped.personas.${r.persona}.title`) : "",
+        treeStage: 4,
+      };
+    }
+  }
+}
+
+/** One flat reading of a slide for screen readers and the live region. */
+const describe = (c: SlideContent) =>
+  [c.title, c.value, c.unit, c.badge, ...(c.stats ?? []).map((s) => `${s.label}: ${s.value}`), c.note]
+    .filter((x): x is string => !!x && x !== "—").join(". ");
+
+export function Wrapped({ year, onClose }: { year: number; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const { profile, s, tutors, toast } = useApp();
+  const [deck, setDeck] = useState<{ recap: Recap; slides: Slide[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [i, setI] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [busy, setBusy] = useState<"save" | "copy" | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const canCopy = useMemo(canCopyPng, []);
+
+  const tr = useCallback<Tr>((key, vars) => String(t(key, vars)), [t]);
+  const locale = i18n.language;
+  const tutorName = useCallback(
+    (id: string) => characterOf(id as CharacterId, tutors)?.name ?? id,
+    [tutors],
+  );
+
+  useEffect(() => {
+    if (!profile) return;
+    let live = true;
+    loadRecapSources(profile.id, year)
+      .then((sources) => {
+        if (!live) return;
+        const recap = computeRecap(year, sources);
+        setDeck({ recap, slides: buildSlides(recap) });
+      })
+      .catch((e) => { console.error("wrapped", e); if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [profile?.id, year]);
+
+  // Reduced motion: the profile setting (#34) and the system preference both stop the auto-advance.
+  const [systemReduce, setSystemReduce] = useState(false);
+  useEffect(() => {
+    const mq = typeof window !== "undefined" ? window.matchMedia?.("(prefers-reduced-motion: reduce)") : null;
+    if (!mq) return;
+    const sync = () => setSystemReduce(mq.matches);
+    sync();
+    mq.addEventListener?.("change", sync);
+    return () => mq.removeEventListener?.("change", sync);
+  }, []);
+  const reduce = s.reduceMotion || systemReduce;
+
+  const slides = deck?.slides ?? [];
+  const last = Math.max(0, slides.length - 1);
+  const contents = useMemo(
+    () => (deck && profile ? deck.slides.map((sl) => contentOf(sl.id, deck.recap, profile.name, tr, locale, tutorName)) : []),
+    [deck, profile, tr, locale, tutorName],
+  );
+  const current = contents[i];
+
+  const go = useCallback((d: number) => setI((n) => Math.max(0, Math.min(last, n + d))), [last]);
+
+  // Move focus in on open and back to where it was on close.
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    requestAnimationFrame(() => box.current?.focus());
+    return () => { requestAnimationFrame(() => { if (before?.isConnected) before.focus({ preventScroll: true }); }); };
+  }, []);
+
+  // The story advances by itself unless the reader is pointing at it, focusing it, or asked for less motion.
+  useEffect(() => {
+    if (!deck || reduce || paused || i >= last) return;
+    const h = setTimeout(() => setI((n) => Math.min(last, n + 1)), AUTO_MS);
+    return () => clearTimeout(h);
+  }, [deck, reduce, paused, i, last]);
+
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
+    if (e.key === "Tab") {
+      const el = e.currentTarget;
+      const list = [...el.querySelectorAll<HTMLElement>('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')]
+        .filter((x) => x.offsetParent !== null);
+      if (!list.length) return;
+      const first = list[0], lastEl = list[list.length - 1], active = document.activeElement;
+      if (e.shiftKey && (active === first || !el.contains(active))) { e.preventDefault(); lastEl.focus(); }
+      else if (!e.shiftKey && (active === lastEl || !el.contains(active))) { e.preventDefault(); first.focus(); }
+      return;
+    }
+    const onButton = (e.target as HTMLElement).closest?.("button");
+    if ((e.key === " " || e.key === "Enter") && onButton) return; // the focused control gets its own activation
+    if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === " " || e.key === "Enter") { e.preventDefault(); go(1); }
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); go(-1); }
+  };
+
+  const exportPng = async (kind: "save" | "copy") => {
+    if (!current) return;
+    setBusy(kind);
+    try {
+      const blob = await svgToPng(buildSlideSvg(current));
+      const name = `sprigo-${year}-${current.id}.png`;
+      if (kind === "copy") toast((await copyPng(blob)) ? t("wrapped.copyDone") : t("wrapped.copyFailed"));
+      else if (await savePng(blob, name)) toast(t("wrapped.saved"));
+    } catch (e) {
+      console.error("wrapped export", e);
+      toast(t(kind === "copy" ? "wrapped.copyFailed" : "wrapped.saveFailed"));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div
+      className="wrapped-overlay"
+      data-reduce={reduce ? "true" : undefined}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("wrapped.title", { year })}
+      tabIndex={-1}
+      ref={box}
+      onKeyDown={onKey}
+      onPointerEnter={(e) => { if (e.pointerType === "mouse") setPaused(true); }}
+      onPointerLeave={(e) => { if (e.pointerType === "mouse") setPaused(false); }}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setPaused(false); }}
+    >
+      <div className="wrapped-top">
+        <div className="wrapped-progress" aria-hidden="true">
+          {slides.map((sl, n) => (
+            <span key={`${sl.id}-${n}`} className={`wrapped-bar ${n < i ? "done" : n === i ? "current" : ""}`}>
+              {n === i && !reduce && (
+                <i
+                  key={`${i}-${paused}`}
+                  style={{ animationDuration: `${AUTO_MS}ms`, animationPlayState: paused ? "paused" : "running" }}
+                />
+              )}
+            </span>
+          ))}
+        </div>
+        <button className="wrapped-close" onClick={onClose} aria-label={t("wrapped.close")}>
+          <Icon name="x" />
+        </button>
+      </div>
+
+      {failed ? (
+        <div className="wrapped-loading">
+          <p>{t("wrapped.error")}</p>
+          <button className="btn" onClick={onClose}>{t("wrapped.close")}</button>
+        </div>
+      ) : !deck || !current ? (
+        <div className="wrapped-loading"><p>{t("wrapped.loading")}</p></div>
+      ) : (
+        <>
+          <div className="wrapped-stage">
+            <div className="wrapped-art" role="img" aria-label={describe(current)} dangerouslySetInnerHTML={{ __html: buildSlideSvg(current) }} />
+            <button className="wrapped-tap prev" onClick={() => go(-1)} aria-label={t("wrapped.prev")} aria-disabled={i === 0} />
+            <button className="wrapped-tap next" onClick={() => go(1)} aria-label={t("wrapped.next")} aria-disabled={i === last} />
+          </div>
+          <div className="wrapped-actions">
+            <span className="wrapped-count" aria-hidden="true">{i + 1} / {slides.length}</span>
+            <span className="wrapped-share">
+              {canCopy && (
+                <button className="btn" onClick={() => void exportPng("copy")} disabled={busy !== null}>
+                  {t("wrapped.copy")}
+                </button>
+              )}
+              {!canCopy && <span className="wrapped-hint">{t("wrapped.copyUnavailable")}</span>}
+              <button className="btn btn-primary" onClick={() => void exportPng("save")} disabled={busy !== null}>
+                {t("wrapped.save")}
+              </button>
+            </span>
+          </div>
+          <p className="wrapped-sr" aria-live="polite">{`${i + 1} / ${slides.length}. ${describe(current)}`}</p>
+        </>
+      )}
+    </div>
+  );
+}

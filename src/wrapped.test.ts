@@ -45,6 +45,7 @@ test("computeRecap: totals, streaks with gaps, first/last words, weighted wpm", 
   };
   const r = computeRecap(2026, {
     ...ZERO,
+    profile: { createdAt: utc(new Date(2026, 0, 1, 12)) }, // began this year: every enrollment point is this year's
     stats,
     enrollments: [{ courseIso: "es", level: "A1", xp: 500 }, { courseIso: "es", level: "B2", xp: 250 }],
     words: [
@@ -70,7 +71,8 @@ test("computeRecap: totals, streaks with gaps, first/last words, weighted wpm", 
     ],
   });
 
-  assert.equal(r.totalXp, 750, "sum over enrollments");
+  assert.equal(r.totalXp, 750, "sum over enrollments, all earned this year");
+  assert.equal(r.bestDayXp, 30, "the best day inside the year, not stats.bestDayXp (60, an older record)");
   assert.equal(r.activeDays, 5, "2025 days are not in the recap year");
   assert.equal(r.longestStreak, 3, "Mar 4–6; the 2-day gap at Mar 3 breaks the run");
   assert.equal(r.bestStreakAllTime, 9);
@@ -85,7 +87,34 @@ test("computeRecap: totals, streaks with gaps, first/last words, weighted wpm", 
   assert.equal(r.mistakeCount, 3);
   assert.equal(r.cefr, "B2", "highest enrollment level");
   assert.deepEqual(r.league, { tier: 3, last: "up" });
-  assert.equal(r.achievementsEarned, 7, "streak I–II, dayXp I, xp I, lessons I, stories I, legendary I");
+  assert.equal(r.achievementsEarned, 6, "streak I–II, xp I, lessons I, stories I, legendary I; the year's best day is 30, below dayXp I");
+});
+
+test("computeRecap: total XP is year-scoped, not the all-time enrollment total", () => {
+  const xpDays = { "2025-12-31": 100, "2026-01-02": 20, "2026-01-03": 30 };
+  const enrollments = [{ courseIso: "es", level: "A1" as const, xp: 5000 }];
+  const older = computeRecap(2026, { ...ZERO, stats: { ...NEW_STATS, xpDays }, enrollments });
+  assert.equal(older.totalXp, 50, "an older profile counts only the year's xpDays, not all-time enrollments");
+  assert.equal(older.bestDayXp, 30, "the year's best day, not an older record");
+
+  const fresh = computeRecap(2026, {
+    ...ZERO, profile: { createdAt: utc(new Date(2026, 4, 1, 12)) }, stats: { ...NEW_STATS, xpDays }, enrollments,
+  });
+  assert.equal(fresh.totalXp, 5000, "a profile begun this year trusts enrollments, where all XP is this year's");
+  assert.equal(fresh.bestDayXp, 30, "but its best day still ignores days before the year");
+
+  const legacy = computeRecap(2026, {
+    ...ZERO, profile: { createdAt: utc(new Date(2026, 4, 1, 12)) }, stats: { ...NEW_STATS, xpDays },
+  });
+  assert.equal(legacy.totalXp, 50, "no enrollment rows yet: the day buckets still count");
+});
+
+test("computeRecap: an all-time best day does not inflate this year's sprinter ratio", () => {
+  const xpDays = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`2026-02-${String(i + 1).padStart(2, "0")}`, 10]));
+  const r = computeRecap(2026, { ...ZERO, stats: { ...NEW_STATS, bestDayXp: 900, xpDays } });
+  assert.equal(r.totalXp, 100);
+  assert.equal(r.bestDayXp, 10, "the record 900 was earned before the year");
+  assert.equal(r.persona, null, "10 XP on the best day is not double the 10 XP average");
 });
 
 test("computeRecap: top month/weekday/hour come from activity when present, xpDays otherwise", () => {
