@@ -301,11 +301,13 @@ test("weekly and monthly goals show progress, a report and stay after a reload",
   await expect(week).toBeVisible();
   await expect(page.locator("section.card", { hasText: "Monthly goal" })).toBeVisible();
 
-  // A weekly goal in new words, saved when the field loses focus.
-  await week.getByLabel("Measure").selectOption("words");
-  await week.getByLabel("Target each week").fill("20");
-  await week.getByLabel("Target each week").blur();
-  await expect(week.getByText(/^\d+ of 20 words$/)).toBeVisible();
+  // A weekly goal in new words, edited in the sheet and saved there.
+  await week.getByRole("button", { name: "Edit weekly goal" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit weekly goal" });
+  await edit.getByLabel("Measure").selectOption("words");
+  await edit.getByLabel("Target each week").fill("20");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(week.getByText(/^\d+ \/ 20 words$/)).toBeVisible();
   await expect(week.getByText(/^Last week: \d+ words$/)).toBeVisible();
 
   // The report compares this week with the week before, for every metric.
@@ -318,8 +320,10 @@ test("weekly and monthly goals show progress, a report and stay after a reload",
   await page.reload();
   await page.getByRole("button", { name: "Profile", exact: true }).click();
   const weekAgain = page.locator("section.card", { hasText: "Weekly goal" });
-  await expect(weekAgain.getByLabel("Measure")).toHaveValue("words");
-  await expect(weekAgain.getByLabel("Target each week")).toHaveValue("20");
+  await weekAgain.getByRole("button", { name: "Edit weekly goal" }).click();
+  const editAgain = page.getByRole("dialog", { name: "Edit weekly goal" });
+  await expect(editAgain.getByLabel("Measure")).toHaveValue("words");
+  await expect(editAgain.getByLabel("Target each week")).toHaveValue("20");
 });
 
 test("changing what a goal measures keeps the target already typed", async ({ page }) => {
@@ -327,14 +331,19 @@ test("changing what a goal measures keeps the target already typed", async ({ pa
   await page.getByRole("button", { name: "Profile", exact: true }).click();
   const week = page.locator("section.card", { hasText: "Weekly goal" });
 
-  await week.getByLabel("Target each week").fill("35"); // typed, not yet blurred
-  await week.getByLabel("Measure").selectOption("words"); // commits the typed target with the new measure
+  await week.getByRole("button", { name: "Edit weekly goal" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit weekly goal" });
+  await edit.getByLabel("Target each week").fill("35"); // typed, not yet saved
+  await edit.getByLabel("Measure").selectOption("words"); // saved together with the typed target
+  await edit.getByRole("button", { name: "Save" }).click();
 
   await page.reload();
   await page.getByRole("button", { name: "Profile", exact: true }).click();
   const again = page.locator("section.card", { hasText: "Weekly goal" });
-  await expect(again.getByLabel("Measure")).toHaveValue("words");
-  await expect(again.getByLabel("Target each week")).toHaveValue("35");
+  await again.getByRole("button", { name: "Edit weekly goal" }).click();
+  const editAgain = page.getByRole("dialog", { name: "Edit weekly goal" });
+  await expect(editAgain.getByLabel("Measure")).toHaveValue("words");
+  await expect(editAgain.getByLabel("Target each week")).toHaveValue("35");
 });
 
 test("a weekly summary opens once after the week turns", async ({ page }) => {

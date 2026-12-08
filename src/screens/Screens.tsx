@@ -479,9 +479,9 @@ export function Profile() {
   const stat = (v: React.ReactNode, k: string, c: string, onClick?: () => void) => {
     const Tag = onClick ? "button" : "div";
     return (
-      <Tag className="card od-stat" onClick={onClick} title={onClick && t("garden.open")} style={{ "--od-gap": "var(--s-1)", textAlign: "center", padding: "var(--s-5)" } as React.CSSProperties}>
-        <span style={{ fontSize: "var(--fs-24)", fontWeight: 900, color: c }} className="od-nowrap">{v}</span>
-        <span className="muted small" style={{ fontWeight: 700 }}>{k}</span>
+      <Tag className="card od-stat profile-stat" onClick={onClick} title={onClick ? t("garden.open") : undefined}>
+        <span className="profile-stat-value" style={{ color: c }}>{v}</span>
+        <span className="profile-stat-label muted">{k}</span>
       </Tag>
     );
   };
@@ -499,18 +499,18 @@ export function Profile() {
         {/* The top bar's garden button is easy to miss and isn't there on phones. */}
         <button className="btn btn-ghost od-row od-nowrap profile-garden" style={{ "--od-gap": "var(--s-3)" } as React.CSSProperties} onClick={() => go("garden")}><Icon name="roots" />{t("profile.garden")}</button>
       </div>
-      <div className="od-grid" style={{ "--od-cols": 2, "--od-gap": "var(--s-4)", marginTop: "var(--s-5)" } as React.CSSProperties}>
+      <div className="od-grid profile-stats" style={{ "--od-gap": "var(--s-3)", marginTop: "var(--s-5)" } as React.CSSProperties}>
         {stat(t("profile.streakDays", { count: s.streak }), t("profile.streak"), "var(--green)", () => go("garden"))}
         {stat(xp, t("profile.totalXp"), "var(--gold-dark)")}
         {stat(league.name, t("profile.currentLeague"), "var(--blue)")}
         {stat(t("profile.top3"), t("profile.bestLeague"), "var(--green-dark)")}
       </div>
-      <h2 className="section-title">{t("progress.title")}</h2>
-      {/* today from todayXp too: profiles from before #31 have no xpDays yet */}
-      <ProgressCharts xpDays={{ [s.day]: s.todayXp, ...s.xpDays }} wordDays={wordDays} accuracy={s.accuracy} speech={speech} />
       <h2 className="section-title">{t("goals.title")}</h2>
       <GoalsCard goals={goalsOf(s)} day={today()} xpDays={{ [s.day]: s.todayXp, ...s.xpDays }} wordDays={profileWords} speechMs={speechMs}
         onChange={(period, goal) => setS((x) => ({ ...x, goals: { ...goalsOf(x), [period]: goal } }))} />
+      <h2 className="section-title">{t("progress.title")}</h2>
+      {/* today from todayXp too: profiles from before #31 have no xpDays yet */}
+      <ProgressCharts xpDays={{ [s.day]: s.todayXp, ...s.xpDays }} wordDays={wordDays} accuracy={s.accuracy} speech={speech} />
       <h2 className="section-title">{t("profile.forYou")}</h2>
       <div className="od-grid profile-cards" style={{ "--od-cols": 2, "--od-gap": "var(--s-4)" } as React.CSSProperties}>
         <CoachCard />

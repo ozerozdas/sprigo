@@ -565,6 +565,20 @@ button.bubble:hover{border-color:var(--blue)}
 .mem-forget{align-self:flex-start;font-weight:800;color:var(--red)}
 .summary-card{text-align:left;align-content:start;cursor:pointer;font:inherit;color:inherit}
 .summary-card:hover{border-color:var(--blue)}
+/* Profile: the four numbers fit one row, and drop to 2x2 where a row would squeeze the labels. */
+.profile-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.profile-stat{padding:var(--s-3) var(--s-2);align-content:center;justify-items:center;text-align:center}
+.profile-stat-value{font-size:var(--fs-24);font-weight:900;line-height:1.15;overflow-wrap:anywhere}
+.profile-stat-label{font-size:var(--fs-12);font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+@media (max-width:560px){.profile-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Goal card: the small edit control and a text-sized report link keep the header quiet. */
+.goal-edit{width:36px;height:36px;color:var(--text-muted)}
+.goal-edit:hover,.goal-edit:focus-visible{background:var(--surface);color:var(--blue)}
+.goal-report{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 var(--s-2)}
+.goal-figure{font-size:var(--fs-24);font-weight:900;line-height:1.15;overflow-wrap:anywhere}
+.goal-figure span{font-size:var(--fs-13);font-weight:700;color:var(--text-muted)}
+.goal-edit-row>.select{flex:none;min-width:9.5rem}
+.goal-edit-row>.input{flex:1;min-width:9.5rem;width:auto}
 @media (max-width:560px){.profile-cards{grid-template-columns:1fr}}
 /* Phones: the garden button goes under the name, so the name and date keep the full width. */
 @media (max-width:767px){.profile-head{display:grid;grid-template-columns:auto 1fr;row-gap:var(--s-3)}.profile-head .avatar{grid-row:span 2}.profile-garden{justify-self:start}}

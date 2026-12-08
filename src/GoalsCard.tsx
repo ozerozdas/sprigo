@@ -1,7 +1,8 @@
 // Profile → Goals (#43): a weekly and a monthly target, their progress this period, and a report of
 // this period against the one before. Data is derived from Stats.xpDays, db.profileWordDays and db.speechMsDays.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Icon } from "./icons";
 import { useApp } from "./store";
 import {
   clampTarget, metricTotals, periodEnd, periodStart, type Goal, type GoalData, type GoalMetric, type GoalPeriod, type Goals,
@@ -11,56 +12,66 @@ import { today } from "./progress";
 /** Local short date for a YYYY-MM-DD day, e.g. "Nov 23". */
 const dayLabel = (day: string, lang: string) => new Date(day + "T12:00").toLocaleDateString(lang, { month: "short", day: "numeric" });
 
+/** The edit sheet: only visible while editing, so its local fields start from the saved goal. It commits on Save and closes. */
+function GoalEditSheet({ period, goal, onChange }:
+  { period: GoalPeriod; goal: Goal; onChange: (p: GoalPeriod, g: Goal) => void }) {
+  const { t } = useTranslation();
+  const { closeSheet } = useApp();
+  const [target, setTarget] = useState(String(goal.target));
+  const [metric, setMetric] = useState<GoalMetric>(goal.metric);
+  const title = t(period === "week" ? "goals.editWeek" : "goals.editMonth");
+  // A half-typed number never leaves the sheet: empty or invalid input keeps the saved target (no clamp to 1).
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    const typed = target.trim(), n = typed === "" ? NaN : Number(typed);
+    const next: Goal = { metric, target: Number.isFinite(n) ? clampTarget(n) : goal.target };
+    if (next.metric !== goal.metric || next.target !== goal.target) onChange(period, next);
+    closeSheet();
+  };
+  const revert = () => { setTarget(String(goal.target)); setMetric(goal.metric); };
+  return (
+    <div className="od-stack sheet-wide" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties}>
+      <h3>{title}</h3>
+      <form className="od-stack" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties} onSubmit={save}>
+        <label className="od-row goal-edit-row">
+          <span className="muted small od-fill">{t("goals.measure")}</span>
+          <select className="select" value={metric} onChange={(e) => setMetric(e.target.value as GoalMetric)}>
+            {(["xp", "words", "speak"] as GoalMetric[]).map((m) => <option key={m} value={m}>{t(`goals.metrics.${m}`)}</option>)}
+          </select>
+        </label>
+        <label className="od-row goal-edit-row">
+          <span className="muted small od-fill">{t("goals.target")}</span>
+          <input className="input" type="number" min={1} max={10_000} step={1} value={target} autoFocus
+            aria-label={t("goals.targetAria", { period: t(`goals.${period}Short`) })}
+            onChange={(e) => setTarget(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); revert(); } }} />
+        </label>
+        <button className="btn btn-primary btn-block" type="submit">{t("goals.save")}</button>
+        <button className="btn btn-ghost btn-block" type="button" onClick={closeSheet}>{t("sheet.close")}</button>
+      </form>
+    </div>
+  );
+}
+
 function GoalCard({ period, goal, goals, day, data, onChange }:
   { period: GoalPeriod; goal: Goal; goals: Goals; day: string; data: GoalData; onChange: (p: GoalPeriod, g: Goal) => void }) {
   const { t, i18n } = useTranslation();
   const { openSheet } = useApp();
-  // The input is local while typing and commits on blur, so a half-typed number is never saved.
-  const [target, setTarget] = useState(String(goal.target));
-  useEffect(() => setTarget(String(goal.target)), [goal.target]);
   const start = periodStart(period, day), total = metricTotals(goal.metric, period, day, data);
   const unit = (n: number) => t(`goals.units.${goal.metric}`, { count: n }); // "1 word", "2 words"
   const pct = Math.min(100, Math.round((total.cur / goal.target) * 100));
-  // One commit for the field and the measure: the typed target travels with a new metric instead of being
-  // dropped by a stale `goal` prop, and empty or invalid input keeps the saved target (no clamp to 1).
-  const commit = (patch: Partial<Goal> = {}) => {
-    const typed = target.trim(), n = typed === "" ? NaN : Number(typed);
-    const next: Goal = { ...goal, ...(Number.isFinite(n) ? { target: clampTarget(n) } : {}), ...patch };
-    setTarget(String(next.target));
-    if (next.metric !== goal.metric || next.target !== goal.target) onChange(period, next);
-  };
   return (
     <section className="card od-stack" style={{ "--od-gap": "var(--s-3)" } as React.CSSProperties} aria-labelledby={`goal-${period}`}>
-      <div className="od-row" style={{ "--od-gap": "var(--s-3)" } as React.CSSProperties}>
+      <div className="od-row" style={{ "--od-gap": "var(--s-2)" } as React.CSSProperties}>
         <span className="od-field od-fill"><b id={`goal-${period}`}>{t(`goals.${period}`)}</b>
           <span className="muted small">{dayLabel(start, i18n.language)} – {dayLabel(periodEnd(period, start), i18n.language)}</span></span>
-        <button className="btn btn-ghost" onClick={() => openSheet(<ReportSheet period={period} start={start} goals={goals} data={data} />)}>{t("goals.report")}</button>
+        <button className="icon-btn goal-edit" aria-label={t(period === "week" ? "goals.editWeek" : "goals.editMonth")}
+          onClick={() => openSheet(<GoalEditSheet period={period} goal={goal} onChange={onChange} />)}><Icon name="pen" size={18} /></button>
+        <button className="link-btn goal-report" onClick={() => openSheet(<ReportSheet period={period} start={start} goals={goals} data={data} />)}>{t("goals.report")}</button>
       </div>
+      <div className="goal-figure"><b>{total.cur} / {goal.target}</b> <span>{unit(goal.target)}</span></div>
       <div className="progress-track"><i className={`progress-fill${pct >= 100 ? " green" : ""}`} style={{ display: "block", width: `${pct}%` }} /></div>
-      <div className="od-row" style={{ "--od-gap": "var(--s-3)" } as React.CSSProperties}>
-        <span className="small">{t("goals.progress", { n: total.cur, goal: goal.target, unit: unit(goal.target) })}</span>
-        <span className="muted small" style={{ marginLeft: "auto" }}>{t(period === "week" ? "goals.lastWeek" : "goals.lastMonth", { n: total.prev, unit: unit(total.prev) })}</span>
-      </div>
-      <div className="od-row" style={{ "--od-gap": "var(--s-3)" } as React.CSSProperties}>
-        <label className="od-row od-fill" style={{ "--od-gap": "var(--s-3)" } as React.CSSProperties}>
-          <span className="muted small">{t("goals.measure")}</span>
-          <select className="select" value={goal.metric}
-            onChange={(e) => commit({ metric: e.target.value as GoalMetric })}>
-            {(["xp", "words", "speak"] as GoalMetric[]).map((m) => <option key={m} value={m}>{t(`goals.metrics.${m}`)}</option>)}
-          </select>
-        </label>
-        <label className="od-row od-fill" style={{ "--od-gap": "var(--s-3)" } as React.CSSProperties}>
-          <span className="muted small">{t("goals.target")}</span>
-          <input className="input" type="number" min={1} max={10_000} step={1} value={target}
-            aria-label={t("goals.targetAria", { period: t(`goals.${period}Short`) })}
-            onChange={(e) => setTarget(e.target.value)}
-            onBlur={() => commit()}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur(); // leaving the field commits
-              else if (e.key === "Escape") setTarget(String(goal.target)); // discard what was typed
-            }} />
-        </label>
-      </div>
+      <span className="muted small">{t(period === "week" ? "goals.lastWeek" : "goals.lastMonth", { n: total.prev, unit: unit(total.prev) })}</span>
     </section>
   );
 }
