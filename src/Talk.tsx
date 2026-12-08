@@ -365,7 +365,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
     const avoided = goal && course && enrollment && heard.current.length
       ? avoidancePass({ course, level: enrollment.level, native: profile.native_lang }, goal, heard.current).then((r) => verifyAvoidance(goal, r), () => null)
       : Promise.resolve(null);
-    void avoided.then((a) => db.saveSpeechSession(profile.id, enrollment?.id ?? null, x, conditions.current, a)).catch(() => {});
+    void avoided.then((a) => db.saveSpeechSession(profile.id, enrollment?.id ?? null, x, conditions.current, a, talk.who)).catch(() => {});
   };
   const mine = msgs.filter((m) => m.from === "me").length;
   const { quit, askQuit } = useQuit(mine > 0 && !result);

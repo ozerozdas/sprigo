@@ -1298,5 +1298,104 @@
     "checkTitle": "A tua entrada, verificada",
     "checkNoAi": "Configura a IA para verificar a tua entrada.",
     "checkFailed": "Não foi possível verificar a entrada."
+  },
+  "wrapped": {
+    "title": "O teu {{year}} no jardim",
+    "kicker": "O teu ano em revista",
+    "entry": {
+      "title": "O teu {{year}} no jardim",
+      "desc": "A colheita, as raízes e cada palavra que plantaste.",
+      "cta": "Abrir"
+    },
+    "close": "Fechar",
+    "prev": "Diapositivo anterior",
+    "next": "Diapositivo seguinte",
+    "save": "Guardar PNG",
+    "copy": "Copiar imagem",
+    "copyUnavailable": "Copiar não está disponível aqui. Guarda o PNG.",
+    "copyDone": "Imagem copiada",
+    "copyFailed": "Não foi possível copiar a imagem. Guarda o PNG.",
+    "saved": "Imagem guardada",
+    "saveFailed": "Não foi possível guardar a imagem.",
+    "loading": "O teu ano está a crescer…",
+    "error": "Não foi possível carregar o teu ano.",
+    "since": "Desde {{day}}",
+    "cover": {
+      "title": "O teu ano no jardim",
+      "level": "Cresceste até {{level}} · {{biome}}",
+      "noLevel": "Um pedaço de terra fresca, pronto para raízes"
+    },
+    "effort": {
+      "title": "A colheita",
+      "xp": "XP reunida",
+      "best": "Melhor dia",
+      "month": "Mês mais ativo",
+      "weekday": "Dia favorito",
+      "hour": "Hora de ponta",
+      "noHour": "As tuas raízes seguiram o seu próprio ritmo"
+    },
+    "habit": {
+      "title": "Raízes",
+      "days": "Dias no jardim",
+      "run": "Maior sequência de raízes (dias)"
+    },
+    "words": {
+      "title": "Palavras novas",
+      "count": "Palavras plantadas",
+      "first": "Primeiro rebento",
+      "last": "Última floração"
+    },
+    "speaking": {
+      "title": "A tua voz",
+      "time": "Tempo a falar",
+      "wpm": "Palavras por minuto",
+      "tutor": "Mais tempo com",
+      "noTutor": "Longas conversas com os teus tutores"
+    },
+    "accuracy": {
+      "title": "Olho de lince",
+      "rate": "Respostas certas",
+      "mistakes": "Erros transformados em lições",
+      "noRate": "Cada erro é uma semente"
+    },
+    "achievements": {
+      "title": "Prémios",
+      "count": "Conquistas ganhas",
+      "league": "Liga",
+      "noLeague": "A tua primeira liga espera por ti"
+    },
+    "summary": {
+      "title": "Foi o teu ano",
+      "xp": "XP",
+      "days": "Dias",
+      "words": "Palavras",
+      "level": "Nível"
+    },
+    "personas": {
+      "nightOwl": {
+        "title": "Coruja da noite",
+        "desc": "O teu melhor surge quando o jardim está sossegado."
+      },
+      "earlyBird": {
+        "title": "Madrugador",
+        "desc": "Plantas antes de o sol subir."
+      },
+      "marathoner": {
+        "title": "Maratonista",
+        "desc": "Apareces, dia após dia."
+      },
+      "sprinter": {
+        "title": "Velocista",
+        "desc": "Recolhes a colheita de uma semana num só dia."
+      },
+      "collector": {
+        "title": "Colecionador",
+        "desc": "O teu jardim de palavras não para de encher."
+      },
+      "chatterbox": {
+        "title": "Tagarela",
+        "desc": "Nunca ficas sem palavras."
+      }
+    }
   }
 }

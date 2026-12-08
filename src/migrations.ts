@@ -157,4 +157,20 @@ DELETE FROM content_cache WHERE
   OR (step_id GLOB 'practice:*' AND step_id NOT GLOB 'practice:[ABC][12]:*')
   OR (step_id GLOB 'word:*'     AND step_id NOT GLOB 'word:[ABC][12]:*')`,
   },
+  {
+    v: 13, // Year in Review (1.17): dated lesson/step completions so a recap can read the hour and the step, which
+    // `step_progress` never recorded. It only starts filling now, so a 2026 recap degrades (src/wrapped.ts).
+    // `speech_sessions.who` is the tutor/character a voice session belonged to (nullable: older rows and chats
+    // with no single tutor stay NULL), so "most-talked tutor" works from the next sessions on.
+    sql: `
+CREATE TABLE activity(
+  id INTEGER PRIMARY KEY,
+  profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  enrollment_id INTEGER REFERENCES enrollments(id) ON DELETE SET NULL,
+  step_id TEXT,
+  xp INTEGER NOT NULL DEFAULT 0,
+  at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX activity_profile_at ON activity(profile_id, at);
+ALTER TABLE speech_sessions ADD COLUMN who TEXT`,
+  },
 ];

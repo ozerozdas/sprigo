@@ -2,7 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { ANSWER, BANK, FORM, PAIRS, mockOllama } from "./mockAi";
 
-test.beforeEach(async ({ page }) => { await mockOllama(page); });
+test.beforeEach(async ({ page }) => {
+  await mockOllama(page);
+  // 1.17: mid-year, outside the Year in Review window (Dec 1 – Jan 7), so a reload after a lesson never raises
+  // the deck over the test. The weekly report test installs its own clock on top of this one.
+  await page.clock.setFixedTime(new Date("2026-06-15T10:00:00"));
+});
 
 /** First run: create a profile learning Spanish, then save the (mocked) local Ollama model. */
 async function onboard(page: Page) {

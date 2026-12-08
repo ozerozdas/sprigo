@@ -1298,5 +1298,104 @@
     "checkTitle": "La tua voce, controllata",
     "checkNoAi": "Configura l'IA per far controllare la voce.",
     "checkFailed": "Non è stato possibile controllare la voce."
+  },
+  "wrapped": {
+    "title": "Il tuo {{year}} nel giardino",
+    "kicker": "Il tuo anno in sintesi",
+    "entry": {
+      "title": "Il tuo {{year}} nel giardino",
+      "desc": "Il raccolto, le radici e ogni parola che hai piantato.",
+      "cta": "Apri"
+    },
+    "close": "Chiudi",
+    "prev": "Diapositiva precedente",
+    "next": "Diapositiva successiva",
+    "save": "Salva PNG",
+    "copy": "Copia immagine",
+    "copyUnavailable": "Qui non puoi copiare. Salva il PNG.",
+    "copyDone": "Immagine copiata",
+    "copyFailed": "Impossibile copiare l'immagine. Salva il PNG.",
+    "saved": "Immagine salvata",
+    "saveFailed": "Impossibile salvare l'immagine.",
+    "loading": "Il tuo anno sta crescendo…",
+    "error": "Impossibile caricare il tuo anno.",
+    "since": "Dal {{day}}",
+    "cover": {
+      "title": "Il tuo anno nel giardino",
+      "level": "Sei cresciuto fino a {{level}} · {{biome}}",
+      "noLevel": "Un pezzo di terra fresco, pronto per le radici"
+    },
+    "effort": {
+      "title": "Il raccolto",
+      "xp": "XP raccolta",
+      "best": "Giorno migliore",
+      "month": "Mese più attivo",
+      "weekday": "Giorno preferito",
+      "hour": "Ora di punta",
+      "noHour": "Le tue radici hanno seguito il loro ritmo"
+    },
+    "habit": {
+      "title": "Radici",
+      "days": "Giorni nel giardino",
+      "run": "Catena di radici più lunga (giorni)"
+    },
+    "words": {
+      "title": "Parole nuove",
+      "count": "Parole piantate",
+      "first": "Primo germoglio",
+      "last": "Ultima fioritura"
+    },
+    "speaking": {
+      "title": "La tua voce",
+      "time": "Tempo parlato",
+      "wpm": "Parole al minuto",
+      "tutor": "Più tempo con",
+      "noTutor": "Lunghe chiacchierate con i tuoi tutor"
+    },
+    "accuracy": {
+      "title": "Occhio di lince",
+      "rate": "Risposte corrette",
+      "mistakes": "Errori diventati lezioni",
+      "noRate": "Ogni errore è un seme"
+    },
+    "achievements": {
+      "title": "Premi",
+      "count": "Obiettivi raggiunti",
+      "league": "Lega",
+      "noLeague": "La tua prima lega ti aspetta"
+    },
+    "summary": {
+      "title": "Questo è stato il tuo anno",
+      "xp": "XP",
+      "days": "Giorni",
+      "words": "Parole",
+      "level": "Livello"
+    },
+    "personas": {
+      "nightOwl": {
+        "title": "Nottambulo",
+        "desc": "Il tuo meglio nasce quando il giardino è silenzioso."
+      },
+      "earlyBird": {
+        "title": "Mattiniero",
+        "desc": "Pianti prima che il sole sia alto."
+      },
+      "marathoner": {
+        "title": "Maratoneta",
+        "desc": "Ci sei, giorno dopo giorno."
+      },
+      "sprinter": {
+        "title": "Velocista",
+        "desc": "Raccogli il raccolto di una settimana in un giorno."
+      },
+      "collector": {
+        "title": "Collezionista",
+        "desc": "Il tuo giardino di parole continua a riempirsi."
+      },
+      "chatterbox": {
+        "title": "Chiacchierone",
+        "desc": "Non resti mai senza parole."
+      }
+    }
   }
 }

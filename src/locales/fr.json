@@ -1298,5 +1298,104 @@
     "checkTitle": "Ton entrée, vérifiée",
     "checkNoAi": "Configure l'IA pour faire vérifier ton entrée.",
     "checkFailed": "L'entrée n'a pas pu être vérifiée."
+  },
+  "wrapped": {
+    "title": "Ton {{year}} au jardin",
+    "kicker": "Bilan de l'année",
+    "entry": {
+      "title": "Ton {{year}} au jardin",
+      "desc": "La récolte, les racines et chaque mot que tu as semé.",
+      "cta": "Ouvrir"
+    },
+    "close": "Fermer",
+    "prev": "Diapositive précédente",
+    "next": "Diapositive suivante",
+    "save": "Enregistrer PNG",
+    "copy": "Copier l'image",
+    "copyUnavailable": "La copie n'est pas disponible ici. Enregistre le PNG.",
+    "copyDone": "Image copiée",
+    "copyFailed": "Impossible de copier l'image. Enregistre le PNG.",
+    "saved": "Image enregistrée",
+    "saveFailed": "Impossible d'enregistrer l'image.",
+    "loading": "Ton année pousse…",
+    "error": "Impossible de charger ton année.",
+    "since": "Depuis le {{day}}",
+    "cover": {
+      "title": "Ton année au jardin",
+      "level": "Tu as grandi jusqu'à {{level}} · {{biome}}",
+      "noLevel": "Un coin de terre frais, prêt pour tes racines"
+    },
+    "effort": {
+      "title": "La récolte",
+      "xp": "XP récoltés",
+      "best": "Meilleur jour",
+      "month": "Mois le plus actif",
+      "weekday": "Jour préféré",
+      "hour": "Heure de pointe",
+      "noHour": "Tes racines ont suivi leur propre rythme"
+    },
+    "habit": {
+      "title": "Racines",
+      "days": "Jours au jardin",
+      "run": "Plus longue suite de racines (jours)"
+    },
+    "words": {
+      "title": "Nouveaux mots",
+      "count": "Mots plantés",
+      "first": "Première pousse",
+      "last": "Dernière floraison"
+    },
+    "speaking": {
+      "title": "Ta voix",
+      "time": "Temps de parole",
+      "wpm": "Mots par minute",
+      "tutor": "Le plus de temps avec",
+      "noTutor": "De longues discussions avec tes tuteurs"
+    },
+    "accuracy": {
+      "title": "Œil de lynx",
+      "rate": "Bonnes réponses",
+      "mistakes": "Des erreurs devenues leçons",
+      "noRate": "Chaque erreur est une graine"
+    },
+    "achievements": {
+      "title": "Récompenses",
+      "count": "Succès débloqués",
+      "league": "Ligue",
+      "noLeague": "Ta première ligue t'attend"
+    },
+    "summary": {
+      "title": "C'était ton année",
+      "xp": "XP",
+      "days": "Jours",
+      "words": "Mots",
+      "level": "Niveau"
+    },
+    "personas": {
+      "nightOwl": {
+        "title": "Oiseau de nuit",
+        "desc": "Tes meilleures idées naissent quand le jardin est calme."
+      },
+      "earlyBird": {
+        "title": "Lève-tôt",
+        "desc": "Tu plantes avant que le soleil ne monte."
+      },
+      "marathoner": {
+        "title": "Marathonien",
+        "desc": "Tu reviens, jour après jour."
+      },
+      "sprinter": {
+        "title": "Sprinteur",
+        "desc": "Tu récoltes une semaine entière en un seul jour."
+      },
+      "collector": {
+        "title": "Collectionneur",
+        "desc": "Ton jardin de mots ne cesse de se remplir."
+      },
+      "chatterbox": {
+        "title": "Moulin à paroles",
+        "desc": "Tu ne manques jamais de mots."
+      }
+    }
   }
 }

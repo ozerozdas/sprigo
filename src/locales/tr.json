@@ -1254,5 +1254,104 @@
     "checkTitle": "Girişin, kontrol edildi",
     "checkNoAi": "Girişinin kontrol edilmesi için yapay zekâyı ayarla.",
     "checkFailed": "Giriş kontrol edilemedi."
+  },
+  "wrapped": {
+    "title": "{{year}} yılın bahçede",
+    "kicker": "Yılın Özeti",
+    "entry": {
+      "title": "{{year}} yılın bahçede",
+      "desc": "Hasat, kökler ve ektiğin her kelime.",
+      "cta": "Aç"
+    },
+    "close": "Kapat",
+    "prev": "Önceki slayt",
+    "next": "Sonraki slayt",
+    "save": "PNG olarak kaydet",
+    "copy": "Görseli kopyala",
+    "copyUnavailable": "Burada kopyalama yok. PNG olarak kaydet.",
+    "copyDone": "Görsel kopyalandı",
+    "copyFailed": "Görsel kopyalanamadı. PNG olarak kaydet.",
+    "saved": "Görsel kaydedildi",
+    "saveFailed": "Görsel kaydedilemedi.",
+    "loading": "Yılın büyüyor…",
+    "error": "Yılın yüklenemedi.",
+    "since": "{{day}} tarihinden beri",
+    "cover": {
+      "title": "Yılın bahçede",
+      "level": "{{level}} seviyesine ulaştın · {{biome}}",
+      "noLevel": "Kökler için hazır, taze bir toprak parçası"
+    },
+    "effort": {
+      "title": "Hasat",
+      "xp": "Toplanan XP",
+      "best": "En iyi gün",
+      "month": "En yoğun ay",
+      "weekday": "Favori gün",
+      "hour": "Zirve saati",
+      "noHour": "Köklerin kendi ritmini izledi"
+    },
+    "habit": {
+      "title": "Kökler",
+      "days": "Bahçedeki günler",
+      "run": "En uzun kök zinciri (gün)"
+    },
+    "words": {
+      "title": "Yeni kelimeler",
+      "count": "Ekilen kelimeler",
+      "first": "İlk filiz",
+      "last": "Son çiçek"
+    },
+    "speaking": {
+      "title": "Sesin",
+      "time": "Konuşma süresi",
+      "wpm": "Dakikada kelime",
+      "tutor": "En çok vakit geçirdiğin",
+      "noTutor": "Eğitmenlerinle uzun sohbetler"
+    },
+    "accuracy": {
+      "title": "Keskin göz",
+      "rate": "Doğru cevaplar",
+      "mistakes": "Derse dönüşen hatalar",
+      "noRate": "Her hata bir tohum"
+    },
+    "achievements": {
+      "title": "Ödüller",
+      "count": "Kazanılan başarımlar",
+      "league": "Lig",
+      "noLeague": "İlk lig seni bekliyor"
+    },
+    "summary": {
+      "title": "Yılın böyle geçti",
+      "xp": "XP",
+      "days": "Gün",
+      "words": "Kelime",
+      "level": "Seviye"
+    },
+    "personas": {
+      "nightOwl": {
+        "title": "Gece Kuşu",
+        "desc": "En iyi işlerin bahçe sessizken çıkar."
+      },
+      "earlyBird": {
+        "title": "Erkenci Kuş",
+        "desc": "Güneş yükselmeden ekiyorsun."
+      },
+      "marathoner": {
+        "title": "Maratoncu",
+        "desc": "Gün be gün oradasın."
+      },
+      "sprinter": {
+        "title": "Sprinter",
+        "desc": "Bir haftalık hasadı tek günde toplarsın."
+      },
+      "collector": {
+        "title": "Koleksiyoncu",
+        "desc": "Kelime bahçen dolmaya devam ediyor."
+      },
+      "chatterbox": {
+        "title": "Geveze",
+        "desc": "Söyleyecek bir şeyin hiç bitmiyor."
+      }
+    }
   }
 }

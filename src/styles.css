@@ -835,3 +835,61 @@ html[data-theme="dark"] .garden-hero{background:var(--btd)}
 .grammar-unit summary svg{width:18px;height:18px;color:var(--text-faint);transition:transform .2s}
 .grammar-unit[open] summary svg{transform:rotate(180deg)}
 .grammar-unit[open] > .od-stack{padding-bottom:var(--s-5)}
+
+/* ===== Year in Review (SPR-12): a full-screen story deck =====
+   Above the sheets (.sheet-scrim 150), below the toast (200). The backdrop is dark in both themes: a story reads
+   as a stage, and the slide art is a fixed light palette (src/wrappedSvg.ts) rather than theme tokens. */
+.wrapped-overlay{
+  position:fixed;inset:0;z-index:180;display:flex;flex-direction:column;align-items:center;gap:var(--s-4);
+  padding:max(var(--s-4),env(safe-area-inset-top)) max(var(--s-4),env(safe-area-inset-right))
+    max(var(--s-4),env(safe-area-inset-bottom)) max(var(--s-4),env(safe-area-inset-left));
+  background:#14110c;color:#fff;overflow-y:auto;overscroll-behavior:contain;
+}
+.wrapped-overlay:focus{outline:none}
+.wrapped-top{display:flex;align-items:center;gap:var(--s-4);width:min(100%,420px);flex:none}
+.wrapped-progress{flex:1;display:flex;gap:var(--s-1)}
+.wrapped-bar{position:relative;flex:1 1 0;height:4px;border-radius:var(--r-pill);background:rgb(255 255 255 / .28);overflow:hidden}
+.wrapped-bar.done{background:rgb(255 255 255 / .9)}
+.wrapped-bar i{position:absolute;inset:0;background:#fff;transform-origin:left center;animation:wrapped-fill 7s linear forwards}
+@keyframes wrapped-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.wrapped-close{
+  width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;
+  border-radius:var(--r-pill);color:#fff;background:rgb(255 255 255 / .12);
+}
+.wrapped-close:hover{background:rgb(255 255 255 / .22)}
+.wrapped-close .ic > svg{width:22px;height:22px}
+/* The 9:16 stage: height comes from the flex row, width follows the slide aspect, capped by the viewport. */
+.wrapped-stage{
+  position:relative;flex:1 1 auto;min-height:0;align-self:center;width:auto;aspect-ratio:9/16;max-width:100%;
+  border-radius:var(--r-card);overflow:hidden;background:#fffdf8;box-shadow:0 12px 40px rgb(0 0 0 / .45);
+}
+.wrapped-art{position:absolute;inset:0;background:#fffdf8}
+.wrapped-art svg{display:block;width:100%;height:100%}
+/* Invisible left/right tap zones over the slide; the handlers clamp at the ends. */
+.wrapped-tap{position:absolute;inset-block:0;width:36%;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wrapped-tap.prev{inset-inline-start:0}
+.wrapped-tap.next{inset-inline-end:0}
+.wrapped-tap[aria-disabled="true"]{cursor:default}
+.wrapped-actions{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-3) var(--s-4);width:min(100%,420px);flex:none}
+.wrapped-count{font-size:var(--fs-13);font-weight:800;font-variant-numeric:tabular-nums;color:rgb(255 255 255 / .7)}
+.wrapped-share{display:flex;align-items:center;gap:var(--s-3);margin-inline-start:auto}
+.wrapped-hint{max-width:13em;font-size:var(--fs-12);color:rgb(255 255 255 / .7)}
+.wrapped-actions .btn{padding:var(--s-3) var(--s-4);font-size:var(--fs-13)}
+.wrapped-loading{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s-4);padding:var(--s-6);text-align:center}
+.wrapped-loading p{color:rgb(255 255 255 / .8);font-weight:700}
+/* Visually hidden live region: the reading of the current slide for screen readers. */
+.wrapped-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+/* Reduced motion (the deck also stops auto-advancing): no progress fill, nothing to wait for. */
+.wrapped-overlay[data-reduce="true"] .wrapped-bar i{animation:none;transform:scaleX(0)}
+/* The entry card on the path and in the rail: the deck's front door while its window is open. */
+.wrapped-card{display:flex;align-items:center;gap:var(--s-4);width:100%;margin-bottom:var(--s-5);text-align:left}
+.wrapped-card:hover{background:var(--surface)}
+.wrapped-card-ico{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--r-pill);background:var(--sky);color:var(--blue)}
+.wrapped-card-cta{flex:none;font-weight:900;font-size:var(--fs-13);color:var(--blue)}
+/* Phones: the stage runs edge to edge; the controls keep their insets. */
+@media(max-width:767px){
+  .wrapped-overlay{gap:var(--s-3);padding:max(var(--s-3),env(safe-area-inset-top)) 0 max(var(--s-3),env(safe-area-inset-bottom))}
+  .wrapped-top{width:100%;padding:0 var(--s-4)}
+  .wrapped-stage{flex:0 0 auto;width:100%;height:auto;max-height:none;border-radius:0;box-shadow:none}
+  .wrapped-actions{width:100%;padding:0 var(--s-4)}
+}
