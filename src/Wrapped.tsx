@@ -19,6 +19,7 @@ import * as music from "./wrappedMusic";
 
 /** How long a slide stays before the deck moves on by itself. */
 const AUTO_MS = 7000;
+const SHARE_GEMS = 1000; // the once-a-year reward for sharing a slide
 
 type Tr = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -136,13 +137,17 @@ function SoundGlyph({ off }: { off: boolean }) {
 
 export function Wrapped({ year, onClose }: { year: number; onClose: () => void }) {
   const { t, i18n } = useTranslation();
-  const { profile, s, tutors, toast, takeWrappedDeck, markWrappedSeen } = useApp();
+  const { profile, s, setS, tutors, toast, takeWrappedDeck, markWrappedSeen } = useApp();
   const [deck, setDeck] = useState<{ recap: Recap; slides: Slide[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState<"save" | "copy" | null>(null);
   const [menu, setMenu] = useState(false);
+  const shareBtn = useRef<HTMLButtonElement>(null);
+  /** Closing the menu removes the focused item, so focus goes back to Share and the deck keeps its keys. */
+  const pick = (kind: "save" | "copy") => { setMenu(false); shareBtn.current?.focus(); void exportPng(kind); };
+  const rewarded = s.wrappedRewarded === String(year);
   const [muted, setMutedState] = useState(() => music.isMuted());
   const box = useRef<HTMLDivElement>(null);
   const canCopy = useMemo(canCopyPng, []);
@@ -248,8 +253,15 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
     try {
       const blob = await svgToPng(buildSlideSvg(current));
       const name = `sprigo-${year}-${current.id}.png`;
-      if (kind === "copy") toast((await copyPng(blob)) ? t("wrapped.copyDone") : t("wrapped.copyFailed"));
-      else if (await savePng(blob, name)) toast(t("wrapped.saved"));
+      const ok = kind === "copy" ? await copyPng(blob) : await savePng(blob, name);
+      if (kind === "copy" && !ok) { toast(t("wrapped.copyFailed")); return; }
+      if (!ok) return; // the save dialog was cancelled
+      const done = t(kind === "copy" ? "wrapped.copyDone" : "wrapped.saved");
+      // The first slide shared each year pays SHARE_GEMS; sharing is taken on trust, a save or copy counts.
+      if (!rewarded) {
+        setS((p) => (p.wrappedRewarded === String(year) ? p : { ...p, gems: p.gems + SHARE_GEMS, wrappedRewarded: String(year) }));
+        toast(`${done} · ${t("sheet.chestGems", { count: SHARE_GEMS })}`);
+      } else toast(done);
     } catch (e) {
       console.error("wrapped export", e);
       toast(t(kind === "copy" ? "wrapped.copyFailed" : "wrapped.saveFailed"));
@@ -314,22 +326,23 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
             <span className="wrapped-share">
               {menu && (
                 <span className="wrapped-menu" role="menu">
-                  <button role="menuitem" onClick={() => { setMenu(false); void exportPng("save"); }} disabled={busy !== null}>
+                  <button role="menuitem" onClick={() => pick("save")} disabled={busy !== null}>
                     {t("wrapped.save")}
                   </button>
                   {canCopy && (
-                    <button role="menuitem" onClick={() => { setMenu(false); void exportPng("copy"); }} disabled={busy !== null}>
+                    <button role="menuitem" onClick={() => pick("copy")} disabled={busy !== null}>
                       {t("wrapped.copy")}
                     </button>
                   )}
                 </span>
               )}
-              <button className="btn btn-primary wrapped-share-btn" onClick={() => { setMenu((m) => !m); setPaused(true); }}
-                aria-haspopup="menu" aria-expanded={menu} disabled={busy !== null}>
+              <button ref={shareBtn} className="btn btn-primary wrapped-share-btn" onClick={() => { if (busy) return; setMenu((m) => !m); setPaused(true); }}
+                aria-haspopup="menu" aria-expanded={menu} aria-busy={busy !== null}>
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
                 </svg>
                 {t("wrapped.share")}
+                {!rewarded && <span className="wrapped-reward"><Icon name="gem" />+{SHARE_GEMS}</span>}
               </button>
             </span>
           </div>

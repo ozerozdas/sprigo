@@ -942,3 +942,5 @@ pre,code,kbd,samp{-webkit-user-select:text;user-select:text;cursor:text}
   .lesson-overlay .card,.lesson-overlay .ex-title,.lesson-overlay .ex-sub){
   -webkit-user-select:text;user-select:text;cursor:text;
 }
+.wrapped-reward{display:inline-flex;align-items:center;gap:2px;margin-inline-start:var(--s-1);padding:2px 8px;border-radius:var(--r-pill);background:rgb(255 255 255 / .2);font-size:var(--fs-12)}
+.wrapped-reward svg{width:14px;height:14px}

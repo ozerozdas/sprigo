@@ -22,6 +22,7 @@ export type Stats = {
   goals: Goals; // #43: weekly and monthly targets, per profile; their reports are derived, never stored
   reportedWeek: string; // #43: Monday of the last week whose summary was shown ("" = none yet)
   wrappedShown: string; // 1.17: the last year whose Year in Review opened by itself ("" = none yet)
+  wrappedRewarded: string; // 1.17: the last year whose first shared slide paid the share reward ("" = none yet)
 };
 export type Graded = "choice" | "bank" | "input" | "match" | "speak";
 
@@ -41,7 +42,7 @@ export const NEW_STATS: Stats = {
   gems: 0, todayXp: 0, bestDayXp: 0, chests: 0, day: "", lastActive: null, quests: QUESTS,
   doubleXpUntil: 0, legendTickets: 0, madnessBest: 0, league: null, weekXp: 0,
   reminderOn: false, reminded: "", speakOn: true, bargeIn: true, memoryOn: true, speechOn: true, xpDays: {}, accuracy: {},
-  goals: { week: { ...DEFAULT_GOALS.week }, month: { ...DEFAULT_GOALS.month } }, reportedWeek: "", wrappedShown: "",
+  goals: { week: { ...DEFAULT_GOALS.week }, month: { ...DEFAULT_GOALS.month } }, reportedWeek: "", wrappedShown: "", wrappedRewarded: "",
 };
 
 /** Shop "Double XP": 15 minutes of ×2 on everything earned. */

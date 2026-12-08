@@ -79,6 +79,14 @@ test("the year in review opens by itself once, then stays in a card", async ({ p
   await expect(deck.getByRole("menu")).toBeHidden();
   await expect(deck).toBeVisible();
 
+  // The first share of the year pays 1000 gems, once.
+  const share = deck.getByRole("button", { name: "Share" });
+  await expect(share).toContainText("+1000");
+  await share.click();
+  await deck.getByRole("menuitem", { name: "Save PNG" }).click();
+  await expect(page.getByText(/\+1000/).last()).toBeVisible();
+  await expect(share).not.toContainText("+1000");
+
   await page.keyboard.press("ArrowRight");
   await expect(done).toHaveCount(1);
   await page.keyboard.press("ArrowLeft");
