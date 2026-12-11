@@ -20,6 +20,7 @@ services:
       HF_HUB_DISABLE_XET: "1"
       OLLAMA_URL: ${SPRIGO_OLLAMA_URL:-http://host.docker.internal:11434}
       MODEL_NAME: ${SPRIGO_MODEL:-qwen3.5:4b}
+      WHISPER_MODEL: ${SPRIGO_WHISPER_MODEL:-small}
     volumes:
       - ./models:/app/models
       - ./certs/ca.crt:/app/certs/ca.crt:ro

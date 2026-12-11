@@ -22,6 +22,10 @@ WHISPER_DIR = '/app/models'
 _WHISPER = None
 _WHISPER_LOCK = threading.Lock()
 MODEL = os.environ.get('MODEL_NAME', 'qwen3.5:4b')
+# Multilingual model: the bundled base.en could only transcribe English, which made
+# speaking exercises dead for every other course language. `small` handles Bulgarian,
+# Romanian, Turkish and Hungarian acceptably on CPU; override with WHISPER_MODEL.
+WHISPER_MODEL = os.environ.get('WHISPER_MODEL', 'small')
 MAX_BODY = 2 * 1024 * 1024
 ALLOWED = {'/api/generate', '/api/chat', '/v1/chat/completions'}
 
@@ -41,16 +45,17 @@ def wav_from_float32(body):
     return out.getvalue()
 
 
-def transcribe_english(wav):
+def transcribe(wav, language):
+    """Transcribe in `language` (ISO 639-1); None lets Whisper detect it."""
     global _WHISPER
     with _WHISPER_LOCK:
         if _WHISPER is None:
-            _WHISPER = WhisperModel('base.en', device='cpu', compute_type='int8',
+            _WHISPER = WhisperModel(WHISPER_MODEL, device='cpu', compute_type='int8',
                                     cpu_threads=4, num_workers=1, download_root=WHISPER_DIR)
         with tempfile.NamedTemporaryFile(suffix='.wav') as file:
             file.write(wav)
             file.flush()
-            segments, _ = _WHISPER.transcribe(file.name, language='en', beam_size=1)
+            segments, _ = _WHISPER.transcribe(file.name, language=language, beam_size=1)
             return ' '.join(part.text.strip() for part in segments).strip()
 
 
@@ -125,10 +130,8 @@ class App(SimpleHTTPRequestHandler):
                 return self.reply(415, b'JSON required')
             body = self.read_body()
             if path == '/transcribe':
-                language = parse_qs(urlsplit(self.path).query).get('lang', ['en'])[0][:2]
-                if language != 'en':
-                    return self.reply(400, b'English transcription only')
-                text = transcribe_english(wav_from_float32(body))
+                language = parse_qs(urlsplit(self.path).query).get('lang', [''])[0][:2] or None
+                text = transcribe(wav_from_float32(body), language)
                 return self.reply(200, text.encode('utf-8'))
             if path.startswith('/ollama/') and path[len('/ollama'):] in ALLOWED:
                 data = json.loads(body)

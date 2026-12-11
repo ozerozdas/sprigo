@@ -38,7 +38,31 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.call('/ollama/api/chat', b'{}', {'Origin': 'https://evil.example', 'Content-Type': 'application/json'})[0], 403)
         self.assertEqual(self.call('/ollama/api/chat', b'{}', {'Origin': f'https://{address}', 'Content-Type': 'text/plain'})[0], 415)
         self.assertEqual(self.call('/ollama/api/chat', json.dumps({'model': 'wrong'}).encode(), {'Origin': f'https://{address}', 'Content-Type': 'application/json'})[0], 403)
-        self.assertEqual(self.call('/transcribe?lang=fr', b'1234', {'Origin': f'https://{address}'})[0], 400)
+        self.assertEqual(self.call('/transcribe?lang=fr', b'1234')[0], 403)
+
+    def test_transcribe_passes_the_requested_language(self):
+        """Every course language can be transcribed; no language means auto-detect."""
+        address = f'127.0.0.1:{self.server.server_port}'
+        module = sys.modules['server']
+        calls = []
+
+        def fake_transcribe(wav, language):
+            calls.append(language)
+            return 'здравей'
+
+        original = module.transcribe
+        module.transcribe = fake_transcribe
+        self.addCleanup(setattr, module, 'transcribe', original)
+        origin = {'Origin': f'https://{address}'}
+
+        status, body = self.call('/transcribe?lang=bg', b'\x00\x00\x00\x00', origin)
+        self.assertEqual((status, body.decode()), (200, 'здравей'))
+        self.assertEqual(self.call('/transcribe', b'\x00\x00\x00\x00', origin)[0], 200)
+        self.assertEqual(calls, ['bg', None])
+
+    def test_whisper_model_is_multilingual(self):
+        """An English-only model (`*.en`) silently broke speaking exercises for every other course."""
+        self.assertFalse(sys.modules['server'].WHISPER_MODEL.endswith('.en'))
 
     def test_large_body_is_rejected_before_read(self):
         address = f'127.0.0.1:{self.server.server_port}'

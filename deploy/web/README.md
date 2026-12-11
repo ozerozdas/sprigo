@@ -29,4 +29,8 @@ If you already have a trusted TLS certificate for the chosen address, place its 
 
 Each browser stores its own profiles and progress in IndexedDB. This edition does not synchronize them between devices. Clearing browser data deletes local progress, so export or backup your browser profile before clearing it. The Tauri desktop app keeps its own database. A separate follow-up contribution can add optional server-backed accounts for shared progress.
 
-Only the configured Ollama model is proxied. Speech recognition in this experimental edition is currently **English only** with `base.en`. Other course languages need a multilingual Whisper model. The generated CA private key and server key stay in the ignored `certs/` directory; never commit them. The separate desktop app's Tailscale phone mode remains available.
+Only the configured Ollama model is proxied. Speech recognition uses a multilingual Whisper
+model (`small` by default, override with `WHISPER_MODEL`), so every course language can be
+transcribed; the request's `lang` is passed through, and an empty `lang` lets Whisper detect
+it. The generated CA private key and server key stay in the ignored `certs/` directory; never
+commit them. The separate desktop app's Tailscale phone mode remains available.
