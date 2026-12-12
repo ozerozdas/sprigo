@@ -31,7 +31,7 @@ type Call = {
   hist: TutorMsg[]; notes: string; last: TutorReply | null; queue: TutorEvent[]; fixes: string[];
   nudges: number; // silence events since the learner last said something
   fills: number; // fillers played, so each turn picks the next one
-  running: boolean; over: boolean; opened: boolean; micOn: boolean; failed: TutorEvent | null;
+  running: boolean; over: boolean; opened: boolean; micOn: boolean; paused: boolean; failed: TutorEvent | null;
   cut: (() => void) | null; // stops the reply being spoken, when the learner talks over it (SPR-17)
   speaking: boolean; micStarting: boolean; camStarting: boolean; // the tutor is talking; a device start is in flight
   pr: PracticeState | null; pending: TutorEvent | null; pxp: number; // practice panel state; a practice event waiting for the tutor; practice XP
@@ -51,7 +51,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const about = useMemo(() => (profile ? learnerFacts(profile.id) : Promise.resolve([])), [profile?.id]); // loaded once per call
   const usual = useMemo(() => (profile ? db.speechBaseline(profile.id).catch(() => null) : Promise.resolve(null)), [profile?.id]);
 
-  const c = useRef<Call>({ hist: [], notes: "", last: null, queue: [], fixes: [], nudges: 0, fills: 0, running: false, over: false, opened: false, micOn: false, failed: null, cut: null, speaking: false, micStarting: false, camStarting: false, pr: null, pending: null, pxp: 0, judging: false, speech: [], silences: 0, mood: { state: "neutral", turns: 0 } }).current;
+  const c = useRef<Call>({ hist: [], notes: "", last: null, queue: [], fixes: [], nudges: 0, fills: 0, running: false, over: false, opened: false, micOn: false, paused: false, failed: null, cut: null, speaking: false, micStarting: false, camStarting: false, pr: null, pending: null, pxp: 0, judging: false, speech: [], silences: 0, mood: { state: "neutral", turns: 0 } }).current;
   const mic = useRef<Listener | null>(null);
   const cam = useRef<MediaStream | null>(null);
   const ring = useRef<HTMLElement>(null);
@@ -67,6 +67,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const [err, setErr] = useState("");
   const [showTr, setShowTr] = useState(false);
   const [micOn, setMicOn] = useState(false);
+  const [micPaused, setMicPaused] = useState(false); // the learner held the mic: nothing is heard until they resume it
   const [micBlock, setMicBlock] = useState<string | null>(null); // i18n key: why the mic can't be used
   const [camOn, setCamOn] = useState(false);
   const [camOk, setCamOk] = useState(true);
@@ -87,7 +88,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const clearSilence = () => clearTimeout(silence.current);
   const armSilence = () => {
     clearSilence();
-    const sec = c.micOn && !c.over && !c.failed ? silenceDelay(c.last, c.nudges) : null;
+    const sec = c.micOn && !c.over && !c.failed && !c.paused ? silenceDelay(c.last, c.nudges) : null;
     if (sec) silence.current = setTimeout(() => {
       c.nudges++; c.silences++;
       const stuck = !!c.pr && !!currentItem(c.pr) && !c.pr.last;
@@ -107,7 +108,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
       c.speaking = false; setTalking(false);
       // The speakers are still ringing out when playback ends: resumed at once, the mic heard the tutor's last words
       // as the learner's (a second "hello"). ponytail: fixed 400 ms, measure the output latency if a headset still echoes.
-      setTimeout(() => { if (!c.speaking) mic.current?.resume(); }, 400);
+      setTimeout(() => { if (!c.speaking && !c.paused) mic.current?.resume(); }, 400);
     }
   };
 
@@ -282,6 +283,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
         error: (x) => { toast(x.message); if (!c.running) armSilence(); },
       }, s.speechOn ? profile?.native_lang : undefined); // voice analysis off: nothing measured, saved or adapted to
       if (c.over) return void m.stop();
+      c.paused = false; setMicPaused(false); // a new listener starts listening, however the last one was left
       if (c.speaking) m.pause(s.bargeIn); // turned on mid-speech: the tutor's voice would be heard
       mic.current = m; c.micOn = true; setMicOn(true);
       if (announce) fire({ kind: "mic", on: true });
@@ -290,12 +292,21 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     finally { c.micStarting = false; }
   };
   const micStop = () => {
-    c.micOn = false; setMicOn(false); clearSilence();
+    c.micOn = false; setMicOn(false); c.paused = false; setMicPaused(false); clearSilence();
     ring.current?.style.setProperty("--level", "0");
     const m = mic.current; mic.current = null;
     return m?.stop();
   };
   const toggleMic = () => { if (micOn) { void micStop(); fire({ kind: "mic", on: false }); } else void micStart(true); };
+
+  /** Holds the mic so practising a sentence aloud doesn't reach the tutor; resuming hands it back (barge-in still on). */
+  const hold = () => {
+    c.paused = !c.paused; setMicPaused(c.paused);
+    if (c.paused) { mic.current?.pause(); clearSilence(); ring.current?.style.setProperty("--level", "0"); }
+    else if (c.speaking && s.bargeIn) { mic.current?.resume(); mic.current?.pause(true); } // resumed mid-speech: strict listen, so only clearly speaking cuts in
+    else if (c.speaking) mic.current?.pause(); // resumed mid-speech: the tutor's voice would be heard
+    else mic.current?.resume();
+  };
 
   const camStop = () => { cam.current?.getTracks().forEach((x) => x.stop()); cam.current = null; setCamOn(false); };
   const toggleCam = async () => {
@@ -344,6 +355,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
 
   const faceState: FaceState = thinking ? "thinking" : talking ? "talking" : "idle";
   const micLabel = t(micOn ? "tutor.micOff" : "tutor.micOn"), camLabel = t(camOn ? "tutor.camOff" : "tutor.camOn");
+  const holdLabel = t(micPaused ? "tutor.resumeListening" : "tutor.pauseListening");
   const spoken = msgs.filter((m) => m.via === "voice" && spokenText(m)), typed = msgs.filter((m) => m.via === "text"); // ponytail: the tutor only speaks for now; a "message" action would add tutor lines to `typed`
   // Captions show only each side's latest line, on its own card: the face stays visible, and a learner who missed it has to ask.
   const lastTutor = spoken.filter((m) => m.from === "tutor").pop(), lastMine = spoken.filter((m) => m.from === "me").pop();
@@ -405,6 +417,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
         <button className={`call-btn${captions ? " on" : ""}`} onClick={() => setCaptions((v) => !v)} aria-pressed={captions} aria-label={capLabel} data-tip={capLabel}><Icon name="captions" /></button>
         <button className={`call-btn${pr ? " on" : ""}`} onClick={() => (pr ? practiceClose() : practiceOpen(true))} aria-pressed={!!pr} aria-label={prLabel} data-tip={prLabel}><Icon name="book" /></button>
         <button className={`call-btn${micOn ? " on" : " off"}`} disabled={!!micBlock} onClick={toggleMic} aria-pressed={micOn} aria-label={micLabel} data-tip={micBlock ? t(micBlock) : micLabel}><Icon name="mic" /></button>
+        <button className={`call-btn${micPaused ? " on" : " off"}`} disabled={!micOn} onClick={hold} aria-pressed={micPaused} aria-label={holdLabel} data-tip={holdLabel}><Icon name={micPaused ? "play" : "pause"} /></button>
         <button className={`call-btn${camOn ? " on" : " off"}`} disabled={!camOk} onClick={toggleCam} aria-pressed={camOn} aria-label={camLabel} data-tip={camOk ? camLabel : t("tutor.camDenied")}><Icon name={camOn ? "video" : "camera-off"} /></button>
         <button className="call-btn end" onClick={end} aria-label={t("tutor.end")} data-tip={t("tutor.end")}><Icon name="phone" /></button>
       </div>
