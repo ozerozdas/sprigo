@@ -1499,7 +1499,9 @@
     "survey": {
       "title": "Una domanda veloce",
       "dismiss": "Non ora",
+      "collapse": "Riduci",
       "send": "Invia risposta",
+      "thanks": "Grazie per la risposta.",
       "comment": "Qualcosa da aggiungere? (Facoltativo)",
       "rejected": "Il server non ha accettato questa risposta. Riprova più tardi."
     },

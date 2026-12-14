@@ -1454,7 +1454,9 @@
     "survey": {
       "title": "Kısa bir soru",
       "dismiss": "Şimdi değil",
+      "collapse": "Küçült",
       "send": "Yanıtı gönder",
+      "thanks": "Yanıt için teşekkürler.",
       "comment": "Eklemek istediğin bir şey? (İsteğe bağlı)",
       "rejected": "Sunucu bu yanıtı kabul etmedi. Sonra yeniden dene."
     },

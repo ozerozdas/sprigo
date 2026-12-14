@@ -77,7 +77,7 @@ test("Send posts the feedback once and shows the thank-you state", async ({ page
   expect(api.sent[0].body.platform).toMatch(/^(macos|windows|linux|unknown)$/);
 });
 
-test("an active survey shows once, answers with the picked option, and stays done", async ({ page }) => {
+test("the survey floats in the corner, folds to a pill, and expands again", async ({ page }) => {
   const api = await mockFeedback(page, { survey: SURVEY });
   await onboard(page);
   await page.getByRole("button", { name: "Learn" }).click();
@@ -85,36 +85,111 @@ test("an active survey shows once, answers with the picked option, and stays don
   const card = page.getByRole("region", { name: "A quick question" });
   await expect(card.getByText("How is Sprigo going?")).toBeVisible();
   expect(api.checks()).toBe(1);
-  await card.getByRole("radio", { name: "Great" }).click();
-  await card.getByLabel("Anything to add? (Optional)").fill("More stories, please.");
-  await card.getByRole("button", { name: "Send answer" }).click();
 
+  // Bottom-right of the window, floating over the content instead of pushing it down.
+  await expect(card).toHaveCSS("position", "fixed");
+  const box = (await card.boundingBox())!, vp = page.viewportSize()!;
+  expect(box.x + box.width).toBeGreaterThan(vp.width - 60);
+  expect(box.y + box.height).toBeGreaterThan(vp.height - 60);
+  expect(box.width).toBeLessThanOrEqual(280);
+
+  // Folding it away leaves a pill in the same corner and records nothing.
+  await card.getByRole("button", { name: "Collapse" }).click();
   await expect(card).toHaveCount(0);
-  expect(api.sent).toHaveLength(1);
-  expect(api.sent[0].path).toBe("/api/survey_responses");
-  expect(api.sent[0].body).toMatchObject({ survey_id: 7, option: "Great", comment: "More stories, please.", app_version: "web" });
+  const pill = page.getByRole("button", { name: "A quick question" });
+  await expect(pill).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("sprigo.surveys.done"))).toBe(null);
 
-  // A new session asks again, and the stored id keeps the card away.
-  await page.reload();
-  await expect(page.getByText("Greetings & Introductions")).toBeVisible();
+  // The pill brings the card back; Escape folds it again from the keyboard.
+  await pill.click();
+  await expect(card.getByText("How is Sprigo going?")).toBeVisible();
+  await card.getByRole("radio", { name: "Great" }).focus();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "A quick question" })).toBeVisible();
+
+  // A route change within the same session keeps it folded, and asks the server no more.
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await page.getByRole("button", { name: "Learn" }).click();
+  await expect(page.getByRole("button", { name: "A quick question" })).toBeVisible();
   await expect(page.getByRole("region", { name: "A quick question" })).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem("sprigo.surveys.done"))).toBe('["7"]');
+  expect(api.checks()).toBe(1);
 });
 
-test("Not now dismisses the survey for good", async ({ page }) => {
+test("picking an option reveals the comment and send; sending thanks, then the card leaves", async ({ page }) => {
   const api = await mockFeedback(page, { survey: SURVEY });
   await onboard(page);
   await page.getByRole("button", { name: "Learn" }).click();
 
   const card = page.getByRole("region", { name: "A quick question" });
   await expect(card).toBeVisible();
-  await card.getByRole("button", { name: "Not now" }).click();
-  await expect(card).toHaveCount(0);
+
+  // Step one is just the question and its chips.
+  await expect(card.getByRole("button", { name: "Send answer" })).toHaveCount(0);
+  await expect(card.getByLabel("Anything to add? (Optional)")).toHaveCount(0);
+
+  // Picking a chip is step two: the comment and Send appear.
+  await card.getByRole("radio", { name: "Great" }).click();
+  const comment = card.getByLabel("Anything to add? (Optional)");
+  await expect(comment).toBeVisible();
+  const send = card.getByRole("button", { name: "Send answer" });
+  await expect(send).toBeVisible();
+
+  // Another chip only moves the selection.
+  await card.getByRole("radio", { name: "Fine" }).click();
+  await expect(card.getByRole("radio", { name: "Fine" })).toHaveAttribute("aria-checked", "true");
+  await expect(card.getByRole("radio", { name: "Great" })).toHaveAttribute("aria-checked", "false");
+  await card.getByRole("radio", { name: "Great" }).click();
+  await comment.fill("More stories, please.");
+  await send.click();
+
+  await expect(card.getByText("Thanks for answering.")).toBeVisible();
+  expect(api.sent).toHaveLength(1);
+  expect(api.sent[0].path).toBe("/api/survey_responses");
+  expect(api.sent[0].body).toMatchObject({ survey_id: 7, option: "Great", comment: "More stories, please.", app_version: "web" });
+
+  // The card fades away after its thank-you, and the id keeps it away next session too.
+  await expect(card).toHaveCount(0, { timeout: 5000 });
+  expect(await page.evaluate(() => localStorage.getItem("sprigo.surveys.done"))).toBe('["7"]');
+  await page.reload();
+  await expect(page.getByText("Greetings & Introductions")).toBeVisible();
+  await expect(page.getByRole("region", { name: "A quick question" })).toHaveCount(0);
+});
+
+test("on a phone the survey docks to the bottom edge, above the nav", async ({ page }) => {
+  const api = await mockFeedback(page, { survey: SURVEY });
+  await onboard(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Learn" }).click();
+
+  const card = page.getByRole("region", { name: "A quick question" });
+  await expect(card).toBeVisible();
+  const box = (await card.boundingBox())!, vp = page.viewportSize()!;
+  expect(box.x).toBeCloseTo(0, 0);
+  expect(box.width).toBeGreaterThanOrEqual(vp.width - 1);
+  expect(box.y + box.height).toBeLessThan(vp.height - 60); // clear of the bottom nav
+  expect(api.checks()).toBe(1);
+});
+
+test("the pill's dismiss records the survey as dismissed for good", async ({ page }) => {
+  const api = await mockFeedback(page, { survey: SURVEY });
+  await onboard(page);
+  await page.getByRole("button", { name: "Learn" }).click();
+
+  const card = page.getByRole("region", { name: "A quick question" });
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Collapse" }).click();
+  const pill = page.getByRole("button", { name: "A quick question" });
+  await expect(pill).toBeVisible();
+
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect(pill).toHaveCount(0);
   expect(api.sent).toHaveLength(0); // dismissing sends nothing
+  expect(await page.evaluate(() => localStorage.getItem("sprigo.surveys.done"))).toBe('["7"]');
 
   await page.reload();
   await expect(page.getByText("Greetings & Introductions")).toBeVisible();
   await expect(page.getByRole("region", { name: "A quick question" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "A quick question" })).toHaveCount(0);
 });
 
 test("with the survey check off, the cached survey is dropped and a later session asks nothing", async ({ page }) => {

@@ -1462,7 +1462,9 @@
     "survey": {
       "title": "A quick question",
       "dismiss": "Not now",
+      "collapse": "Collapse",
       "send": "Send answer",
+      "thanks": "Thanks for answering.",
       "comment": "Anything to add? (Optional)",
       "rejected": "The server didn't accept this answer. Try again later."
     },

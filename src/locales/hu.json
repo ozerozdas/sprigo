@@ -1462,7 +1462,9 @@
     "survey": {
       "title": "Egy rövid kérdés",
       "dismiss": "Most nem",
+      "collapse": "Összecsukás",
       "send": "Válasz küldése",
+      "thanks": "Köszönjük a választ.",
       "comment": "Van hozzáfűznivalód? (Nem kötelező)",
       "rejected": "A szerver nem fogadta el ezt a választ. Próbáld később."
     },

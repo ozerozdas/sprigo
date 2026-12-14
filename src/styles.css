@@ -537,6 +537,35 @@ button[aria-busy="true"]{cursor:progress}
 .gen-pulse{animation:bob 1.2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.gen-pulse{animation:none}}
 
+/* Survey (#233): a compact card in the corner of the main area, not a block in the path. */
+.survey-card{
+  position:fixed;right:max(var(--s-5),env(safe-area-inset-right));bottom:calc(var(--s-6) + env(safe-area-inset-bottom));
+  z-index:40;width:260px;max-height:calc(100vh - 96px);overflow-y:auto;padding:var(--s-4);overflow-wrap:anywhere;
+  box-shadow:var(--elev);transition:opacity .2s ease,transform .2s ease;
+}
+.survey-card.leaving{opacity:0;transform:translateY(6px)}
+.survey-head b{font-size:var(--fs-13);font-weight:900;letter-spacing:var(--tr-caps);text-transform:uppercase;color:var(--text-muted)}
+.survey-x{display:flex;flex:none;align-items:center;justify-content:center;width:28px;height:28px;border-radius:var(--r-pill);color:var(--text-muted);font-size:var(--fs-15);line-height:1}
+.survey-x:hover{background:var(--surface);color:var(--text)}
+.survey-q{margin:var(--s-3) 0;font-size:var(--fs-15);font-weight:700}
+.survey-opts{gap:var(--s-2)}
+.survey-opts .btn{min-height:34px;padding:var(--s-2) var(--s-4);border-radius:var(--r-pill);font-size:var(--fs-13);letter-spacing:0;text-transform:none}
+.survey-card .input{min-height:38px;padding:var(--s-2) var(--s-3);font-size:var(--fs-13)}
+/* Folded: the title, a dot, and a small dismiss, in the same corner. */
+.survey-pill{position:fixed;right:max(var(--s-5),env(safe-area-inset-right));bottom:calc(var(--s-6) + env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;padding:var(--s-1);border:2px solid var(--border);border-radius:var(--r-pill);background:var(--card);box-shadow:var(--elev)}
+.survey-pill-open{display:flex;align-items:center;gap:var(--s-3);min-height:36px;padding:var(--s-1) var(--s-4);border-radius:var(--r-pill);font-weight:800;font-size:var(--fs-13)}
+.survey-pill-open:hover{background:var(--surface)}
+.survey-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--orange)}
+.survey-pill-x{display:flex;flex:none;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;color:var(--text-muted);font-size:var(--fs-13)}
+.survey-pill-x:hover{background:var(--surface);color:var(--text)}
+@media (max-width:767px){
+  /* Docked to the bottom of the content, above the bottom nav and its safe-area inset. */
+  .survey-card{left:0;right:0;bottom:calc(72px + env(safe-area-inset-bottom));width:auto;max-height:calc(100vh - 160px);border-bottom:0;border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:var(--s-4) max(var(--s-5),env(safe-area-inset-right)) var(--s-4) max(var(--s-5),env(safe-area-inset-left))}
+  .survey-pill{right:max(var(--s-5),env(safe-area-inset-right));bottom:calc(72px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion:reduce){.survey-card{transition:none}}
+:root[data-motion="reduce"] .survey-card{transition:none}
+
 /* Stories and roleplay chat (Faz 4; not in the design) */
 .chat{display:flex;flex-direction:column;gap:var(--s-3)}
 .bubble{align-self:flex-start;max-width:85%;display:flex;flex-direction:column;gap:var(--s-2);text-align:left;font:inherit;font-weight:700;font-size:var(--fs-17);color:var(--text);

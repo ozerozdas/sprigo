@@ -1462,7 +1462,9 @@
     "survey": {
       "title": "Eine kurze Frage",
       "dismiss": "Jetzt nicht",
+      "collapse": "Einklappen",
       "send": "Antwort senden",
+      "thanks": "Danke für deine Antwort.",
       "comment": "Noch etwas ergänzen? (Optional)",
       "rejected": "Der Server hat diese Antwort nicht angenommen. Versuch es später erneut."
     },
