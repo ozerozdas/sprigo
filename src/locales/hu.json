@@ -1492,6 +1492,28 @@
     },
     "rejected": "A szerver nem fogadta el ezt az üzenetet. Rövidítsd le, vagy nyiss hibajegyet a GitHubon."
   },
+  "episode": {
+    "title": "Hallgatási epizód",
+    "cardTitle": "Hallgatási epizód",
+    "cardDesc": "Hallgass meg egy 3–5 perces epizódot a szintednek megfelelően, átirattal és kérdésekkel.",
+    "play": "Epizód lejátszása",
+    "resume": "Epizód folytatása",
+    "pause": "Epizód szüneteltetése",
+    "stop": "Epizód leállítása",
+    "speed": "Sebesség",
+    "showTranscript": "Átirat megjelenítése",
+    "hideTranscript": "Átirat elrejtése",
+    "transcript": "Átirat",
+    "hint": "Hallgasd meg az egész epizódot, vagy jelenítsd meg az átiratot. A lejátszás akkor is folytatódik, ha elhagyod ezt a képernyőt.",
+    "tapHint": "Koppints egy sorra az újrahallgatáshoz.",
+    "answerHint": "Válaszd ki a legjobb választ.",
+    "playLine": "{{n}}. sor lejátszása",
+    "progress": "{{n}}. sor / {{total}}",
+    "questionN": "{{n}}. kérdés / {{total}}",
+    "startQuiz": "Kvíz indítása",
+    "done": "Az epizód kész!",
+    "open": "Epizód megnyitása"
+  },
   "listening": {
     "title": "Hallgatás",
     "cardTitle": "Párbeszéd hallgatás",

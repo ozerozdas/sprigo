@@ -38,7 +38,22 @@ const isListening = (s: any) =>
   s?.type === "object" && s.properties?.lines?.type === "array" && s.properties?.questions?.type === "array"
   && !("after_line" in (s.properties.questions.items?.properties ?? {}));
 
+// #47: one cached part of a longer listening episode (title + lines, no questions yet).
+const EPISODE_PART = {
+  title: "Un paseo por Sevilla",
+  lines: [
+    { speaker: "Ana", text: "Hola, Luis.", translation: "Hi, Luis." },
+    { speaker: "Luis", text: "Hola, Ana. ¿Qué tomas?", translation: "Hi, Ana. What will you have?" },
+    { speaker: "Ana", text: "Un café con leche, por favor.", translation: "A coffee with milk, please." },
+    { speaker: "Luis", text: "Enseguida.", translation: "Right away." },
+  ],
+};
+const isEpisodePart = (s: any) =>
+  s?.type === "object" && s.properties?.title?.type === "string" && s.properties?.lines?.type === "array"
+  && !("questions" in s.properties);
+
 function fill(s: any, key = ""): unknown {
+  if (isEpisodePart(s)) return EPISODE_PART;
   if (isListening(s)) return LISTENING;
   if (key in FIELDS && jsonType(FIELDS[key]) === s.type) return FIELDS[key]; // `answer` is a string in translate, an index in stories
   if (key === "answer" && s.type === "integer") return 0; // stories: a 0-based index; z.int()'s min would point past the options

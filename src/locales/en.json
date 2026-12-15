@@ -1492,6 +1492,28 @@
     },
     "rejected": "The server didn't accept this message. Shorten it, or open an issue on GitHub."
   },
+  "episode": {
+    "title": "Listening episode",
+    "cardTitle": "Listening episode",
+    "cardDesc": "Listen to a 3–5 minute episode at your level, with transcript and questions.",
+    "play": "Play episode",
+    "resume": "Resume episode",
+    "pause": "Pause episode",
+    "stop": "Stop episode",
+    "speed": "Speed",
+    "showTranscript": "Show transcript",
+    "hideTranscript": "Hide transcript",
+    "transcript": "Transcript",
+    "hint": "Listen to the whole episode, or show the transcript. Playback keeps going if you leave this screen.",
+    "tapHint": "Tap a line to play it again.",
+    "answerHint": "Choose the best answer.",
+    "playLine": "Play line {{n}}",
+    "progress": "Line {{n}} of {{total}}",
+    "questionN": "Question {{n}} of {{total}}",
+    "startQuiz": "Start quiz",
+    "done": "Episode complete!",
+    "open": "Open episode"
+  },
   "listening": {
     "title": "Listening",
     "cardTitle": "Dialogue listening",

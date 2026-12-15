@@ -432,6 +432,16 @@ button[aria-busy="true"]{cursor:progress}
 .chest-box{width:140px;height:140px;border-radius:var(--r-sheet);background:var(--gold);display:flex;align-items:center;justify-content:center;box-shadow:0 var(--edge-3) 0 var(--gold-dark);cursor:pointer;transition:transform .2s ease}
 .chest-box:hover{transform:scale(1.05)}
 
+/* episode mini-player (#47): keeps episode audio stoppable while the learner is on other screens */
+.episode-bar{
+  position:fixed;left:50%;bottom:calc(var(--s-5) + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;
+  display:flex;align-items:center;gap:var(--s-3);width:min(520px,calc(100vw - 2 * var(--s-5)));
+  padding:var(--s-3) var(--s-4);background:var(--card);border:2px solid var(--border);border-radius:var(--r);box-shadow:var(--elev);
+}
+.episode-bar-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:start}
+.episode-bar-main b,.episode-bar-main span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:767px){.episode-bar{bottom:calc(76px + env(safe-area-inset-bottom))}}
+
 /* toast */
 .toast{
   position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);

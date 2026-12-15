@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { VAD_IDLE, concat, cutTo, loudness, mouthBright, mouthLevel, remember, resample, rms, vadStep, zcr, type VadEvent } from "./audio.ts";
+import { VAD_IDLE, concat, cutTo, loudness, mouthBright, mouthLevel, remember, rememberBounded, resample, rms, vadStep, zcr, type VadEvent } from "./audio.ts";
 
 test("resample keeps duration and interpolates", () => {
   const one = new Float32Array(48000).map((_, i) => i / 48000);
@@ -14,6 +14,22 @@ test("remember keeps the newest entries", () => {
   const m = new Map<string, number>();
   remember(m, "a", 1, 2); remember(m, "b", 2, 2); remember(m, "a", 3, 2); remember(m, "c", 4, 2);
   assert.deepEqual([...m], [["a", 3], ["c", 4]]);
+});
+
+test("rememberBounded keeps the newest entries within both entry and weight limits", () => {
+  const m = new Map<string, number>();
+  rememberBounded(m, "a", 2, (v) => v, 10, 5);
+  rememberBounded(m, "b", 2, (v) => v, 10, 5);
+  rememberBounded(m, "c", 2, (v) => v, 10, 5);
+  assert.deepEqual([...m], [["b", 2], ["c", 2]], "oldest dropped when total weight 6 > 5");
+  rememberBounded(m, "b", 3, (v) => v, 10, 5);
+  assert.deepEqual([...m], [["c", 2], ["b", 3]], "re-inserting counts as newest");
+  rememberBounded(m, "big", 9, (v) => v, 10, 5);
+  assert.deepEqual([...m], [["big", 9]], "a single oversized entry replaces the rest instead of vanishing");
+  rememberBounded(m, "x", 1, (v) => v, 2, 100);
+  rememberBounded(m, "y", 1, (v) => v, 2, 100);
+  rememberBounded(m, "z", 1, (v) => v, 2, 100);
+  assert.deepEqual([...m], [["y", 1], ["z", 1]], "entry limit still applies");
 });
 
 test("mouthLevel opens on loud speech, closes in silence, opens faster than it closes", () => {

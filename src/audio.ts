@@ -19,6 +19,20 @@ export function remember<K, V>(m: Map<K, V>, k: K, v: V, max = 20) {
   if (m.size > max) m.delete(m.keys().next().value as K);
 }
 
+/** Like `remember`, also bounded by the summed `weight` of its values (e.g. seconds of audio): drops oldest until
+ *  both `max` entries and `maxWeight` hold. One value heavier than `maxWeight` stays as the only entry. */
+export function rememberBounded<K, V>(m: Map<K, V>, k: K, v: V, weight: (v: V) => number, max: number, maxWeight: number) {
+  m.delete(k);
+  m.set(k, v);
+  let total = 0;
+  for (const x of m.values()) total += weight(x);
+  while (m.size > max || (total > maxWeight && m.size > 1)) {
+    const oldest = m.keys().next().value as K;
+    total -= weight(m.get(oldest)!);
+    m.delete(oldest);
+  }
+}
+
 /** Speech loudness (RMS of the last audio frame) → mouth openness 0..1. Opens fast, closes slower so it doesn't flicker. */
 export function mouthLevel(prev: number, rms: number, dt: number): number {
   const target = Math.min(1, Math.max(0, (rms - 0.02) / 0.22)) ** 0.8; // ~0.02 is silence, ~0.24 a loud syllable

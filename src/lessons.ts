@@ -11,6 +11,11 @@ import { cutLine, looseTutor, tutorPrompt, tutorSchema, tutorSystem, type TutorE
 import { cleanOps, looseMemory, memoryPrompt, memorySchema, memorySystem, pickMemories, type MemorySource } from "./memory";
 import { practiceId, practicePrompt, practiceSchema, toPracticeSet, type PracticeSet } from "./practice";
 import { cleanListening, listeningId, listeningPrompt, listeningSchema, looseListeningSchema, type ListeningDialogue } from "./listening";
+import {
+  addEpisodePart, cleanEpisodePart, cleanEpisodeQuestions, emptyEpisode, episodeComplete, episodeId, episodePartPrompt, episodePartSchema,
+  episodeQuizPrompt, episodeQuizSchema, looseEpisodePartSchema, looseEpisodeQuizSchema, readEpisodeCache, toEpisode, withEpisodeQuestions, EPISODE_PARTS,
+  type ListeningEpisode,
+} from "./episodes";
 import { cleanDebrief, debriefPrompt, debriefSchema, debriefSystem, looseDebrief, looseRoleTurn, rehearsalSystem, roleTurnSchema, type RehearsalBrief } from "./rehearsal";
 import { avoidancePrompt, avoidanceSchema, looseAvoidance } from "./drills";
 import { fromGuides, lookupSchema, wordKey, type Lookup } from "./lookup";
@@ -487,6 +492,36 @@ export async function loadListening(enrollmentId: number, c: Base, unit: Unit, f
   if (!dialogue) throw new Error("The model returned no usable dialogue.");
   await putCached(enrollmentId, key, dialogue);
   return dialogue;
+}
+
+// ---- Listening episodes (#47): a 3–5 minute two-voice episode in cached parts, then its quiz ----
+
+export async function loadEpisode(enrollmentId: number, c: Base, unit: Unit, fresh = false): Promise<ListeningEpisode> {
+  const key = episodeId(c.level, unit.id);
+  // A corrupt cache row must not stop an episode; start fresh instead.
+  const cached = fresh ? null : await getCached<unknown>(enrollmentId, key).catch(() => null);
+  let state = readEpisodeCache(cached) ?? emptyEpisode();
+  if (episodeComplete(state)) return toEpisode(state);
+  const words = [...new Set(unit.steps.flatMap((s) => s.vocabulary))];
+  const grammar = [...new Set(unit.steps.flatMap((s) => s.grammar.map((g) => g.pattern)))];
+  for (let i = state.parts; i < EPISODE_PARTS; i++) {
+    const previous = state.lines.slice(-8).map((l) => `${l.speaker}: ${l.text}`);
+    const raw = await generate(episodePartSchema, systemPrompt(c),
+      episodePartPrompt(c.level, unit.title, words, grammar, i + 1, EPISODE_PARTS, state.title, previous), "practice", undefined, looseEpisodePartSchema);
+    const part = cleanEpisodePart(raw);
+    if (!part) throw new Error("The model returned no usable episode lines.");
+    state = addEpisodePart(state, part);
+    await putCached(enrollmentId, key, state); // each part is kept, so a retry resumes here
+  }
+  if (!state.questions.length) {
+    const transcript = state.lines.map((l) => `${l.speaker}: ${l.text}`).join("\n");
+    const raw = await generate(episodeQuizSchema, systemPrompt(c), episodeQuizPrompt(c.level, unit.title, transcript), "practice", undefined, looseEpisodeQuizSchema);
+    const questions = cleanEpisodeQuestions(raw);
+    if (!questions.length) throw new Error("The model returned no usable questions.");
+    state = withEpisodeQuestions(state, questions);
+    await putCached(enrollmentId, key, state);
+  }
+  return toEpisode(state);
 }
 
 // ---- Garden note: one short message, rewritten every NOTE_DAYS or when the roots' mood changes ----

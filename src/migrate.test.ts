@@ -348,7 +348,7 @@ INSERT INTO profiles(id, name, color, ui_lang, native_lang, stats) VALUES (1, 'a
 INSERT INTO enrollments(id, profile_id, course_iso, level) VALUES (10, 1, 'en', 'A1')`);
   const legacy = ["story:greetings", "guide:greetings", "practice:greetings", "word:hello", "word:b1"];
   const kept = ["story:A1:greetings", "guide:B2:food", "practice:C1:society-and-environment", "word:A1:hello", "write:A1:greetings",
-    "legend:greet-1", "garden:note", "A1:checkpoint", "greet-1", "storyline"];
+    "episode:A1:greetings", "listen:A1:greetings", "legend:greet-1", "garden:note", "A1:checkpoint", "greet-1", "storyline"];
   for (const k of [...legacy, ...kept])
     await db.execute("INSERT INTO content_cache(enrollment_id, step_id, content) VALUES (10, $1, '{}')", [k]);
 

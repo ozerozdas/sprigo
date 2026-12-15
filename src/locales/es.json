@@ -1529,6 +1529,28 @@
     },
     "rejected": "El servidor no aceptó este mensaje. Acórtalo o abre una incidencia en GitHub."
   },
+  "episode": {
+    "title": "Episodio de escucha",
+    "cardTitle": "Episodio de escucha",
+    "cardDesc": "Escucha un episodio de 3–5 minutos a tu nivel, con transcripción y preguntas.",
+    "play": "Reproducir episodio",
+    "resume": "Reanudar episodio",
+    "pause": "Pausar episodio",
+    "stop": "Detener episodio",
+    "speed": "Velocidad",
+    "showTranscript": "Mostrar transcripción",
+    "hideTranscript": "Ocultar transcripción",
+    "transcript": "Transcripción",
+    "hint": "Escucha el episodio completo o muestra la transcripción. La reproducción sigue si sales de esta pantalla.",
+    "tapHint": "Toca una línea para volver a escucharla.",
+    "answerHint": "Elige la mejor respuesta.",
+    "playLine": "Reproducir la línea {{n}}",
+    "progress": "Línea {{n}} de {{total}}",
+    "questionN": "Pregunta {{n}} de {{total}}",
+    "startQuiz": "Empezar el cuestionario",
+    "done": "¡Episodio completado!",
+    "open": "Abrir episodio"
+  },
   "listening": {
     "title": "Escucha",
     "cardTitle": "Escucha de diálogos",

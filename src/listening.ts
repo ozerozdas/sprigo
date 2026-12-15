@@ -47,27 +47,40 @@ export function listeningPrompt(level: Cefr, unitTitle: string, vocabulary: stri
   ].filter(Boolean).join("\n");
 }
 
-/** Drops unusable lines and questions; null when nothing playable is left. Options are shuffled so position gives no hint. */
-export function cleanListening(raw: z.infer<typeof looseListeningSchema>): ListeningDialogue | null {
+/** Drops unusable lines and keeps at most `max` usable ones (shared by dialogues and longer episodes). */
+export function cleanLines(raw: { speaker?: unknown; text?: unknown; translation?: unknown }[], max = LINES_MAX): ListeningLine[] {
   const lines: ListeningLine[] = [];
-  for (const l of raw.lines) {
+  for (const l of raw) {
     const speaker = String(l.speaker ?? "").trim(), text = String(l.text ?? "").trim();
     if (!speaker || !text) continue;
     lines.push({ speaker, text, translation: String(l.translation ?? "").trim() });
-    if (lines.length === LINES_MAX) break;
+    if (lines.length === max) break;
   }
-  if (lines.length < 2 || new Set(lines.map((l) => l.speaker)).size < 2) return null;
+  return lines;
+}
 
+/** Drops unusable questions and keeps at most `max`. Options are shuffled so position gives no hint,
+ *  unless `shuffle` is false (reading back an already shuffled cached quiz). */
+export function cleanQuestions(raw: { prompt?: unknown; options?: unknown; answer?: unknown }[], max = QUESTIONS_MAX, shuffle = true): ListeningQuestion[] {
   const questions: ListeningQuestion[] = [];
-  for (const q of raw.questions) {
+  for (const q of raw) {
     const prompt = String(q.prompt ?? "").trim();
-    const options = (q.options ?? []).map((o) => String(o).trim()).filter(Boolean);
+    const options = ((q.options as unknown[] | undefined) ?? []).map((o) => String(o).trim()).filter(Boolean);
     const answer = q.answer;
     if (!prompt || options.length < 3 || options.length > 4 || new Set(options).size !== options.length) continue;
-    if (!Number.isInteger(answer) || options[answer] === undefined) continue;
-    questions.push({ prompt, ...shuffleAnswer(options, answer) });
-    if (questions.length === QUESTIONS_MAX) break;
+    if (!Number.isInteger(answer) || options[answer as number] === undefined) continue;
+    const i = answer as number;
+    questions.push({ prompt, ...(shuffle ? shuffleAnswer(options, i) : { options, answer: i }) });
+    if (questions.length === max) break;
   }
+  return questions;
+}
+
+/** Drops unusable lines and questions; null when nothing playable is left. Options are shuffled so position gives no hint. */
+export function cleanListening(raw: z.infer<typeof looseListeningSchema>): ListeningDialogue | null {
+  const lines = cleanLines(raw.lines);
+  if (lines.length < 2 || new Set(lines.map((l) => l.speaker)).size < 2) return null;
+  const questions = cleanQuestions(raw.questions);
   if (!questions.length) return null;
   return { title: String(raw.title ?? "").trim(), lines, questions };
 }
@@ -103,7 +116,7 @@ export const listeningXp = (correct: number) => 10 + correct * 10;
 export const listeningGems = (correct: number) => correct * 2;
 
 /** A wrong quiz answer becomes a choice item in the practice queue; the transcript is its context so it still works there. */
-export function mistakeItem(dialogue: ListeningDialogue, question: ListeningQuestion): Item {
+export function mistakeItem(dialogue: { lines: { speaker: string; text: string }[] }, question: ListeningQuestion): Item {
   return {
     kind: "choice", prompt: question.prompt,
     context: dialogue.lines.map((l) => `${l.speaker}: ${l.text}`).join("\n"),

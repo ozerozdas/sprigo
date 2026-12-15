@@ -1492,6 +1492,28 @@
     },
     "rejected": "Der Server hat diese Nachricht nicht angenommen. Kürze sie, oder eröffne ein Issue auf GitHub."
   },
+  "episode": {
+    "title": "Hörepisode",
+    "cardTitle": "Hörepisode",
+    "cardDesc": "Höre eine 3–5-minütige Episode auf deinem Niveau, mit Transkript und Fragen.",
+    "play": "Episode abspielen",
+    "resume": "Episode fortsetzen",
+    "pause": "Episode pausieren",
+    "stop": "Episode stoppen",
+    "speed": "Geschwindigkeit",
+    "showTranscript": "Transkript anzeigen",
+    "hideTranscript": "Transkript ausblenden",
+    "transcript": "Transkript",
+    "hint": "Höre dir die ganze Episode an oder zeig das Transkript. Die Wiedergabe läuft weiter, wenn du diesen Bildschirm verlässt.",
+    "tapHint": "Tippe auf eine Zeile, um sie erneut abzuspielen.",
+    "answerHint": "Wähle die beste Antwort.",
+    "playLine": "Zeile {{n}} abspielen",
+    "progress": "Zeile {{n}} von {{total}}",
+    "questionN": "Frage {{n}} von {{total}}",
+    "startQuiz": "Quiz starten",
+    "done": "Episode abgeschlossen!",
+    "open": "Episode öffnen"
+  },
   "listening": {
     "title": "Hören",
     "cardTitle": "Dialog hören",

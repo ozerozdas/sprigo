@@ -1484,6 +1484,28 @@
     },
     "rejected": "Sunucu bu iletiyi kabul etmedi. Kısalt ya da GitHub'da bir sorun aç."
   },
+  "episode": {
+    "title": "Dinleme bölümü",
+    "cardTitle": "Dinleme bölümü",
+    "cardDesc": "Seviyene uygun 3–5 dakikalık bir bölüm dinle; metin ve sorularla birlikte.",
+    "play": "Bölümü çal",
+    "resume": "Bölüme devam et",
+    "pause": "Bölümü duraklat",
+    "stop": "Bölümü durdur",
+    "speed": "Hız",
+    "showTranscript": "Metni göster",
+    "hideTranscript": "Metni gizle",
+    "transcript": "Metin",
+    "hint": "Bölümün tamamını dinle ya da metni göster. Bu ekrandan ayrılsan da çalma devam eder.",
+    "tapHint": "Tekrar dinlemek için bir satıra dokun.",
+    "answerHint": "En uygun yanıtı seç.",
+    "playLine": "{{n}}. satırı çal",
+    "progress": "{{n}}. satır / {{total}}",
+    "questionN": "Soru {{n}} / {{total}}",
+    "startQuiz": "Sorulara başla",
+    "done": "Bölüm tamamlandı!",
+    "open": "Bölümü aç"
+  },
   "listening": {
     "title": "Dinleme",
     "cardTitle": "Diyalog dinleme",

@@ -9,7 +9,7 @@ import { getSetting, isCompanion, isTauri } from "./db";
 import { ELEVEN_VOICES, LOCAL_TTS, elevenRequest, localRequest, type ByteRequest, type LocalTts } from "./ttsCloud";
 import { pickSystemVoice } from "./voices";
 import { unlockOnGesture } from "./audioUnlock";
-import { mouthBright, mouthLevel, remember, zcr } from "./audio";
+import { mouthBright, mouthLevel, rememberBounded, zcr } from "./audio";
 import { log } from "./devlog";
 
 export type Voice = { gender: "f" | "m"; kokoro?: string };
@@ -73,6 +73,9 @@ export const ttsAccent = async (lang: string) => {
 };
 /** Can `p` speak `lang`? Kokoro is English only, Piper has the voices above; the rest are assumed to (they fall back if not). */
 export const ttsSpeaks = (p: TtsProvider, lang: string) => (p === "kokoro" ? lang.startsWith("en") : p === "piper" ? !!piperVoice(lang) : true);
+
+/** Current speech token: it changes when another `speak` or `stopSpeaking` cuts the line that is playing. */
+export const speechToken = () => seq;
 
 /** The engine and its voice for this language, or null for the system voice. */
 async function engineFor(lang: string, voice?: Voice, p?: TtsProvider, accent?: string): Promise<[Exclude<TtsProvider, "system">, string] | null> {
@@ -159,7 +162,12 @@ const out = (ctx: AudioContext) => {
 };
 let next = 0; // when the queued sentences end, in AudioContext time
 let finish = () => {}; // resolves the current speak()
+/** In-memory audio cache for lines already synthesized: most-recent-first, bounded by entries and ~6 minutes of
+ *  audio so one 3–5 minute episode fits. Cleared on restart; no files are written, so there is nothing to clean up. */
+export const AUDIO_CACHE = { entries: 120, seconds: 360 };
 const cache = new Map<string, Chunk[]>();
+const cacheSeconds = (chunks: Chunk[]) => chunks.reduce((n, c) => n + c.audio.length / c.rate, 0);
+const cacheAudio = (key: string, chunks: Chunk[]) => rememberBounded(cache, key, chunks, cacheSeconds, AUDIO_CACHE.entries, AUDIO_CACHE.seconds);
 
 /** Silences whatever is speaking (and drops local-engine sentences still being generated). */
 export function stopSpeaking() {
@@ -276,7 +284,7 @@ async function viaWorker(e: Engine, text: string, voice: string, mine: number, d
   if (!ctx) return;
   const { play, end } = player(ctx, mine, done);
   const hit = cache.get(key);
-  if (hit) { remember(cache, key, hit); hit.forEach(play); end(); return; }
+  if (hit) { cacheAudio(key, hit); hit.forEach(play); end(); return; }
 
   const loading = load(e, e === "kokoro" ? "" : voice);
   // A Piper voice not downloaded yet keeps downloading, but this line falls back to the system voice.
@@ -293,7 +301,7 @@ async function viaWorker(e: Engine, text: string, voice: string, mine: number, d
         else if (m.type === "end" || m.type === "error") {
           clearTimeout(timer);
           pending = undefined;
-          if (m.type === "end") remember(cache, key, got); // ponytail: 20 lines kept, oldest dropped
+          if (m.type === "end") cacheAudio(key, got);
           if (got.length) { end(); started(); } else failed(new Error(m.message ?? `${e} made no audio`));
         }
       },
@@ -315,7 +323,7 @@ async function viaBytes(cacheKey: string, req: () => Promise<ByteRequest>, mine:
     const buf = await ctx.decodeAudioData(await r.arrayBuffer());
     hit = [{ audio: buf.getChannelData(0), rate: buf.sampleRate }];
   }
-  remember(cache, cacheKey, hit);
+  cacheAudio(cacheKey, hit);
   if (mine !== seq) return;
   hit.forEach(play);
   end();

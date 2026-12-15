@@ -1529,6 +1529,28 @@
     },
     "rejected": "Il server non ha accettato questo messaggio. Accorcialo o apri una segnalazione su GitHub."
   },
+  "episode": {
+    "title": "Episodio di ascolto",
+    "cardTitle": "Episodio di ascolto",
+    "cardDesc": "Ascolta un episodio di 3–5 minuti al tuo livello, con trascrizione e domande.",
+    "play": "Riproduci episodio",
+    "resume": "Riprendi episodio",
+    "pause": "Metti in pausa l'episodio",
+    "stop": "Ferma episodio",
+    "speed": "Velocità",
+    "showTranscript": "Mostra trascrizione",
+    "hideTranscript": "Nascondi trascrizione",
+    "transcript": "Trascrizione",
+    "hint": "Ascolta l'intero episodio o mostra la trascrizione. La riproduzione continua se lasci questa schermata.",
+    "tapHint": "Tocca una riga per riascoltarla.",
+    "answerHint": "Scegli la risposta migliore.",
+    "playLine": "Riproduci la riga {{n}}",
+    "progress": "Riga {{n}} di {{total}}",
+    "questionN": "Domanda {{n}} di {{total}}",
+    "startQuiz": "Inizia quiz",
+    "done": "Episodio completato!",
+    "open": "Apri episodio"
+  },
   "listening": {
     "title": "Ascolto",
     "cardTitle": "Ascolto di dialoghi",
