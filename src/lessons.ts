@@ -476,11 +476,13 @@ export async function loadPractice(enrollmentId: number, c: Base, unit: Unit): P
 
 // ---- Listening (#227): one two-voice dialogue and comprehension quiz per level, cached ----
 
-export async function loadListening(enrollmentId: number, c: Base, fresh = false): Promise<ListeningDialogue> {
-  const key = listeningId(c.level);
+export async function loadListening(enrollmentId: number, c: Base, unit: Unit, fresh = false): Promise<ListeningDialogue> {
+  const key = listeningId(c.level, unit.id);
   const cached = fresh ? null : await getCached<ListeningDialogue>(enrollmentId, key);
   if (cached) return cached;
-  const raw = await generate(listeningSchema, systemPrompt(c), listeningPrompt(c.level), "practice", undefined, looseListeningSchema);
+  const words = [...new Set(unit.steps.flatMap((s) => s.vocabulary))];
+  const grammar = [...new Set(unit.steps.flatMap((s) => s.grammar.map((g) => g.pattern)))];
+  const raw = await generate(listeningSchema, systemPrompt(c), listeningPrompt(c.level, unit.title, words, grammar), "practice", undefined, looseListeningSchema);
   const dialogue = cleanListening(raw);
   if (!dialogue) throw new Error("The model returned no usable dialogue.");
   await putCached(enrollmentId, key, dialogue);

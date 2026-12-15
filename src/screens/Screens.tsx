@@ -111,7 +111,7 @@ export function useBuy() {
 
 export function Practice() {
   const { t } = useTranslation();
-  const { toast, enrollment, lessonId, openSheet, course, go, setViewLevel } = useApp();
+  const { toast, enrollment, lessonId, openSheet, course, go, setViewLevel, done } = useApp();
   const start = useStartLesson();
   const [data, setData] = useState<{ mistakes: number; words: db.Word[]; timed: number; saved: db.Bookmark[]; cached: Item[] }>({ mistakes: 0, words: [], timed: 0, saved: [], cached: [] });
   const [loaded, reload] = useState(0);
@@ -133,6 +133,7 @@ export function Practice() {
   const due = dueToday(words, new Date()).length;
   const speakBlock = useSpeakBlock();
   const conjTenses = course && enrollment ? tensesFor(course.iso, enrollment.level) : [];
+  const listenUnit = course && enrollment ? currentUnit(course.levels[enrollment.level]!, done) : null;
   // A tile per activity; `locked` = its prerequisite is missing. Tiles always describe the activity; the click toasts why it's locked.
   const card = (onClick: () => void, icon: IconName, bg: string, fg: string, title: string, desc: string, locked = false) => (
     <button className="card practice-tile" data-locked={locked || undefined} onClick={onClick} title={`${title}\n${desc}`}>
@@ -186,7 +187,7 @@ export function Practice() {
           ])}
           {group(t("practice.groups.skills"), [
             <Fragment key="write">{card(() => openSheet(<WriteSheet />), "pen", "var(--purple-tint)", "var(--purple-dark)", t("write.title"), t("write.cardDesc"))}</Fragment>,
-            <Fragment key="dialogue">{card(() => start(listeningId(enrollment!.level)), "headphones", "var(--sky)", "var(--blue)", t("listening.cardTitle"), t("listening.cardDesc"))}</Fragment>,
+            ...(listenUnit ? [<Fragment key="dialogue">{card(() => start(listeningId(enrollment!.level, listenUnit.id)), "headphones", "var(--sky)", "var(--blue)", t("listening.cardTitle"), t("listening.cardDesc"))}</Fragment>] : []),
             ...(conjTenses.length > 0 ? [<Fragment key="conj">{card(() => start("practice-conjugate"), "dumbbell", "var(--gold-tint)", "var(--gold-dark)", t("conjugate.title"),
               t("conjugate.desc", { tenses: conjTenses.join(", ") }))}</Fragment>] : []),
             <Fragment key="listen">{card(() => words.length >= LISTEN_MIN_WORDS ? start("practice-listen") : toast(needWords(LISTEN_MIN_WORDS)),

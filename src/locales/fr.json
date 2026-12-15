@@ -1051,6 +1051,7 @@
     "localUrl": "Adresse du serveur",
     "localModel": "Modèle",
     "localVoice": "Voix",
+    "localVoiceMale": "Voix masculine (facultative)",
     "speed": "Vitesse",
     "accent": "Accent",
     "accent_en-US": "Américain",

@@ -6,16 +6,25 @@ export type ByteRequest = { url: string; headers: Record<string, string>; body: 
 export const ELEVEN_VOICES: Record<"f" | "m", string> = { f: "21m00Tcm4TlvDq8ikWAM", m: "pNInz6obpgDQGcFmaJgB" };
 
 /** A local OpenAI-compatible speech server (e.g. Kokoro-FastAPI); the voice name is the server's own. */
-export type LocalTts = { baseURL: string; model: string; voice: string };
+export type LocalTts = { baseURL: string; model: string; voice: string; voiceMale?: string };
 export const LOCAL_TTS: LocalTts = { baseURL: "http://localhost:8880", model: "kokoro", voice: "af_heart" };
+/** Kokoro's male counterpart to the default `af_heart`, matching the bundled Kokoro engine's default male voice. */
+export const LOCAL_MALE_VOICE = "am_michael";
+
+/** The voice to send for a line: a configured `voiceMale` wins; otherwise the default Kokoro female maps to its male
+ *  counterpart, and any overridden voice stays as configured (the server may not know another). */
+export function localVoice(c: LocalTts, gender?: "f" | "m"): string {
+  if (gender !== "m") return c.voice;
+  return c.voiceMale?.trim() || (c.voice === LOCAL_TTS.voice ? LOCAL_MALE_VOICE : c.voice);
+}
 
 /** `POST /v1/audio/speech`, OpenAI's shape; local servers ignore the key, the dummy keeps clients that require one happy. */
-export function localRequest(c: LocalTts, text: string, speed = 1): ByteRequest {
+export function localRequest(c: LocalTts, text: string, speed = 1, gender?: "f" | "m"): ByteRequest {
   const base = c.baseURL.trim().replace(/\/+$/, "").replace(/\/v1$/, "");
   return {
     url: `${base}/v1/audio/speech`,
     headers: { Authorization: "Bearer local", "Content-Type": "application/json" },
-    body: JSON.stringify({ model: c.model, voice: c.voice, input: text, response_format: "mp3", ...(speed !== 1 ? { speed } : {}) }),
+    body: JSON.stringify({ model: c.model, voice: localVoice(c, gender), input: text, response_format: "mp3", ...(speed !== 1 ? { speed } : {}) }),
   };
 }
 

@@ -9,11 +9,11 @@ export const LINES_MAX = 12;
 export const QUESTIONS_MIN = 3;
 export const QUESTIONS_MAX = 5;
 
-/** Cache key and lesson id: `listen:<level>`, like story/guide/practice keys because a level's dialogue is cached once. */
-export const listeningId = (level: Cefr) => `listen:${level}`;
-export function parseListeningId(id: string): { level: Cefr } | null {
-  const m = /^listen:([A-C][12])$/.exec(id);
-  return m ? { level: m[1] as Cefr } : null;
+/** Cache key and lesson id: `listen:<level>:<unit>`, like story/guide/practice keys. Course scoping relies on the cache row's enrollment_id. */
+export const listeningId = (level: Cefr, unit: string) => `listen:${level}:${unit}`;
+export function parseListeningId(id: string): { level: Cefr; unit: string } | null {
+  const m = /^listen:([A-C][12]):(.+)$/.exec(id);
+  return m ? { level: m[1] as Cefr, unit: m[2] } : null;
 }
 
 const line = z.object({ speaker: z.string(), text: z.string(), translation: z.string() });
@@ -37,12 +37,14 @@ export const looseListeningSchema = z.object({
   questions: z.array(looseQuestion).catch([]),
 });
 
-export function listeningPrompt(level: Cefr): string {
+export function listeningPrompt(level: Cefr, unitTitle: string, vocabulary: string[] = [], grammar: string[] = []): string {
   return [
-    `Write a short everyday dialogue between exactly two speakers at CEFR level ${level}.`,
+    `Write a short everyday dialogue between exactly two speakers at CEFR level ${level}, on the theme of the unit "${unitTitle}".`,
+    vocabulary.length ? `Use vocabulary from: ${vocabulary.join(", ")}` : "",
+    grammar.length ? `Grammar: ${grammar.join(" | ")}` : "",
     `\`title\`: a short title in the target language. \`lines\`: 6–10 short lines alternating between the two speakers; each has \`speaker\` (a common name used for one of the two people), \`text\` in the target language, and \`translation\` (that line in the learner's language).`,
     `\`questions\`: ${QUESTIONS_MIN}–${QUESTIONS_MAX} comprehension questions about what was said. \`prompt\` in the learner's language, \`options\` in the target language (3–4 choices, exactly one correct), \`answer\` its 0-based index. Ask about facts and meaning the dialogue states; use simple, natural wording.`,
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 }
 
 /** Drops unusable lines and questions; null when nothing playable is left. Options are shuffled so position gives no hint. */

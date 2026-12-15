@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useApp } from "../store";
 import { getSetting, isCompanion, isTauri, isWeb, setSetting } from "../db";
 import { elevenVoice, getElevenKey, loadKokoro, loadPiper, localTts, sayWithEleven, sayWithLocal, setElevenKey, speak, speakingWith, TTS_KEY, ttsProvider, ttsSpeaks, useTtsPreparing, ACCENTS, SPEED, ttsAccent, ttsSpeed, type TtsProvider } from "../tts";
-import { ELEVEN_VOICES, LOCAL_TTS } from "../ttsCloud";
+import { ELEVEN_VOICES, LOCAL_MALE_VOICE, LOCAL_TTS } from "../ttsCloud";
 import { Icon } from "../icons";
 import { HelpButton } from "../Help";
 import { customStt, customTranscribe, deepgramTranscribe, downloadWhisper, getCustomSttKey, getDeepgramKey, listen, NO_DEEPGRAM_KEY, pickWhisper, removeWhisper, resetSttReady, saveCustomStt, setCustomSttKey, setDeepgramKey, sttProvider, sttReady, whisperModels, type Listener, type SttProvider, type WhisperModel } from "../stt";
@@ -241,7 +241,7 @@ function LocalTtsSheet({ onSaved, onCancel }: { onSaved: () => void; onCancel: (
   const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { localTts().then(setC); }, []);
-  const cfg = { baseURL: c.baseURL.trim(), model: c.model.trim(), voice: c.voice.trim() };
+  const cfg = { baseURL: c.baseURL.trim(), model: c.model.trim(), voice: c.voice.trim(), ...(c.voiceMale?.trim() ? { voiceMale: c.voiceMale.trim() } : {}) };
   const ready = !!(cfg.baseURL && cfg.model && cfg.voice);
   const test = async () => {
     setBusy(true); setStatus(null);
@@ -256,9 +256,9 @@ function LocalTtsSheet({ onSaved, onCancel }: { onSaved: () => void; onCancel: (
     toast(t("voice.saved"));
     onSaved();
   };
-  const field = (k: keyof typeof c, label: string) => (
+  const field = (k: keyof typeof c, label: string, placeholder = LOCAL_TTS[k] ?? LOCAL_MALE_VOICE) => (
     <label className="od-field"><b>{label}</b>
-      <input className="input" spellCheck={false} value={c[k]} placeholder={LOCAL_TTS[k]} onChange={(e) => setC({ ...c, [k]: e.target.value })} />
+      <input className="input" spellCheck={false} value={c[k] ?? ""} placeholder={placeholder} onChange={(e) => setC({ ...c, [k]: e.target.value })} />
     </label>
   );
   return (
@@ -268,6 +268,7 @@ function LocalTtsSheet({ onSaved, onCancel }: { onSaved: () => void; onCancel: (
       {field("baseURL", t("voice.localUrl"))}
       {field("model", t("voice.localModel"))}
       {field("voice", t("voice.localVoice"))}
+      {field("voiceMale", t("voice.localVoiceMale"), LOCAL_MALE_VOICE)}
       {status && <p className="small" role="status" style={{ color: status.ok ? "var(--green)" : "var(--red)", overflowWrap: "anywhere" }}>{status.msg}</p>}
       <div className="od-stack sheet-actions" style={gap("var(--s-3)")}>
         <div className="od-row" style={gap("var(--s-3)")}>

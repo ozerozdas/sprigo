@@ -375,7 +375,7 @@ export async function speak(text: string, lang: string, voice?: Voice, started?:
     try {
       lastEngine = local[0];
       if (local[0] === "elevenlabs") await viaBytes(`elevenlabs:${local[1]}:${rate}\n${text}`, elevenLine(text, lang, local[1], undefined, rate), mine, done);
-      else if (local[0] === "local") await viaBytes(`local:${local[1]}:${rate}\n${text}`, async () => localRequest(JSON.parse(local[1]), text, rate), mine, done);
+      else if (local[0] === "local") await viaBytes(`local:${local[1]}:${rate}:${voice?.gender ?? "f"}\n${text}`, async () => localRequest(JSON.parse(local[1]), text, rate, voice?.gender), mine, done);
       else await viaWorker(local[0], text, local[1], mine, done, rate);
       return over;
     } catch (e) {

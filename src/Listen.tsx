@@ -7,7 +7,6 @@ import { useApp } from "./store";
 import { sfx } from "./Lesson";
 import { Done, Failed, Loading, Shell, usePrewarm, useQuit, type Result } from "./Talk";
 import { prewarm, speak, SPEED, stopSpeaking, type Voice } from "./tts";
-import { Words } from "./Words";
 import { loadListening } from "./lessons";
 import {
   checkAnswer, lastQuestion, listeningGems, listeningXp, mistakeItem, nextQuestion, openQuiz, selectOption, speakerVoices,
@@ -23,16 +22,19 @@ type Stage = "listen" | "quiz" | "done";
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
 const finePointer = () => matchMedia("(hover: hover) and (pointer: fine)").matches;
 
-export function Listening({ level }: { level: Cefr }) {
+export function Listening({ level, unit: unitId }: { level: Cefr; unit: string }) {
   const { t } = useTranslation();
   const { course, enrollment, profile, s, setS, gainXp, sheet } = useApp();
   const lang = course?.iso ?? "en";
+  const unit = course?.levels[level]?.units.find((u) => u.id === unitId);
   const [gen, setGen] = useState(0);
   const [dialogue, setDialogue] = useState<ListeningDialogue | null>(null);
   const [err, setErr] = useState("");
   const [stage, setStage] = useState<Stage>("listen");
   const [quiz, setQuiz] = useState<Quiz>(openQuiz);
   const [slow, setSlow] = useState(false);
+  const slowRef = useRef(slow);
+  slowRef.current = slow;
   const [playing, setPlaying] = useState(false);
   const [active, setActive] = useState<number | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -42,15 +44,15 @@ export function Listening({ level }: { level: Cefr }) {
   useEffect(() => { prewarm(lang, { gender: "m" }).catch(() => {}); }, [lang]);
 
   useEffect(() => {
-    if (!course || !enrollment || !profile) return;
+    if (!course || !enrollment || !profile || !unit) return;
     let live = true;
     run.current++;
     stopSpeaking();
     setDialogue(null); setErr(""); setStage("listen"); setQuiz(openQuiz()); setResult(null); setPlaying(false); setActive(null);
-    loadListening(enrollment.id, { course, level, native: profile.native_lang }, gen > 0)
+    loadListening(enrollment.id, { course, level, native: profile.native_lang }, unit, gen > 0)
       .then((d) => live && setDialogue(d), (e) => live && setErr((e as Error).message));
     return () => { live = false; };
-  }, [gen]);
+  }, [gen, enrollment?.id, course, level, unit, profile?.id, profile?.native_lang]);
 
   useEffect(() => () => { run.current++; stopSpeaking(); }, []);
 
@@ -58,7 +60,6 @@ export function Listening({ level }: { level: Cefr }) {
   const voices = useMemo(() => speakerVoices(dialogue?.lines ?? []), [dialogue]);
   const q = stage === "quiz" ? qs[quiz.index] ?? null : null;
   const revealed = stage === "done" || (stage === "quiz" && quiz.checked && lastQuestion(quiz, qs.length));
-  const rate = slow ? SPEED.slow : undefined;
   const voiceOf = (speaker: string): Voice => ({ gender: voices[speaker] ?? "f" });
 
   const stopPlayback = () => { run.current++; stopSpeaking(); setPlaying(false); setActive(null); };
@@ -68,6 +69,7 @@ export function Listening({ level }: { level: Cefr }) {
     const mine = ++run.current;
     setPlaying(false);
     setActive(i);
+    const rate = slowRef.current ? SPEED.slow : undefined;
     speak(line.text, lang, voiceOf(line.speaker), undefined, rate).catch(() => {}).finally(() => { if (mine === run.current) setActive(null); });
   };
   const playAll = async () => {
@@ -77,6 +79,7 @@ export function Listening({ level }: { level: Cefr }) {
     for (const [i, line] of dialogue.lines.entries()) {
       if (mine !== run.current) return;
       setActive(i);
+      const rate = slowRef.current ? SPEED.slow : undefined; // reads the toggle before each line, so mid-playback changes apply
       try { await speak(line.text, lang, voiceOf(line.speaker), undefined, rate); } catch { /* speak falls back on its own */ }
       if (mine !== run.current) return;
     }
@@ -151,11 +154,11 @@ export function Listening({ level }: { level: Cefr }) {
     <div className="chat" role="group" aria-label={t("listening.dialogue")}>
       {dialogue.lines.map((line, i) => (
         <button key={i} className={`bubble story-line${active === i ? " playing" : ""}`} onClick={() => playLine(i)}
-          aria-label={t("listening.playLine", { n: i + 1 })} title={t("listening.playLine", { n: i + 1 })}>
+          {...(revealed ? {} : { "aria-label": t("listening.playLine", { n: i + 1 }), title: t("listening.playLine", { n: i + 1 }) })}>
           <b className="small" style={{ color: "var(--blue)" }}>{line.speaker}</b>
           {revealed
             ? <>
-              <span dir={dirOf(lang)}><Words text={line.text} lang={lang} /></span>
+              <span dir={dirOf(lang)}>{line.text}</span>
               {line.translation && <small dir={nativeDir(profile?.native_lang)}>{line.translation}</small>}
             </>
             : <span className="muted small"><Icon name="headphones" /> {t("listening.lineN", { n: i + 1 })}</span>}

@@ -1083,6 +1083,7 @@
     "localUrl": "Адрес сервера",
     "localModel": "Модель",
     "localVoice": "Голос",
+    "localVoiceMale": "Мужской голос (необязательно)",
     "speed": "Скорость",
     "accent": "Акцент",
     "accent_en-US": "Американский",

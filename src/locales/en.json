@@ -1019,6 +1019,7 @@
     "localUrl": "Server address",
     "localModel": "Model",
     "localVoice": "Voice",
+    "localVoiceMale": "Male voice (optional)",
     "speed": "Speed",
     "accent": "Accent",
     "accent_en-US": "American",

@@ -1019,6 +1019,7 @@
     "localUrl": "Szervercím",
     "localModel": "Modell",
     "localVoice": "Hang",
+    "localVoiceMale": "Férfi hang (nem kötelező)",
     "speed": "Sebesség",
     "accent": "Akcentus",
     "accent_en-US": "Amerikai",

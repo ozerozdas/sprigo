@@ -15,10 +15,13 @@ const raw = {
   questions: [q("What does Ana want?", ["café", "té", "agua"]), q("Who asks?", ["Luis", "Ana", "Miguel"], 0), q("Where are they?", ["café", "casa", "tren"], 0)],
 };
 
-test("listening cache keys carry the level, like stories and guides", () => {
-  assert.equal(listeningId("A1"), "listen:A1");
-  assert.notEqual(listeningId("B1"), listeningId("B2"));
-  assert.deepEqual(parseListeningId("listen:B2"), { level: "B2" });
+test("listening cache keys carry the level and unit, like stories and guides", () => {
+  assert.equal(listeningId("A1", "greetings"), "listen:A1:greetings");
+  assert.notEqual(listeningId("B1", "greetings"), listeningId("B2", "greetings"));
+  assert.notEqual(listeningId("A1", "greetings"), listeningId("A1", "food"));
+  assert.deepEqual(parseListeningId("listen:B2:travel"), { level: "B2", unit: "travel" });
+  assert.deepEqual(parseListeningId("listen:A1:greetings"), { level: "A1", unit: "greetings" });
+  assert.equal(parseListeningId("listen:A1"), null);
   assert.equal(parseListeningId("listen:greetings"), null);
   assert.equal(parseListeningId("story:A1:greetings"), null);
 });
@@ -103,9 +106,12 @@ test("a wrong answer becomes a practice-queue choice item with the transcript as
   });
 });
 
-test("the prompt asks for two speakers, 3–5 questions and a level", () => {
-  const p = listeningPrompt("A2");
+test("the prompt asks for two speakers, 3–5 questions, the level and the unit's material", () => {
+  const p = listeningPrompt("A2", "At the café", ["café", "leche"], ["ser vs estar"]);
   assert.ok(p.includes("A2"));
+  assert.ok(p.includes("At the café"));
+  assert.ok(p.includes("café, leche"));
+  assert.ok(p.includes("ser vs estar"));
   assert.ok(p.includes("exactly two speakers"));
   assert.ok(p.includes("3–5"));
   assert.ok(p.includes("0-based index"));
