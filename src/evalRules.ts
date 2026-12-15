@@ -10,7 +10,9 @@ export type Judged = { notes: string; natural: number; level_fit: number; clear:
 export type ItemResult = { type: string; raw: any; failed: Rule[]; judge?: Judged };
 
 // normalize uses toLocaleLowerCase, which turns "I" into "ı" under a Turkish locale.
-const n = (t: string) => normalize(t.toLowerCase());
+const n = (t: string, lang?: string) => normalize(t.toLowerCase(), lang);
+// Russian ё folds to е in the rules too, whichever side of the exercise is Russian.
+const foldLang = (a?: Lang, b?: Lang): Lang | undefined => (a === "ru" || b === "ru" ? "ru" : undefined);
 
 // ponytail: stopword guess; a language-detection library if it misfires.
 const STOP: Record<Lang, Set<string>> = {
@@ -70,56 +72,59 @@ export function fieldsOf(type: string, g: any, native: Lang): { target: string[]
   }
 }
 
-const has = (text: string, part: string) => !!n(part) && ` ${n(text)} `.includes(` ${n(part)} `);
+const has = (text: string, part: string, lang?: string) => !!n(part, lang) && ` ${n(text, lang)} `.includes(` ${n(part, lang)} `);
 /** The item's target-language strings: quoted in a native prompt, they must not decide its language. */
-const targetStrings = (g: any): string[] => [g.options, g.dialogue_lines, g.answer_words?.join(" "), g.pairs?.map((p: any) => p.target),
+const targetStrings = (g: any, lang?: string): string[] => [g.options, g.dialogue_lines, g.answer_words?.join(" "), g.pairs?.map((p: any) => p.target),
   g.audio_text, g.source_sentence, g.answer, g.phrase, g.sentence, g.sentence_with_blank, g.sentence_start, g.wrong_sentence]
-  .flat().filter((s): s is string => typeof s === "string").map(n).filter((s) => s.length >= 3); // shorter ones would eat letters of native words
+  .flat().filter((s): s is string => typeof s === "string").map((s) => n(s, lang)).filter((s) => s.length >= 3); // shorter ones would eat letters of native words
 // Quoted spans start after a space, so Turkish suffixes (İstanbul'a) are not cut. The quoted text may be a meaning the options translate.
-const withoutTarget = (text: string, g: any) => targetStrings(g).reduce((t, s) => t.split(s).join(" "), n(text)).replace(/(^| )'[^']*'(?= |$)/g, " ");
+const withoutTarget = (text: string, g: any, target: Lang, native: Lang) =>
+  targetStrings(g, target).reduce((t, s) => t.split(s).join(" "), n(text, native)).replace(/(^| )'[^']*'(?= |$)/g, " ");
 const wrongLang = (texts: string[], want: Lang) => texts.some((t) => { const l = guessLang(t); return l !== null && l !== want; });
 
 /** The rules a schema-valid raw item fails, in RULES order. */
 export function checkItem(type: string, g: any, ctx: { target: Lang; native: Lang }): Rule[] {
   const bad = new Set<Rule>();
-  if (REGISTRY[type]!.toItem(g) === null || strayScript([ctx.target, ctx.native])(g)) bad.add("dropped");
+  const fold = foldLang(ctx.target, ctx.native);
+  if (REGISTRY[type]!.toItem(g, ctx.target) === null || strayScript([ctx.target, ctx.native])(g)) bad.add("dropped");
   if (Array.isArray(g.options)) {
     const ok = Number.isInteger(g.answer_index) && g.answer_index >= 0 && g.answer_index < g.options.length;
     if (!ok) bad.add("answer_in_options");
-    if (new Set(g.options.map(n)).size !== g.options.length) bad.add("distinct_options");
-    if (ok && CHOICE.has(type) && givesAway(g.prompt, g.options, g.answer_index, ctx.target)) bad.add("no_leak");
+    if (new Set(g.options.map((o: string) => n(o, fold))).size !== g.options.length) bad.add("distinct_options");
+    if (ok && CHOICE.has(type) && givesAway(g.prompt, g.options, g.answer_index, fold)) bad.add("no_leak");
   }
   if (type === "word_bank") {
-    const answer = new Set(g.answer_words.map(n));
-    if (g.distractor_words.some((w: string) => answer.has(n(w)))) bad.add("distinct_options");
-    if (has(g.prompt, g.answer_words.join(" "))) bad.add("no_leak");
+    const answer = new Set(g.answer_words.map((w: string) => n(w, ctx.target)));
+    if (g.distractor_words.some((w: string) => answer.has(n(w, ctx.target)))) bad.add("distinct_options");
+    if (has(g.prompt, g.answer_words.join(" "), fold)) bad.add("no_leak");
   }
   if (type === "match") {
-    const t = g.pairs.map((p: any) => n(p.target)), v = g.pairs.map((p: any) => n(p.native));
+    const t = g.pairs.map((p: any) => n(p.target, ctx.target)), v = g.pairs.map((p: any) => n(p.native, ctx.native));
     if (new Set(t).size !== t.length || new Set(v).size !== v.length) bad.add("distinct_options");
   }
-  if (type === "translate" && n(g.answer) === n(g.source_sentence)) bad.add("no_leak");
-  if (type === "listen_type" && has(g.prompt, g.audio_text)) bad.add("no_leak");
+  if (type === "translate" && n(g.answer, fold) === n(g.source_sentence, fold)) bad.add("no_leak");
+  if (type === "listen_type" && has(g.prompt, g.audio_text, fold)) bad.add("no_leak");
   if (type === "fill_blank" && (g.sentence_with_blank.match(/_{3,}/g) ?? []).length !== 1) bad.add("one_blank");
   const f = fieldsOf(type, g, ctx.native);
   if (wrongLang(f.target, ctx.target)) bad.add("target_lang");
-  if (wrongLang(f.native.map((t) => withoutTarget(t, g)), ctx.native)) bad.add("native_lang");
+  if (wrongLang(f.native.map((t) => withoutTarget(t, g, ctx.target, ctx.native)), ctx.native)) bad.add("native_lang");
   return RULES.filter((r) => bad.has(r));
 }
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
 /** vocab_coverage: % of the step's vocabulary found at a word start in any string of the lesson; repeats: target sentences (3+ words) used by more than one item. */
-export function lessonMetrics(vocab: string[], items: { type: string; raw: any }[], native: Lang) {
+export function lessonMetrics(vocab: string[], items: { type: string; raw: any }[], native: Lang, target?: Lang) {
   const strings = (v: unknown): string[] => typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v).flatMap(strings) : [];
-  const all = ` ${n(items.flatMap((it) => strings(it.raw)).join(" "))}`;
-  const words = vocab.filter((v) => n(v)); // an entry that normalizes to nothing would match everywhere
+  const fold = foldLang(target, native);
+  const all = ` ${n(items.flatMap((it) => strings(it.raw)).join(" "), fold)}`;
+  const words = vocab.filter((v) => n(v, fold)); // an entry that normalizes to nothing would match everywhere
   const seen = new Map<string, number>();
   for (const it of items) {
-    const own = new Set(fieldsOf(it.type, it.raw, native).target.map(n).filter((t) => t.split(" ").length >= 3));
+    const own = new Set(fieldsOf(it.type, it.raw, native).target.map((t) => n(t, target ?? fold)).filter((t) => t.split(" ").length >= 3));
     for (const t of own) seen.set(t, (seen.get(t) ?? 0) + 1);
   }
-  return { vocab_coverage: pct(words.filter((v) => all.includes(` ${n(v)}`)).length, words.length), repeats: [...seen.values()].filter((k) => k > 1).length };
+  return { vocab_coverage: pct(words.filter((v) => all.includes(` ${n(v, fold)}`)).length, words.length), repeats: [...seen.values()].filter((k) => k > 1).length };
 }
 
 export type TypeRow = { type: string; items: number; pass: number; fails: Record<Rule, number>;

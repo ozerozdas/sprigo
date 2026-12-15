@@ -177,7 +177,7 @@ for (const model of models) {
         items.push(JUDGE ? { ...r, failed, judge: await judgeItem(c, r) } : { ...r, failed });
       }
       const count_ok = acts.every((a) => raws.filter((r) => r.key === a.key).length === a.count);
-      cases.push({ ...k, level: c.level, fallback, ms, count_ok, ...lessonMetrics(c.step.vocabulary, raws, k.native), items });
+      cases.push({ ...k, level: c.level, fallback, ms, count_ok, ...lessonMetrics(c.step.vocabulary, raws, k.native, k.course), items });
       console.error(`  ${k.course}/${k.step}: ${items.filter((it) => !it.failed.length).length}/${items.length} pass, ${ms} ms${fallback ? ", fallback" : ""}`);
     } catch (e) {
       cases.push({ ...k, level: c.level, error: short(e) });

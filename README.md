@@ -22,7 +22,7 @@
 
 ## What it does
 
-- **Courses from A1 to C2** in English, Spanish, French, German, Turkish and Hungarian, Dutch A1 to C1, and starter A1 courses in Italian, Portuguese, Romanian and Persian, with AI-generated exercises that adapt to your mistakes. Right-to-left languages such as Persian read the right way round.
+- **Courses from A1 to C2** in English, Spanish, French, German, Turkish and Hungarian, Dutch A1 to C1, and starter A1 courses in Italian, Portuguese, Romanian, Persian and Russian, with AI-generated exercises that adapt to your mistakes. Right-to-left languages such as Persian read the right way round.
 - **Live lessons** with an animated AI tutor: a video-call style conversation with live captions, and you can interrupt any time. A hands-free mode runs on voice alone ("repeat", "slower", "what does … mean", "stop") and ends with a short spoken recap of your corrections.
 - **Speaking and listening** with local speech recognition (whisper.cpp) and natural local voices (Piper, Kokoro).
 - **Stories, roleplay and a practice hub** for mistakes, words and timed challenges. Rehearse a real situation with your own material (paste text or pick a PDF), and grow a relationship with each tutor: levels, and story moments the character shares as you go.

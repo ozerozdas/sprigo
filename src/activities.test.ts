@@ -152,6 +152,15 @@ test("Russian ё and е match in translate, word_bank and dictation", () => {
   assert.ok(!matchesAnswer("уж", { answer: "ёж", accepted: [] }, "ru"), "other letters still differ");
   assert.ok(!matchesAnswer("еще", { answer: "ещё", accepted: [] }), "without the language, ё stays ё");
   assert.deepEqual(speechMisses("Ещё раз, пожалуйста.", "Еще раз пожалуйста", "ru"), []);
+  // Tradeoff: folding ё also merges homographs (все/всё, мед/мёд).
+  assert.ok(matchesAnswer("все", { answer: "всё", accepted: [] }, "ru"));
+  assert.ok(matchesAnswer("мед", { answer: "мёд", accepted: [] }, "ru"));
+});
+
+test("choice questions check for leaked answers with the course language", () => {
+  const item = { prompt: "'more' значит «Еще»?", options: ["Ещё", "Да", "Нет", "Все"], answer_index: 0 };
+  assert.equal(REGISTRY.word_select!.toItem(item, "ru"), null);
+  assert.ok(REGISTRY.word_select!.toItem(item, "en"));
 });
 
 test("sameWords: the answer's words in any order, nothing more or less", () => {

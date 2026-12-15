@@ -73,7 +73,7 @@ levels:
             vocabulary: [пожалуйста, спасибо, "большое спасибо", извините, простите, "не за что", "ничего страшного", можно]
             grammar:
               - pattern: "Пожалуйста."
-              - pattern: "Спасибо большое!"
+              - pattern: "Большое спасибо!"
               - pattern: "Извините, где метро?"
               - pattern: "Можно кофе, пожалуйста?"
             activities:
@@ -135,7 +135,7 @@ levels:
             vocabulary: [мама, папа, дом, сок, рука, молоко, слово, школа]
             grammar:
               - pattern: "Читай вслух: мама, папа, дом."
-              - pattern: "Скажи слово по буквам: к-о-т."
+              - pattern: "Скажи слово по буквам: с-о-к."
               - pattern: "Это слово «школа»."
             activities:
               - { type: learn, count: 2 }
@@ -162,7 +162,7 @@ levels:
               - { type: listen_type }
           - id: ru-numbers-11-100
             title: Numbers 11–100
-            vocabulary: [одиннадцать, двенадцать, тринадцать, двадцать, тридцать, сорок, пятьдесят, сто]
+            vocabulary: [одиннадцать, двенадцать, тринадцать, четырнадцать, пятнадцать, шестнадцать, семнадцать, восемнадцать, девятнадцать, двадцать, тридцать, сорок, пятьдесят, сто]
             grammar:
               - pattern: "двадцать один"
               - pattern: "Мой номер телефона…"
@@ -208,7 +208,7 @@ levels:
           - id: ru-countries
             title: Countries
             description: Name countries and say where you live.
-            vocabulary: [Россия, Москва, Америка, Англия, Германия, Франция, город, страна]
+            vocabulary: [Россия, Москва, США, Англия, Германия, Франция, город, страна]
             grammar:
               - pattern: "Откуда ты?"
               - pattern: "Я из России."
@@ -220,7 +220,7 @@ levels:
               - { type: listen_select }
           - id: ru-nationalities
             title: Nationalities
-            description: Nationality adjectives change with the person's gender.
+            description: Nationality words — adjectives and nouns — change with the person's gender.
             vocabulary: [русский, русская, американец, американка, англичанин, англичанка, немец, немка]
             grammar:
               - pattern: "Он русский, она русская."
@@ -279,7 +279,7 @@ levels:
               - { type: listen_select }
           - id: ru-gender-plurals
             title: Gender & Plurals
-            description: Masculine, feminine and neuter nouns, and plurals.
+            description: Personal and possessive pronouns by gender and number, with plural forms.
             vocabulary: [он, она, оно, они, мой, моя, моё, мои]
             grammar:
               - pattern: "мой брат — моя сестра — моё окно"
@@ -366,7 +366,7 @@ levels:
             description: A short visit to a café, ordering and paying.
             vocabulary: [кафе, меню, официант, счёт, десерт, "очень вкусно", кофе]
             grammar:
-              - pattern: "Что вы будете?"
+              - pattern: "Что вы будете пить?"
               - pattern: "Кофе с молоком, пожалуйста."
               - pattern: "Счёт, пожалуйста."
               - pattern: "Спасибо, было очень вкусно."

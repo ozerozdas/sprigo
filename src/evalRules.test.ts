@@ -130,6 +130,14 @@ test("Russian is guessed from Cyrillic and dictation uses Russian", () => {
   assert.equal(answerLang({ answer: "Ещё раз, пожалуйста.", context: "Say it again, please." }, "ru", "en"), "ru");
 });
 
+test("Russian ё and е fold in the rule checks", () => {
+  const RU_EN = { target: "ru", native: "en" } as const;
+  assert.deepEqual(checkItem("translate", { prompt: "Переведите.", source_sentence: "Ещё раз.", answer: "Еще раз.", accepted_answers: [] }, RU_EN), ["no_leak"]);
+  assert.deepEqual(checkItem("multiple_choice", { prompt: "Выберите слово.", options: ["Ещё", "Еще", "Да", "Нет"], answer_index: 0 }, RU_EN), ["distinct_options"]);
+  assert.deepEqual(checkItem("match", { pairs: [{ target: "ещё", native: "more" }, { target: "Ещё", native: "still" }, { target: "да", native: "yes" }] }, RU_EN), ["distinct_options"]);
+  assert.equal(lessonMetrics(["ещё"], [{ type: "speak", raw: { sentence: "Еще раз, пожалуйста.", translation: "Again, please." } }], "en", "ru").vocab_coverage, 100);
+});
+
 test("Dutch dictation and sentences with ij use Dutch", () => {
   assert.equal(guessLang("Ik ben er bijna."), "nl");
   assert.equal(guessLang("Mijn fiets is gestolen."), "nl");

@@ -14,6 +14,14 @@ test("cache key ignores case, per the course's language", () => {
   assert.equal(wordKey("B2", "Haus", "de"), "word:B2:haus");
 });
 
+test("Russian cache key and guidebook lookup fold ё to е", () => {
+  assert.equal(wordKey("A1", "Ещё", "ru"), "word:A1:еще");
+  assert.equal(wordKey("A1", "Ещё", "ru"), wordKey("A1", "еще", "ru"));
+  assert.notEqual(wordKey("A1", "Ещё", "en"), wordKey("A1", "еще", "en"));
+  const g = [{ vocabulary: [{ word: "ещё", translation: "more", example: "", example_translation: "" }] }];
+  assert.equal(fromGuides(g, "Еще", "ru")?.translation, "more");
+});
+
 test("cache key carries the level, so an example matches the learner's level (#192)", () => {
   assert.notEqual(wordKey("B2", "Haus", "de"), wordKey("C1", "Haus", "de"));
   assert.equal(wordKey("C1", "Haus", "de"), "word:C1:haus");

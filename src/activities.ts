@@ -15,13 +15,13 @@ const s = z.string();
 const options = z.array(s).min(3).max(4);
 const idx = z.int().min(0).max(3);
 
-type Def = { guide: string; schema: z.ZodType; toItem: (g: any) => Item | null };
+type Def = { guide: string; schema: z.ZodType; toItem: (g: any, lang?: string) => Item | null };
 
 const choice = (guide: string, extra: Record<string, z.ZodType>, map: (g: any) => { context?: string; big?: boolean; listen?: string }): Def => ({
   guide,
   schema: z.object({ prompt: s, ...extra, options, answer_index: idx }),
-  toItem: (g) => {
-    if (g.answer_index >= g.options.length || new Set(g.options).size !== g.options.length || givesAway(g.prompt, g.options, g.answer_index)) return null;
+  toItem: (g, lang) => {
+    if (g.answer_index >= g.options.length || new Set(g.options).size !== g.options.length || givesAway(g.prompt, g.options, g.answer_index, lang)) return null;
     const m = map(g);
     return { kind: "choice", prompt: g.prompt, context: m.context ?? "", big: !!m.big, listen: m.listen ?? "", ...shuffleAnswer(g.options, g.answer_index) };
   },
@@ -94,7 +94,7 @@ export const lessonSchema = (acts: LessonActivity[]) =>
 /** `langs`: the course and native languages, whose alphabets the items may use besides Latin. */
 export function toItems(acts: LessonActivity[], out: Record<string, unknown[]>, langs: string[]): Item[] {
   const stray = strayScript(langs);
-  return acts.flatMap((a) => (out[a.key] ?? []).filter((g) => !stray(g)).map((g) => REGISTRY[a.type]!.toItem(g)).filter((x): x is Item => !!x));
+  return acts.flatMap((a) => (out[a.key] ?? []).filter((g) => !stray(g)).map((g) => REGISTRY[a.type]!.toItem(g, langs[0])).filter((x): x is Item => !!x));
 }
 
 // Small models now and then slip a word of another alphabet into a sentence ("Tíz perccel後に", "емiatt").
@@ -224,7 +224,8 @@ const FA_SHAPES: [RegExp, string][] = [
 
 /** `lang`: the course language, so Turkish İ/I lower to i/ı (#96), Persian spellings match whichever letter shapes
  *  wrote them and Russian ё matches е. Without it the system locale decides; the stray dot (U+0307) "İ" leaves outside
- *  Turkish is dropped so it still matches "i". */
+ *  Turkish is dropped so it still matches "i". Russian ё is commonly typed as е; folding it also merges homographs
+ *  (все/всё, мед/мёд), an accepted tradeoff for answer checking. */
 export const normalize = (t: string, lang?: string) => {
   let s = lang === "ro" ? t.normalize("NFKC").toLocaleLowerCase(lang).replace(/ş/g, "ș").replace(/ţ/g, "ț") : t.normalize("NFKC").toLocaleLowerCase(lang);
   if (lang?.split(/[-_]/)[0] === "ru") s = s.replace(/ё/g, "е"); // ё is commonly typed as е
