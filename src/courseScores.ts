@@ -22,12 +22,15 @@ export type CourseScore = {
 };
 
 /** Version of the rule checks and sample rule behind the bundled scores. Bump with either change. */
-export const EVAL_VERSION = 1;
+export const EVAL_VERSION = 2;
 
 /** Below this sample size a percentage is too noisy to show in the picker. */
 export const MIN_SCORE_ITEMS = 30;
 
-/** Model key for course scores: same as modelKey, with the Apple-only `-mlx` build folded into its base name. */
+/** Model key for course scores: same as modelKey, with the Apple-only `-mlx` build folded into its base name.
+ *  Unlike guideFor in src/modelGuide.ts, which keeps the plain and -mlx builds apart so the cross-platform tag is
+ *  never credited with Apple-only measurements, the accuracy chip looks a score up for what the user configured:
+ *  folding -mlx lets the recommended `qwen3.5:4b` find the `qwen3.5:4b-mlx` row this machine measured. */
 export const scoreModelKey = (name: string) => modelKey(name).replace(/-mlx$/, "");
 
 /** Newest score for a course and model, or null when there is none (stale eval version, small sample, unmeasured).

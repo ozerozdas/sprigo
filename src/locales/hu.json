@@ -853,7 +853,8 @@
       "tutor": "Tanár",
       "reviewedBy": "Ellenőrizte: {{by}}, {{date}}",
       "accuracy": "~{{pct}}%",
-      "accuracyDetail": "{{model}} modellel {{items}} mintafeladat {{pct}}%-a — automatikus szabályellenőrzés, nem emberi értékelés"
+      "accuracyDetail": "{{model}} modellel {{items}} mintafeladat {{pct}}%-a — automatikus szabályellenőrzés, nem emberi értékelés",
+      "accuracyFallback": "~{{pct}}% · {{model}}"
     }
   },
   "ai": {

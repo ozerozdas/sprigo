@@ -54,11 +54,11 @@ test("a reviewed course shows native and tutor badges with reviewer and date", a
 
 test("an unmeasured configured model falls back to the recommended model's sampled score", async ({ page }) => {
   const scores = [
-    { course: "ro", model: "qwen3.5:4b", accuracy: 82, items: 33, steps: 3, date: "2026-12-15", evalVersion: 1 },
-    { course: "ro", model: "qwen3:8b", accuracy: 90, items: 33, steps: 3, date: "2026-12-15", evalVersion: 1 },
+    { course: "ro", model: "qwen3.5:4b", accuracy: 82, items: 33, steps: 3, date: "2026-12-15", evalVersion: 2 },
+    { course: "ro", model: "qwen3:8b", accuracy: 90, items: 33, steps: 3, date: "2026-12-15", evalVersion: 2 },
     // A stale row and a too-small sample must not be shown.
     { course: "ro", model: "qwen3.5:4b-mlx", accuracy: 10, items: 33, steps: 3, date: "2026-12-16", evalVersion: 0 },
-    { course: "de", model: "qwen3.5:4b", accuracy: 99, items: 12, steps: 1, date: "2026-12-15", evalVersion: 1 },
+    { course: "de", model: "qwen3.5:4b", accuracy: 99, items: 12, steps: 1, date: "2026-12-15", evalVersion: 2 },
   ];
   await mockScores(page, scores);
 
@@ -68,7 +68,7 @@ test("an unmeasured configured model falls back to the recommended model's sampl
   const ro = sheet.locator("button", { hasText: "Romanian" });
   const chip = ro.getByRole("img", { name: /automatic rule checks/ });
   const detail = "82% of 33 sampled exercises with qwen3.5:4b — automatic rule checks, not human grading";
-  await expect(chip).toContainText("~82%");
+  await expect(chip).toHaveText("~82% · qwen3.5:4b");
   await expect(chip).toHaveAttribute("title", detail);
   await expect(chip).toHaveAttribute("aria-label", detail);
 
@@ -80,8 +80,8 @@ test("an unmeasured configured model falls back to the recommended model's sampl
 
 test("the configured model's score is preferred over the recommended model's", async ({ page }) => {
   const scores = [
-    { course: "ro", model: "mock:latest", accuracy: 71, items: 33, steps: 3, date: "2026-12-15", evalVersion: 1 },
-    { course: "ro", model: "qwen3.5:4b", accuracy: 82, items: 33, steps: 3, date: "2026-12-15", evalVersion: 1 },
+    { course: "ro", model: "mock:latest", accuracy: 71, items: 33, steps: 3, date: "2026-12-15", evalVersion: 2 },
+    { course: "ro", model: "qwen3.5:4b", accuracy: 82, items: 33, steps: 3, date: "2026-12-15", evalVersion: 2 },
   ];
   await mockScores(page, scores);
 
@@ -89,6 +89,6 @@ test("the configured model's score is preferred over the recommended model's", a
   await page.getByRole("button", { name: "Switch course" }).click();
   const sheet = page.getByRole("dialog");
   const chip = sheet.locator("button", { hasText: "Romanian" }).getByRole("img", { name: /automatic rule checks/ });
-  await expect(chip).toContainText("~71%");
+  await expect(chip).toHaveText("~71%");
   await expect(chip).toHaveAttribute("title", "71% of 33 sampled exercises with mock:latest — automatic rule checks, not human grading");
 });

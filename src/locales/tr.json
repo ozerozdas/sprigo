@@ -845,7 +845,8 @@
       "tutor": "Öğretmen",
       "reviewedBy": "{{by}} tarafından {{date}} tarihinde incelendi",
       "accuracy": "~{{pct}}%",
-      "accuracyDetail": "{{model}} ile örneklenen {{items}} alıştırmanın %{{pct}} kadarı — otomatik kural denetimleri, insan değerlendirmesi değil"
+      "accuracyDetail": "{{model}} ile örneklenen {{items}} alıştırmanın %{{pct}} kadarı — otomatik kural denetimleri, insan değerlendirmesi değil",
+      "accuracyFallback": "~{{pct}}% · {{model}}"
     }
   },
   "ai": {

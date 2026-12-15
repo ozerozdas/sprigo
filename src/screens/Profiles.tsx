@@ -222,12 +222,16 @@ function CourseBadges({ c }: { c: Course }) {
       </span>
     );
   };
-  const score = courseScoreFor(c.iso, ai?.model ?? "", COURSE_SCORES)
-    ?? courseScoreFor(c.iso, RECOMMENDED_OLLAMA.model, COURSE_SCORES);
+  const configured = courseScoreFor(c.iso, ai?.model ?? "", COURSE_SCORES);
+  const score = configured ?? courseScoreFor(c.iso, RECOMMENDED_OLLAMA.model, COURSE_SCORES);
+  const fallback = !configured && !!score;
   const detail = score ? t("profiles.badges.accuracyDetail", { pct: score.accuracy, items: score.items, model: score.model }) : "";
+  const label = score && (fallback
+    ? t("profiles.badges.accuracyFallback", { pct: score.accuracy, model: score.model })
+    : t("profiles.badges.accuracy", { pct: score.accuracy }));
   const accuracy = score && (
     <span key="accuracy" className="course-badge accuracy" role="img" aria-label={detail} title={detail}>
-      {t("profiles.badges.accuracy", { pct: score.accuracy })}
+      {label}
     </span>
   );
   const badges = [review("native"), review("tutor"), accuracy].filter(Boolean);

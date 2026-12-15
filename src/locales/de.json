@@ -853,7 +853,8 @@
       "tutor": "Tutor",
       "reviewedBy": "Geprüft von {{by}} am {{date}}",
       "accuracy": "~{{pct}}%",
-      "accuracyDetail": "{{pct}} % von {{items}} Stichprobenübungen mit {{model}} — automatische Regelprüfungen, keine menschliche Bewertung"
+      "accuracyDetail": "{{pct}} % von {{items}} Stichprobenübungen mit {{model}} — automatische Regelprüfungen, keine menschliche Bewertung",
+      "accuracyFallback": "~{{pct}}% · {{model}}"
     }
   },
   "ai": {

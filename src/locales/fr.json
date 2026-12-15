@@ -885,7 +885,8 @@
       "tutor": "Tuteur",
       "reviewedBy": "Vérifié par {{by}} le {{date}}",
       "accuracy": "~{{pct}}%",
-      "accuracyDetail": "{{pct}} % de {{items}} exercices échantillonnés avec {{model}} — vérifications automatiques des règles, pas une évaluation humaine"
+      "accuracyDetail": "{{pct}} % de {{items}} exercices échantillonnés avec {{model}} — vérifications automatiques des règles, pas une évaluation humaine",
+      "accuracyFallback": "~{{pct}}% · {{model}}"
     }
   },
   "ai": {
