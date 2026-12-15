@@ -145,6 +145,11 @@ test("a guidebook hit is a single caption line", () => {
   assert.ok(hit.note?.endsWith("…"));
 });
 
+test("search folds Russian ё to е through its accent-stripping fold", () => {
+  const books: Guidebook[] = [{ level: "A1", unit: "travel", guide: guide([empty("ещё")]) }];
+  assert.deepEqual(searchCourse(course, "еще", books).map((h) => [h.kind, h.text]), [["guide", "ещё"]]);
+});
+
 test("short queries find nothing", () => {
   assert.deepEqual(searchCourse(course, " a "), []);
   assert.deepEqual(searchCourse(course, ""), []);

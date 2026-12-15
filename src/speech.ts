@@ -23,6 +23,7 @@ const LANGUAGE_FILLERS: Record<string, Set<string>> = {
   ro: new Set(["păi", "ă", "ăă", "ăăă", "ăh"]),
   nl: new Set(["eh", "ehm", "uh", "uhm", "nou"]),
   es: new Set(["este"]),
+  ru: new Set(["э", "ээ", "эээ", "эм", "эмм", "ну"]),
 };
 const COMMON: Record<string, string[]> = {
   en: ["the", "and", "is", "are", "i", "you", "it", "what", "how", "yes", "no", "not", "this", "that", "my", "with", "but", "know"],
@@ -36,6 +37,7 @@ const COMMON: Record<string, string[]> = {
   pl: ["jest", "że", "się", "jak", "ale", "tak", "czy", "mam", "wiem", "bardzo", "jestem", "też", "więc", "dlaczego", "kiedy", "gdzie"],
   ro: ["e", "nu", "sunt", "am", "și", "la", "de", "ce", "dar", "cu", "în", "da", "este", "mulțumesc", "bine"],
   nl: ["en", "ik", "is", "niet", "het", "een", "ja", "nee", "wat", "hoe", "jij", "maar", "met", "weet", "dank", "goed"],
+  ru: ["и", "в", "не", "на", "я", "что", "это", "как", "да", "нет", "ты", "но", "а", "он", "она", "мы", "вы", "они", "спасибо", "пожалуйста", "хорошо", "знаю"],
 };
 // Natives without Latin letters: any word in their script counts. Arabic script is shared, so ar and fa never count each other's words.
 const SCRIPT: Record<string, RegExp> = { ru: /\p{Script=Cyrillic}/u, ar: /\p{Script=Arabic}/u, fa: /\p{Script=Arabic}/u, ja: /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u, ko: /\p{Script=Hangul}/u, zh: /\p{Script=Han}/u };

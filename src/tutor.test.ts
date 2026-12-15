@@ -158,6 +158,7 @@ test("filler takes turns in the course language and falls back to Hmm", () => {
   assert.notEqual(filler("es", 0), filler("es", 1));
   assert.equal(filler("es", 3), filler("es", 0));
   assert.equal(filler("pt-BR", 1), "Deixa ver…");
+  assert.equal(filler("ru", 0), "Э-э…");
   assert.equal(filler("ja", 5), "Hmm…");
 });
 

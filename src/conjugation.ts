@@ -5,6 +5,7 @@ import { z } from "zod";
 import { CEFR, type Cefr } from "./course.ts"; // .ts: node --test runs this file directly
 import { normalize, type Item } from "./activities.ts";
 import { HU_FORMS } from "./conjugationHu.ts";
+import { RU_FORMS } from "./conjugationRu.ts";
 
 /** `forms`: verb → tense → one form per person in `persons` order, comma-separated; "x/y" accepts both, x is shown. */
 type Lang = { persons: string[]; verbs: string[]; tenses: Partial<Record<Cefr, string[]>>; forms?: Record<string, Record<string, string>> };
@@ -81,6 +82,16 @@ export const LANGS: Record<string, Lang> = {
       A1: ["onvoltooid tegenwoordige tijd"], A2: ["voltooid tegenwoordige tijd", "onvoltooid verleden tijd"],
       B1: ["voltooid verleden tijd", "onvoltooid verleden toekomende tijd"],
     },
+  },
+  ru: {
+    // Present only: the past tense agrees with gender (был/была) and быть has no present. Forms come from the
+    // bundled table, so no AI agreement is needed (сказать replaces есть, whose infinitive is ambiguous with "to be").
+    persons: ["я", "ты", "он/она", "мы", "вы", "они"],
+    verbs: ["делать", "говорить", "знать", "думать", "хотеть", "мочь", "идти", "ехать", "читать", "писать", "жить",
+      "работать", "учить", "любить", "видеть", "слышать", "сказать", "пить", "понимать", "брать", "давать", "смотреть",
+      "ждать", "помогать", "гулять"],
+    tenses: { A1: ["настоящее время"] },
+    forms: RU_FORMS,
   },
 };
 

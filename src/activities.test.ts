@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { REGISTRY, givesAway, hideAnswer, matchesAnswer, plannedActivities, lessonSchema, checkPrompt, rejected, sameWords, solvePrompt, toItems, translationFor, validTranslation, isEchoCorrection, type Item } from "./activities.ts";
+import { REGISTRY, givesAway, hideAnswer, matchesAnswer, plannedActivities, lessonSchema, checkPrompt, rejected, sameWords, solvePrompt, toItems, translationFor, validTranslation, isEchoCorrection, speechMisses, type Item } from "./activities.ts";
 
 test("answer check ignores case, punctuation and curly quotes; accepts variants", () => {
   const item = { answer: "I'm fine, thank you.", accepted: ["I am fine, thanks"] };
@@ -143,6 +143,24 @@ test("Persian: Arabic letter shapes, tatweel, ZWNJ and harakat match the plain s
   assert.ok(matchesAnswer("کِتَاب", { answer: "کتاب", accepted: [] }, "fa"), "all harakat");
   assert.ok(!matchesAnswer("کتوب", { answer: "کتاب", accepted: [] }, "fa"), "a real vowel mistake still fails");
   assert.ok(!matchesAnswer("كتاب", { answer: "کتاب", accepted: [] }), "without the language, the letters stay different");
+});
+
+test("Russian ё and е match in translate, word_bank and dictation", () => {
+  assert.ok(matchesAnswer("Еще раз, пожалуйста.", { answer: "Ещё раз, пожалуйста.", accepted: [] }, "ru"));
+  assert.ok(matchesAnswer("ЕЩЁ", { answer: "ещё", accepted: [] }, "ru"));
+  assert.ok(sameWords("Еще один раз", "Ещё один раз.", "ru"));
+  assert.ok(!matchesAnswer("уж", { answer: "ёж", accepted: [] }, "ru"), "other letters still differ");
+  assert.ok(!matchesAnswer("еще", { answer: "ещё", accepted: [] }), "without the language, ё stays ё");
+  assert.deepEqual(speechMisses("Ещё раз, пожалуйста.", "Еще раз пожалуйста", "ru"), []);
+  // Tradeoff: folding ё also merges homographs (все/всё, мед/мёд).
+  assert.ok(matchesAnswer("все", { answer: "всё", accepted: [] }, "ru"));
+  assert.ok(matchesAnswer("мед", { answer: "мёд", accepted: [] }, "ru"));
+});
+
+test("choice questions check for leaked answers with the course language", () => {
+  const item = { prompt: "'more' значит «Еще»?", options: ["Ещё", "Да", "Нет", "Все"], answer_index: 0 };
+  assert.equal(REGISTRY.word_select!.toItem(item, "ru"), null);
+  assert.ok(REGISTRY.word_select!.toItem(item, "en"));
 });
 
 test("sameWords: the answer's words in any order, nothing more or less", () => {

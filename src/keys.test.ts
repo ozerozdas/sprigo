@@ -70,6 +70,10 @@ test("after an answer: Enter continues, 1 explains, 2 appeals", () => {
   assert.equal(keyAction(k("c"), { kind: "bank", answered: true, typed: "", hit: -1 }), null);
 });
 
+test("bankMatch: Russian ё matches е through the accent-stripping fold", () => {
+  assert.equal(bankMatch(["ещё", "да"], [], "Еще"), 0);
+});
+
 test("bankMatch: first unused word starting with the typed text, ignoring case and accents", () => {
   const bank = ["Café", "cat", "dog", "cat"];
   assert.equal(bankMatch(bank, [], "ca"), 0);

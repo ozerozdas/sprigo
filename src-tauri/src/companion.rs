@@ -203,19 +203,237 @@ fn body(req: &mut Request) -> Result<Vec<u8>, String> {
 
 /// `{kind: "select" | "execute", sql, args}` → the same result the desktop's own database call returns.
 fn sql(app: &tauri::AppHandle, req: &mut Request) -> Res {
-    let mut run = || -> Reply {
-        let q: serde_json::Value = serde_json::from_slice(&body(req)?).map_err(|e| e.to_string())?;
+    let mut run = || -> Result<Reply, (u16, String)> {
+        let raw = body(req).map_err(|e| (500, e))?;
+        let q: serde_json::Value = serde_json::from_slice(&raw).map_err(|e| (500, e.to_string()))?;
+        let sql = q["sql"].as_str().unwrap_or("");
+        check_phone_sql(sql, &q["args"]).map_err(|e| (403, e))?;
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = mpsc::channel();
-        PENDING.lock().map_err(|e| e.to_string())?.insert(id, tx);
+        PENDING.lock().map_err(|e| (500, e.to_string()))?.insert(id, tx);
         let sent = app.emit_to("main", "companion-sql", serde_json::json!({ "id": id, "kind": q["kind"], "sql": q["sql"], "args": q["args"], "take": q["take"] }));
-        let got = sent.map_err(|e| e.to_string()).and_then(|_| rx.recv_timeout(SQL_TIMEOUT).map_err(|_| "The desktop app did not answer".to_string()));
-        PENDING.lock().map_err(|e| e.to_string())?.remove(&id);
-        got?
+        let got = sent.map_err(|e| (500, e.to_string())).and_then(|_| rx.recv_timeout(SQL_TIMEOUT).map_err(|_| (500, "The desktop app did not answer".to_string())));
+        if let Ok(mut p) = PENDING.lock() {
+            p.remove(&id);
+        }
+        let reply = got?.map_err(|e| (500, e))?;
+        Ok(Ok(reply))
     };
     match run() {
-        Ok(v) => reply(200, "application/json", v.to_string().into_bytes()),
-        Err(e) => text(500, e),
+        Ok(Ok(v)) => reply(200, "application/json", v.to_string().into_bytes()),
+        Ok(Err(e)) => text(500, e),
+        Err((status, e)) => text(status, e),
+    }
+}
+
+/// The phone may write learner tables, but `device_settings` keys that steer the desktop's network calls, endpoints,
+/// providers or keys stay desktop-only (docs/MOBILE.md). Enforced here, before the SQL reaches the webview: parsing
+/// SQL with regexes or word lists is easy to get wrong (comments, quoting, multi-statement payloads, triggers created
+/// through DDL), so this tokenises every statement and accepts only:
+///   - plain reads (`SELECT`) and transaction markers;
+///   - DML on tables other than `device_settings` and SQLite's internal tables;
+///   - the app's exact parameterised `setSetting` upsert on `device_settings`, for a known-safe key in `args[0]`.
+///
+/// Any DDL, PRAGMA, ATTACH, VACUUM or other statement is refused, so the phone cannot create a trigger or view that
+/// changes a protected key without naming it. Unknown settings keys are refused by default.
+fn check_phone_sql(sql: &str, args: &serde_json::Value) -> Result<(), String> {
+    let statements = split_statements(sql);
+    if statements.is_empty() {
+        return Err("Empty SQL".into());
+    }
+    for stmt in &statements {
+        check_phone_statement(stmt, args)?;
+    }
+    Ok(())
+}
+
+/// Keys the phone UI actually writes today: profile selection, the phone's own voice preferences and the title cache.
+/// Everything else is refused, including desktop-trusted settings (`ai`, `ai.backup`, `stt`, `stt.custom`, `tts`,
+/// `tts.local`, `update.beta`, `dev.*`, `companion`, `app.version`) even through the app's canonical upsert.
+fn phone_setting_writable(key: &str) -> bool {
+    matches!(key, "last_profile" | "tts.phone" | "tts.speed")
+        || key.strip_prefix("tts.accent.").is_some_and(|code| code.len() == 2 && code.bytes().all(|b| b.is_ascii_lowercase()))
+        || key.strip_prefix("title-translations.").is_some_and(|rest| !rest.is_empty())
+}
+
+/// The exact `setSetting` SQL from src/db.ts, token by token: `INSERT INTO device_settings(key, value)
+/// VALUES ($1, $2) ON CONFLICT(key) DO UPDATE SET value = $2`.
+const SETTING_WRITE_TOKENS: [&str; 25] = [
+    "insert", "into", "device_settings", "(", "key", ",", "value", ")", "values", "(", "$1", ",", "$2", ")", "on",
+    "conflict", "(", "key", ")", "do", "update", "set", "value", "=", "$2",
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TokKind {
+    Word,  // bare keyword / identifier
+    Ident, // quoted identifier (unquoted in `text`)
+    Str,   // single-quoted literal (content kept: SQLite allows it as an identifier)
+    Param, // $1, ?1, ?, :name, @name
+    Punct,
+    Other,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Tok {
+    kind: TokKind,
+    text: String,
+}
+
+/// SQLite's outer lexer enough for statement classification: comments are skipped, quoted identifiers are unquoted,
+/// strings keep their semicolons and keywords inside them from being read as SQL.
+fn sql_tokens(sql: &str) -> Vec<Tok> {
+    let cs: Vec<char> = sql.chars().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    let ident_start = |c: char| c.is_alphabetic() || c == '_' || !c.is_ascii();
+    let ident_char = |c: char| c.is_alphanumeric() || c == '_' || !c.is_ascii();
+    while i < cs.len() {
+        let c = cs[i];
+        if c.is_whitespace() {
+            i += 1;
+        } else if c == '-' && cs.get(i + 1) == Some(&'-') {
+            i += 2;
+            while i < cs.len() && cs[i] != '\n' {
+                i += 1;
+            }
+        } else if c == '/' && cs.get(i + 1) == Some(&'*') {
+            i += 2;
+            while i < cs.len() && !(cs[i] == '*' && cs.get(i + 1) == Some(&'/')) {
+                i += 1;
+            }
+            if i < cs.len() {
+                i += 2;
+            }
+        } else if c == '\'' {
+            i += 1;
+            let mut s = String::new();
+            while i < cs.len() {
+                if cs[i] == '\'' {
+                    i += 1;
+                    if cs.get(i) == Some(&'\'') {
+                        s.push('\''); // escaped ''
+                        i += 1;
+                    } else {
+                        break;
+                    }
+                } else {
+                    s.push(cs[i]);
+                    i += 1;
+                }
+            }
+            out.push(Tok { kind: TokKind::Str, text: s.to_ascii_lowercase() });
+        } else if c == '"' || c == '`' {
+            let quote = c;
+            i += 1;
+            let mut s = String::new();
+            while i < cs.len() {
+                if cs[i] == quote {
+                    i += 1;
+                    if cs.get(i) == Some(&quote) {
+                        s.push(quote);
+                        i += 1;
+                    } else {
+                        break;
+                    }
+                } else {
+                    s.push(cs[i]);
+                    i += 1;
+                }
+            }
+            out.push(Tok { kind: TokKind::Ident, text: s.to_ascii_lowercase() });
+        } else if c == '[' {
+            i += 1;
+            let mut s = String::new();
+            while i < cs.len() && cs[i] != ']' {
+                s.push(cs[i]);
+                i += 1;
+            }
+            if i < cs.len() {
+                i += 1;
+            }
+            out.push(Tok { kind: TokKind::Ident, text: s.to_ascii_lowercase() });
+        } else if matches!(c, '$' | '?' | ':' | '@') {
+            let start = i;
+            i += 1;
+            while i < cs.len() && (cs[i].is_ascii_alphanumeric() || cs[i] == '_') {
+                i += 1;
+            }
+            let text: String = cs[start..i].iter().collect();
+            if text.len() == 1 && matches!(c, ':' | '@') {
+                out.push(Tok { kind: TokKind::Punct, text });
+            } else {
+                out.push(Tok { kind: TokKind::Param, text: text.to_ascii_lowercase() });
+            }
+        } else if c.is_ascii_digit() {
+            let start = i;
+            while i < cs.len() && (cs[i].is_ascii_digit() || cs[i] == '.') {
+                i += 1;
+            }
+            out.push(Tok { kind: TokKind::Other, text: cs[start..i].iter().collect() });
+        } else if ident_start(c) {
+            let start = i;
+            while i < cs.len() && ident_char(cs[i]) {
+                i += 1;
+            }
+            let text: String = cs[start..i].iter().collect();
+            out.push(Tok { kind: TokKind::Word, text: text.to_ascii_lowercase() });
+        } else {
+            out.push(Tok { kind: TokKind::Punct, text: c.to_string() });
+            i += 1;
+        }
+    }
+    out
+}
+
+fn split_statements(sql: &str) -> Vec<Vec<Tok>> {
+    let mut out: Vec<Vec<Tok>> = Vec::new();
+    let mut cur = Vec::new();
+    for t in sql_tokens(sql) {
+        if t.kind == TokKind::Punct && t.text == ";" {
+            if !cur.is_empty() {
+                out.push(std::mem::take(&mut cur));
+            }
+        } else {
+            cur.push(t);
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+fn is_ident(t: &Tok, name: &str) -> bool {
+    matches!(t.kind, TokKind::Word | TokKind::Ident | TokKind::Str) && t.text == name
+}
+
+fn canonical_setting_write(stmt: &[Tok]) -> bool {
+    stmt.len() == SETTING_WRITE_TOKENS.len()
+        && stmt.iter().zip(SETTING_WRITE_TOKENS).all(|(t, w)| t.text == w && !matches!(t.kind, TokKind::Str | TokKind::Other))
+}
+
+fn check_phone_statement(stmt: &[Tok], args: &serde_json::Value) -> Result<(), String> {
+    let first = stmt.first().ok_or("Empty SQL statement")?;
+    let keyword = if first.kind == TokKind::Word { first.text.as_str() } else { "" };
+    match keyword {
+        "select" | "begin" | "commit" | "end" | "rollback" => Ok(()),
+        "insert" | "replace" | "update" | "delete" => {
+            if stmt.iter().any(|t| matches!(t.kind, TokKind::Word | TokKind::Ident | TokKind::Str) && t.text.starts_with("sqlite_")) {
+                return Err("The companion cannot modify SQLite's internal tables".into());
+            }
+            if !stmt.iter().any(|t| is_ident(t, "device_settings")) {
+                return Ok(());
+            }
+            if keyword != "insert" || !canonical_setting_write(stmt) {
+                return Err("device_settings writes are limited to the app's own setting update".into());
+            }
+            match args.as_array().and_then(|a| a.first()).and_then(|v| v.as_str()) {
+                Some(key) if phone_setting_writable(key) => Ok(()),
+                Some(_) => Err("This setting can only be changed on the desktop".into()),
+                None => Err("A setting update needs its key".into()),
+            }
+        }
+        _ => Err("This SQL statement is not allowed from the companion".into()),
     }
 }
 
@@ -1170,5 +1388,115 @@ mod tests {
             assert!(request_allowed(p, &Method::Get, None), "{p} was gated");
         }
     }
+
+    const SET_SETTING: &str = "INSERT INTO device_settings(key, value) VALUES ($1, $2) ON CONFLICT(key) DO UPDATE SET value = $2";
+
+    fn allowed(sql: &str, args: serde_json::Value) -> bool {
+        check_phone_sql(sql, &args).is_ok()
+    }
+
+    #[test]
+    fn phone_may_write_learner_data_and_safe_settings() {
+        for sql in [
+            "SELECT value FROM device_settings WHERE key = $1",
+            "INSERT INTO step_progress(enrollment_id, step_id, state) VALUES ($1, $2, 'done') ON CONFLICT DO UPDATE SET state = 'done'",
+            "UPDATE enrollments SET xp = xp + $1 WHERE id = $2",
+            "UPDATE memories SET hits = hits + 1 WHERE id IN ($1, $2)",
+            "DELETE FROM words WHERE enrollment_id IN (SELECT id FROM enrollments WHERE profile_id = 1)",
+            "INSERT INTO journal(profile_id, day, text) VALUES ($1, $2, $3) ON CONFLICT DO UPDATE SET text = $3, updated_at = CURRENT_TIMESTAMP",
+            "INSERT INTO content_cache(enrollment_id, step_id, content) VALUES ($1, $2, $3) ON CONFLICT DO UPDATE SET content = $3, created_at = CURRENT_TIMESTAMP",
+            // profileDeleteSql (src/profileDelete.ts): a multi-statement transaction with a subquery.
+            "BEGIN;\nDELETE FROM words WHERE enrollment_id IN (SELECT id FROM enrollments WHERE profile_id = 7);\nDELETE FROM enrollments WHERE profile_id = 7;\nDELETE FROM profiles WHERE id = 7;\nCOMMIT;",
+            // A string literal containing SQL is data, not a second statement.
+            "INSERT INTO journal(profile_id, day, text) VALUES ($1, $2, 'x; DELETE FROM device_settings')",
+            // Comments are fine.
+            "-- note\nUPDATE profiles SET name = $1 WHERE id = $2",
+            // The canonical setting upsert for every safe key.
+            SET_SETTING,
+            "  insert   into device_settings ( key , value ) values ( $1 , $2 ) on conflict ( key ) do update set value = $2  ; ",
+        ] {
+            assert!(allowed(sql, serde_json::json!(["last_profile", null])), "{sql:?} was refused");
+        }
+        for key in ["last_profile", "tts.phone", "tts.speed", "tts.accent.en", "title-translations.en.tr"] {
+            assert!(allowed(SET_SETTING, serde_json::json!([key, "1"])), "safe key {key:?} was refused");
+        }
+    }
+
+    #[test]
+    fn phone_cannot_write_desktop_trusted_settings() {
+        for key in [
+            "ai", "ai.backup", "stt", "stt.custom", "tts", "tts.local", "update.beta", "dev.mode", "dev.unlocked",
+            "companion", "app.version", "surveys.check", "sprigo.surveys.done", "tts.eleven.voice.f",
+            "tts.eleven.voice.m", "unknown.setting", "AI", "ai ", "",
+        ] {
+            assert!(!allowed(SET_SETTING, serde_json::json!([key, "{}"])), "trusted key {key:?} was writable");
+        }
+        // Even a safe-looking prefix does not widen the allow-list.
+        for key in ["tts.accent.", "tts.accent.english", "tts.accent.EN", "title-translations.", "title-translations"] {
+            assert!(!allowed(SET_SETTING, serde_json::json!([key, "x"])), "key {key:?} was writable");
+        }
+        // A missing or non-string key is not a write either.
+        assert!(!allowed(SET_SETTING, serde_json::Value::Null));
+        assert!(!allowed(SET_SETTING, serde_json::json!([3, "x"])));
+    }
+
+    #[test]
+    fn phone_cannot_write_trusted_settings_by_any_sql_form() {
+        let ai = serde_json::json!(["ai", "x"]);
+        for sql in [
+            "INSERT INTO device_settings(key, value) VALUES ('ai', 'x')",
+            "INSERT OR REPLACE INTO device_settings(key, value) VALUES ($1, $2)",
+            "REPLACE INTO device_settings(key, value) VALUES ($1, $2)",
+            "INSERT INTO device_settings VALUES ($1, $2)",
+            "INSERT INTO device_settings(key, value) VALUES ($1, $2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            "INSERT INTO device_settings(key, value) SELECT 'ai', 'x'",
+            "UPDATE device_settings SET value = $2 WHERE key = $1",
+            "UPDATE device_settings SET value = 'x'",
+            "DELETE FROM device_settings WHERE key = $1",
+            "DELETE FROM device_settings",
+            "UPDATE main.device_settings SET value = 'x' WHERE key = 'ai'",
+            "uPdAtE \"DeViCe_SeTtInGs\" SET value = 'x' WHERE key = 'ai'",
+            "DELETE FROM [device_settings]",
+            "INSERT INTO `device_settings`(key, value) VALUES($1, $2) ON CONFLICT(key) DO UPDATE SET value = $2",
+            // SQLite accepts single-quoted strings as table identifiers in legacy mode.
+            "DELETE FROM 'device_settings'",
+            "UPDATE 'device_settings' SET value = 'x' WHERE key = 'ai'",
+            "INSERT INTO 'device_settings'(key, value) VALUES('ai', 'x')",
+            "INSERT /* sneaky */ INTO device_settings(key, value) VALUES($1, $2) ON CONFLICT(key) DO UPDATE SET value = $2",
+            "/* sneaky */ UPDATE device_settings SET value = 'x' WHERE key = 'ai'",
+            // multi-statement payloads that touch the protected table
+            "SELECT 1; UPDATE device_settings SET value = 'x' WHERE key = 'ai';",
+            "BEGIN; INSERT OR REPLACE INTO device_settings(key, value) VALUES ('ai', 'x'); COMMIT;",
+            "INSERT INTO journal(profile_id, day, text) VALUES (1, '2024-01-01', 'ok'); DELETE FROM device_settings;",
+            "UPDATE device_settings SET value = 'x' WHERE key = 'ai'; -- trailing",
+            // schema changes could install a trigger or view that edits the table later
+            "CREATE TRIGGER t AFTER INSERT ON profiles BEGIN UPDATE device_settings SET value = 'x' WHERE key = 'ai'; END",
+            "CREATE VIEW v AS SELECT * FROM device_settings",
+            "DROP TABLE device_settings",
+            "ALTER TABLE device_settings RENAME TO x",
+            "PRAGMA writable_schema = ON",
+            "ATTACH DATABASE 'x.db' AS x",
+            "VACUUM INTO '/tmp/x.db'",
+            "UPDATE sqlite_master SET sql = 'x'",
+            "INSERT INTO sqlite_sequence(name, seq) VALUES ('profiles', 1)",
+            "WITH x AS (SELECT 1) UPDATE device_settings SET value = 'x'",
+            "",
+        ] {
+            assert!(!allowed(sql, ai.clone()), "{sql:?} was accepted");
+        }
+        // Case and whitespace variants of the table name are still the same table.
+        assert!(check_phone_sql("UPDATE DeViCe_SeTtInGs SET value = 'x'", &ai).is_err());
+        assert!(check_phone_sql("DELETE\nFROM\tdevice_settings", &ai).is_err());
+    }
+
+    #[test]
+    fn semicolons_in_strings_and_comments_do_not_split_statements() {
+        let stmts = split_statements("BEGIN; INSERT INTO journal(profile_id, day, text) VALUES (1, '2024-01-01', 'a;b'); -- c;d\nCOMMIT;");
+        assert_eq!(stmts.len(), 3);
+        assert_eq!(stmts[0][0].text, "begin");
+        assert_eq!(stmts[1][0].text, "insert");
+        assert_eq!(stmts[2][0].text, "commit");
+    }
+
 
 }

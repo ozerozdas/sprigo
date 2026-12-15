@@ -55,6 +55,7 @@ const PIPER: Record<string, Record<"f" | "m", string>> = {
   // Persian: the bundled library ships two fa_IR voices and both are male; amir stands in for the female one
   // (as dfki does for Turkish). Voice ids checked against the library's own list (voices_static, downloads from its CDN).
   fa: { f: "fa_IR-amir-medium", m: "fa_IR-gyro-medium" },
+  ru: { f: "ru_RU-irina-medium", m: "ru_RU-dmitri-medium" },
 };
 // Accents (#35): where an engine has a voice for one, it is used; elsewhere the language's default voice speaks.
 const PIPER_ACCENT: Record<string, Record<"f" | "m", string>> = { "en-GB": { f: "en_GB-cori-medium", m: "en_GB-alan-medium" } };

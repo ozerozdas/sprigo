@@ -32,6 +32,7 @@ const HELLO: Record<string, string> = {
   en: "Hello! Nice to meet you. How are you today?", tr: "Merhaba! Tanıştığıma memnun oldum. Bugün nasılsın?",
   de: "Hallo! Schön, dich kennenzulernen. Wie geht es dir heute?", fr: "Bonjour ! Ravi de te rencontrer. Comment vas-tu aujourd'hui ?",
   es: "¡Hola! Encantado de conocerte. ¿Cómo estás hoy?", hu: "Szia! Örülök, hogy megismerhetlek. Hogy vagy ma?",
+  ru: "Привет! Приятно познакомиться. Как ты сегодня?",
 };
 
 /** Voice quality as signal bars: more bars, more natural. */

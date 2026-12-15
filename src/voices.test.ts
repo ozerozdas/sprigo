@@ -10,6 +10,12 @@ test("known names match by gender", () => {
   assert.equal(pickSystemVoice(voices, "en", "f").pitch, 1);
 });
 
+test("Russian picks Milena and Yuri", () => {
+  const ru = [{ name: "Katya", lang: "ru-RU" }, { name: "Milena", lang: "ru-RU" }, { name: "Yuri", lang: "ru-RU" }];
+  assert.equal(pickSystemVoice(ru, "ru-RU", "f").voice?.name, "Milena");
+  assert.equal(pickSystemVoice(ru, "ru-RU", "m").voice?.name, "Yuri");
+});
+
 test("no known name falls back to the first voice with a pitch shift", () => {
   const r = pickSystemVoice(voices, "tr-TR", "m");
   assert.equal(r.voice?.name, "Yelda");

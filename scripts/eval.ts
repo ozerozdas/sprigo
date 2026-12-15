@@ -25,6 +25,7 @@ const CASES: { course: Lang; step: string; native: Lang }[] = [
   { course: "hu", step: "likes-dislikes", native: "en" }, // Hungarian as the target: definite conjugation in word_bank, error_correct, translate
   { course: "nl", step: "nl-a1-jezelf-voorstellen", native: "en" }, // Dutch as the target: A1 introductions, dialogue
   { course: "nl", step: "nl-a2-perfectum-regelmatig", native: "en" }, // Dutch A2: participles in fill_blank, error_correct, listen_type
+  { course: "ru", step: "ru-introduce-yourself", native: "en" }, // Russian as the target: A1 translate, fill_blank, word_bank, dialogue
 ];
 
 /** Normal steps only: the part of stepContext (src/lessons.ts, which imports the database) the cases need. */
@@ -176,7 +177,7 @@ for (const model of models) {
         items.push(JUDGE ? { ...r, failed, judge: await judgeItem(c, r) } : { ...r, failed });
       }
       const count_ok = acts.every((a) => raws.filter((r) => r.key === a.key).length === a.count);
-      cases.push({ ...k, level: c.level, fallback, ms, count_ok, ...lessonMetrics(c.step.vocabulary, raws, k.native), items });
+      cases.push({ ...k, level: c.level, fallback, ms, count_ok, ...lessonMetrics(c.step.vocabulary, raws, k.native, k.course), items });
       console.error(`  ${k.course}/${k.step}: ${items.filter((it) => !it.failed.length).length}/${items.length} pass, ${ms} ms${fallback ? ", fallback" : ""}`);
     } catch (e) {
       cases.push({ ...k, level: c.level, error: short(e) });
