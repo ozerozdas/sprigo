@@ -1,6 +1,6 @@
 // Graded listening episodes (#47): a 3–5 minute two-voice episode at the learner's level, built from
 // cached parts so a slow small model never has to write the whole thing in one 180 s call.
-// Pure module, tested by src/episode.test.ts; the AI calls live in src/lessons.ts, the screen in src/Episode.tsx.
+// Pure module, tested by src/episodes.test.ts; the AI calls live in src/lessons.ts, the screen in src/Episode.tsx.
 import { z } from "zod";
 import { cleanLines, cleanQuestions, QUESTIONS_MAX, QUESTIONS_MIN, type ListeningLine, type ListeningQuestion } from "./listening.ts";
 import type { Cefr } from "./course.ts";
@@ -9,8 +9,8 @@ export const EPISODE_PARTS = 4; // sequential parts; each is cached, so a timeou
 export const EPISODE_PART_LINES_MIN = 4;
 export const EPISODE_PART_LINES_MAX = 14;
 export const EPISODE_LINES_MAX = EPISODE_PARTS * EPISODE_PART_LINES_MAX;
-/** Playback speeds offered by the episode player (0.7×, 1×, 1.25×). */
-export const EPISODE_SPEEDS = [0.7, 1, 1.25] as const;
+/** Playback speeds offered by the episode player (0.7×, 1×, 1.2×), within the speech engines' range (src/tts.ts SPEED). */
+export const EPISODE_SPEEDS = [0.7, 1, 1.2] as const;
 
 /** Cache key and lesson id: `episode:<level>:<unit>`, like story/guide/practice/listen keys. */
 export const episodeId = (level: Cefr, unit: string) => `episode:${level}:${unit}`;
@@ -49,10 +49,11 @@ export type EpisodeLine = ListeningLine;
 export type EpisodeQuestion = ListeningQuestion;
 export type ListeningEpisode = { title: string; lines: EpisodeLine[]; questions: EpisodeQuestion[] };
 export type EpisodePart = { title: string; lines: EpisodeLine[] };
-/** Cached generation state: completed line parts and, once written, the questions. */
-export type EpisodeCache = EpisodePart & { questions: EpisodeQuestion[]; parts: number };
+/** Cached generation state: completed line parts and, once written, the questions.
+ *  `partLines` keeps how many lines each completed part added, so a corrupt row can be validated and resume missing parts. */
+export type EpisodeCache = EpisodePart & { questions: EpisodeQuestion[]; parts: number; partLines: number[] };
 
-export const emptyEpisode = (): EpisodeCache => ({ title: "", lines: [], questions: [], parts: 0 });
+export const emptyEpisode = (): EpisodeCache => ({ title: "", lines: [], questions: [], parts: 0, partLines: [] });
 
 export function episodePartPrompt(
   level: Cefr, unitTitle: string, vocabulary: string[], grammar: string[],
@@ -91,11 +92,14 @@ export const cleanEpisodeQuestions = (raw: z.infer<typeof looseEpisodeQuizSchema
   cleanQuestions(raw.questions ?? [], QUESTIONS_MAX);
 
 export function addEpisodePart(state: EpisodeCache, part: EpisodePart): EpisodeCache {
+  const added = part.lines.slice(0, Math.max(0, EPISODE_LINES_MAX - state.lines.length));
+  const partLines = added.length ? [...state.partLines, added.length] : state.partLines;
   return {
     title: state.title || part.title,
-    lines: [...state.lines, ...part.lines].slice(0, EPISODE_LINES_MAX),
+    lines: [...state.lines, ...added],
     questions: state.questions,
-    parts: state.parts + 1,
+    parts: partLines.length,
+    partLines,
   };
 }
 
@@ -107,16 +111,53 @@ const cacheSchema = z.object({
   title: z.string().catch(""),
   lines: z.array(looseLine).catch([]),
   questions: z.array(looseQuestion).catch([]),
-  parts: z.number().catch(0),
+  partLines: z.array(z.number()).catch([]),
 });
 
-/** Reads a cached generation state defensively: a corrupt or partial row restarts only what is missing. */
+/** Runs the remaining generation steps from `state`: each completed part is saved at once, then the quiz.
+ *  Shared by src/lessons.ts and the unit tests so a timeout retry resumes from the cached parts. */
+export async function resumeEpisode(
+  state: EpisodeCache,
+  nextPart: (index: number, state: EpisodeCache) => Promise<EpisodePart>,
+  quiz: (state: EpisodeCache) => Promise<EpisodeQuestion[]>,
+  save: (state: EpisodeCache) => Promise<void>,
+): Promise<ListeningEpisode> {
+  for (let i = state.parts; i < EPISODE_PARTS; i++) {
+    const part = await nextPart(i, state);
+    state = addEpisodePart(state, part);
+    await save(state);
+  }
+  if (!state.questions.length) {
+    const questions = await quiz(state);
+    if (!questions.length) throw new Error("The model returned no usable questions.");
+    state = withEpisodeQuestions(state, questions);
+    await save(state);
+  }
+  return toEpisode(state);
+}
+
+/** Reads a cached generation state defensively: only parts supported by their stored line counts count as done,
+ *  so a corrupt row resumes missing parts instead of skipping them. */
 export function readEpisodeCache(raw: unknown): EpisodeCache | null {
   if (!raw || typeof raw !== "object") return null;
   const parsed = cacheSchema.safeParse(raw);
   if (!parsed.success) return null;
   const lines = cleanLines(parsed.data.lines, EPISODE_LINES_MAX);
   const questions = cleanQuestions(parsed.data.questions, QUESTIONS_MAX, false);
-  const parts = lines.length ? Math.max(0, Math.min(EPISODE_PARTS, Math.trunc(parsed.data.parts))) : 0;
-  return { title: parsed.data.title.trim(), lines, questions, parts };
+  let parts = 0, used = 0;
+  for (const n of parsed.data.partLines) {
+    if (parts >= EPISODE_PARTS) break;
+    if (!Number.isInteger(n) || n < 1 || n > EPISODE_PART_LINES_MAX) break;
+    if (used + n > lines.length) break;
+    used += n;
+    parts++;
+  }
+  const kept = lines.slice(0, used);
+  return {
+    title: parsed.data.title.trim(),
+    lines: kept,
+    questions: kept.length ? questions : [],
+    parts,
+    partLines: parsed.data.partLines.slice(0, parts),
+  };
 }

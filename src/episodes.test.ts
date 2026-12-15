@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {
   EPISODE_LINES_MAX, EPISODE_PARTS, EPISODE_SPEEDS, addEpisodePart, cleanEpisodePart, cleanEpisodeQuestions, emptyEpisode,
   episodeComplete, episodeId, episodePartPrompt, episodePartSchema, episodeQuizPrompt, episodeQuizSchema, episodeSpeed,
-  looseEpisodePartSchema, looseEpisodeQuizSchema, parseEpisodeId, readEpisodeCache, toEpisode, withEpisodeQuestions,
-  type ListeningEpisode,
+  looseEpisodePartSchema, looseEpisodeQuizSchema, parseEpisodeId, readEpisodeCache, resumeEpisode, toEpisode, withEpisodeQuestions,
+  type EpisodeCache, type EpisodePart, type ListeningEpisode,
 } from "./episodes.ts";
 import { mistakeItem } from "./listening.ts";
 
@@ -74,6 +74,7 @@ test("parts assemble into one episode; title comes from the first non-empty part
   state = addEpisodePart(state, { title: "Título", lines: [l("Luis", "Dos.")] });
   assert.equal(state.title, "Título");
   assert.equal(state.parts, 2);
+  assert.deepEqual(state.partLines, [1, 1]);
   assert.equal(episodeComplete(state), false);
   state = withEpisodeQuestions(state, [q("Who?", ["Ana", "Luis", "Miguel"])]);
   for (let i = state.parts; i < EPISODE_PARTS; i++) state = addEpisodePart(state, { title: "Otro", lines: [l("Ana", `Parte ${i}.`)] });
@@ -95,14 +96,61 @@ test("a cached state is read defensively: corrupt rows restart, partial rows kee
     lines: [l("Ana", "Hola."), { speaker: "Luis", text: "" }],
     questions: [q("Who?", ["Ana", "Luis", "Miguel"], 2)],
     parts: 99,
+    partLines: [1],
   })!;
   assert.equal(partial.title, "T");
   assert.equal(partial.lines.length, 1);
   assert.equal(partial.questions.length, 1);
   assert.equal(partial.questions[0].options[partial.questions[0].answer], "Miguel");
-  assert.equal(partial.parts, EPISODE_PARTS);
+  assert.equal(partial.parts, 1, "part count comes from the stored per-part line counts, not a claimed total");
+  assert.deepEqual(partial.partLines, [1]);
+  // A row claiming every part but missing the lines of later parts counts only the parts actually stored.
+  const short = readEpisodeCache({
+    title: "T", lines: [l("Ana", "a"), l("Luis", "b"), l("Ana", "c")], questions: [], parts: 4, partLines: [2, 2, 2, 2],
+  })!;
+  assert.equal(short.parts, 1);
+  assert.equal(short.lines.length, 2);
+  assert.deepEqual(short.partLines, [2]);
+  const noCounts = readEpisodeCache({ lines: [l("Ana", "Hola.")], parts: 4 })!;
+  assert.equal(noCounts.parts, 0, "without per-part counts the cached lines cannot be trusted");
+  assert.equal(noCounts.lines.length, 0);
+  const badCount = readEpisodeCache({ lines: [l("Ana", "a"), l("Luis", "b"), l("Ana", "c")], partLines: [2, 0, 1], parts: 3 })!;
+  assert.equal(badCount.parts, 1);
+  assert.deepEqual(badCount.partLines, [2]);
   const noLines = readEpisodeCache({ parts: 3, lines: [], questions: [], title: "x" })!;
   assert.equal(noLines.parts, 0, "no cached lines means no completed part");
+});
+
+test("episode generation resumes from the saved parts after a timeout, without regenerating them", async () => {
+  const part = (i: number): EpisodePart => ({ title: "T", lines: [l("Ana", `A${i}`), l("Luis", `L${i}`)] });
+  const saves: EpisodeCache[] = [];
+  const asked: number[] = [];
+  await assert.rejects(resumeEpisode(
+    emptyEpisode(),
+    async (i) => { asked.push(i); if (i === 2) throw new Error("timeout"); return part(i); },
+    async () => [q("Who?", ["Ana", "Luis", "Miguel"])],
+    async (s) => { saves.push(JSON.parse(JSON.stringify(s))); },
+  ), /timeout/);
+  assert.deepEqual(asked, [0, 1, 2]);
+  assert.equal(saves.length, 2);
+  const cached = readEpisodeCache(saves[saves.length - 1])!;
+  assert.equal(cached.parts, 2);
+  assert.equal(cached.lines.length, 4);
+  const resumed: number[] = [];
+  let quizCalls = 0;
+  const episode = await resumeEpisode(
+    cached,
+    async (i) => { resumed.push(i); return part(i); },
+    async () => { quizCalls++; return [q("Who?", ["Ana", "Luis", "Miguel"])]; },
+    async (s) => { saves.push(JSON.parse(JSON.stringify(s))); },
+  );
+  assert.deepEqual(resumed, [2, 3], "only the missing parts are generated");
+  assert.equal(quizCalls, 1);
+  assert.equal(episode.lines.length, 8);
+  assert.equal(episode.questions.length, 1);
+  const full = readEpisodeCache(saves[saves.length - 1])!;
+  assert.equal(full.parts, EPISODE_PARTS);
+  assert.deepEqual(full.partLines, [2, 2, 2, 2]);
 });
 
 test("the part prompt asks for the part, level, unit material and continuation; the quiz prompt gets the transcript", () => {
@@ -124,13 +172,14 @@ test("the part prompt asks for the part, level, unit material and continuation; 
   assert.ok(qp.includes("0-based index"));
 });
 
-test("speeds are 0.7, 1 and 1.25, and an odd request snaps to the nearest offered speed", () => {
-  assert.deepEqual([...EPISODE_SPEEDS], [0.7, 1, 1.25]);
+test("speeds are 0.7, 1 and 1.2 (the engines' maximum), and an odd request snaps to the nearest offered speed", () => {
+  assert.deepEqual([...EPISODE_SPEEDS], [0.7, 1, 1.2]);
   assert.equal(episodeSpeed(1), 1);
   assert.equal(episodeSpeed(0.7), 0.7);
-  assert.equal(episodeSpeed(1.25), 1.25);
+  assert.equal(episodeSpeed(1.2), 1.2);
+  assert.equal(episodeSpeed(1.25), 1.2);
   assert.equal(episodeSpeed(0.74), 0.7);
-  assert.equal(episodeSpeed(1.15), 1.25);
+  assert.equal(episodeSpeed(1.15), 1.2);
 });
 
 test("a wrong episode answer reuses mistakeItem with the episode transcript as context", () => {

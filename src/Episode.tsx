@@ -12,7 +12,7 @@ import {
   checkAnswer, lastQuestion, listeningGems, listeningXp, mistakeItem, nextQuestion, openQuiz, selectOption, type Quiz,
 } from "./listening";
 import { EPISODE_SPEEDS, episodeId, type ListeningEpisode } from "./episodes";
-import { pauseEpisode, playEpisode, setEpisodeRate, stopEpisode, useEpisodePlayback, type EpisodeTrack } from "./episodePlayer";
+import { pauseEpisode, playEpisode, setEpisodeRate, stopEpisode, useEpisodePlayback, type EpisodeTrack } from "./episodePlayback";
 import { inField, keyAction, type KeyState } from "./keys";
 import { dirOf, nativeDir } from "./textDir";
 import * as db from "./db";
@@ -29,7 +29,8 @@ export function Episode({ level, unit: unitId }: { level: Cefr; unit: string }) 
   const lang = course?.iso ?? "en";
   const id = episodeId(level, unitId);
   const unit = course?.levels[level]?.units.find((u) => u.id === unitId);
-  const [gen, setGen] = useState(0);
+  const [gen, setGen] = useState({ n: 0, fresh: false });
+  const reload = (fresh: boolean) => setGen((g) => ({ n: g.n + 1, fresh }));
   const [episode, setEpisode] = useState<ListeningEpisode | null>(null);
   const [err, setErr] = useState("");
   const [stage, setStage] = useState<Stage>("listen");
@@ -49,7 +50,7 @@ export function Episode({ level, unit: unitId }: { level: Cefr; unit: string }) 
     if (!unit) { setEpisode(null); setErr(t("error.title")); return; }
     let live = true;
     setEpisode(null); setErr(""); setStage("listen"); setQuiz(openQuiz()); setResult(null); setTranscript(false);
-    loadEpisode(enrollment.id, { course, level, native: profile.native_lang }, unit, gen > 0)
+    loadEpisode(enrollment.id, { course, level, native: profile.native_lang }, unit, gen.fresh)
       .then((e) => live && setEpisode(e), (e) => live && setErr((e as Error).message));
     return () => { live = false; };
   }, [gen, enrollment?.id, course, level, unit, profile?.id, profile?.native_lang, t]);
@@ -60,7 +61,7 @@ export function Episode({ level, unit: unitId }: { level: Cefr; unit: string }) 
   const revealed = stage === "done" || (stage === "quiz" && quiz.checked && lastQuestion(quiz, qs.length)) || (stage === "listen" && transcript);
   const track: EpisodeTrack | null = episode && { id, level, unit: unitId, title, lang, lines: episode.lines };
   const quit = () => endLesson(); // playback keeps going in the background
-  const regenerate = () => { stopEpisode(); setGen((g) => g + 1); };
+  const regenerate = () => { stopEpisode(); reload(true); };
 
   const togglePlay = () => {
     if (!track) return;
@@ -116,7 +117,7 @@ export function Episode({ level, unit: unitId }: { level: Cefr; unit: string }) 
       if (a.do === "pick") return setQuiz(selectOption(quiz, a.index));
       if (a.do === "listen") return playLine(active?.index ?? 0);
       if (a.do !== "primary") return;
-      if (err) return setGen((g) => g + 1);
+      if (err) return reload(false);
       if (!episode) return;
       if (stage === "done") return quit();
       if (stage === "quiz" && q && !quiz.checked) { if (quiz.selected !== null) check(); return; }
@@ -163,7 +164,7 @@ export function Episode({ level, unit: unitId }: { level: Cefr; unit: string }) 
   );
 
   let body: React.ReactNode, footer: React.ReactNode;
-  if (err) body = <Failed msg={err} retry={() => setGen((g) => g + 1)} quit={quit} />;
+  if (err) body = <Failed msg={err} retry={() => reload(false)} quit={quit} />;
   else if (!episode) body = <Loading title={t("episode.title")} />;
   else if (stage === "done" && result) {
     body = <>
@@ -234,7 +235,7 @@ export function EpisodePlayerBar() {
         onClick={() => (p.playing ? pauseEpisode() : playEpisode(p))}>
         <Icon name={p.playing ? "pause" : "play"} />
       </button>
-      <button className="episode-bar-main" onClick={() => startLesson(p.id)} aria-label={t("episode.open")}>
+      <button className="episode-bar-main" onClick={() => startLesson(p.id)} aria-label={`${t("episode.open")}: ${p.title}`}>
         <b>{p.title}</b>
         <span className="muted small">{t("episode.progress", { n, total: p.lines.length })}</span>
       </button>

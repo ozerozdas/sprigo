@@ -142,10 +142,10 @@ test("play a longer episode, keep it playing while navigating away, then answer 
   await expect(dialog.getByRole("button", { name: "Pause episode" })).toBeVisible();
   expect(await pendingSpeech()).toBe(1);
 
-  // Speed control: 1.25× restarts the current line at the new rate; transcript toggle reveals the lines.
-  await dialog.getByRole("button", { name: "1.25×" }).click();
+  // Speed control: 1.2× restarts the current line at the new rate; transcript toggle reveals the lines.
+  await dialog.getByRole("button", { name: "1.2×" }).click();
   await expect.poll(async () => (await rates()).length).toBe(2);
-  expect((await rates())[1]).toBe(1.25);
+  expect((await rates())[1]).toBe(1.2);
   expect(await pendingSpeech()).toBe(1);
   await dialog.getByRole("button", { name: "Show transcript" }).click();
   await expect(dialog.getByText("Hola, Luis.").first()).toBeVisible();
@@ -165,7 +165,7 @@ test("play a longer episode, keep it playing while navigating away, then answer 
   expect(await pendingSpeech()).toBe(1);
 
   // Open the episode again from the mini-bar and take the quiz (first answer wrong → practice queue).
-  await bar.getByRole("button", { name: "Open episode" }).click();
+  await bar.getByRole("button", { name: /Open episode.*Un paseo por Sevilla/ }).click();
   const again = page.getByRole("dialog");
   await expect(again.getByRole("heading", { name: "Un paseo por Sevilla" })).toBeVisible();
   await expect(again.getByRole("button", { name: "Pause episode" })).toBeVisible();

@@ -12,9 +12,8 @@ import { cleanOps, looseMemory, memoryPrompt, memorySchema, memorySystem, pickMe
 import { practiceId, practicePrompt, practiceSchema, toPracticeSet, type PracticeSet } from "./practice";
 import { cleanListening, listeningId, listeningPrompt, listeningSchema, looseListeningSchema, type ListeningDialogue } from "./listening";
 import {
-  addEpisodePart, cleanEpisodePart, cleanEpisodeQuestions, emptyEpisode, episodeComplete, episodeId, episodePartPrompt, episodePartSchema,
-  episodeQuizPrompt, episodeQuizSchema, looseEpisodePartSchema, looseEpisodeQuizSchema, readEpisodeCache, toEpisode, withEpisodeQuestions, EPISODE_PARTS,
-  type ListeningEpisode,
+  cleanEpisodePart, cleanEpisodeQuestions, emptyEpisode, episodeId, episodePartPrompt, episodePartSchema, episodeQuizPrompt, episodeQuizSchema,
+  looseEpisodePartSchema, looseEpisodeQuizSchema, readEpisodeCache, resumeEpisode, EPISODE_PARTS, type ListeningEpisode,
 } from "./episodes";
 import { cleanDebrief, debriefPrompt, debriefSchema, debriefSystem, looseDebrief, looseRoleTurn, rehearsalSystem, roleTurnSchema, type RehearsalBrief } from "./rehearsal";
 import { avoidancePrompt, avoidanceSchema, looseAvoidance } from "./drills";
@@ -496,32 +495,42 @@ export async function loadListening(enrollmentId: number, c: Base, unit: Unit, f
 
 // ---- Listening episodes (#47): a 3–5 minute two-voice episode in cached parts, then its quiz ----
 
-export async function loadEpisode(enrollmentId: number, c: Base, unit: Unit, fresh = false): Promise<ListeningEpisode> {
+const episodeLoads = new Map<string, { promise: Promise<ListeningEpisode>; fresh: boolean }>();
+
+export function loadEpisode(enrollmentId: number, c: Base, unit: Unit, fresh = false): Promise<ListeningEpisode> {
   const key = episodeId(c.level, unit.id);
-  // A corrupt cache row must not stop an episode; start fresh instead.
-  const cached = fresh ? null : await getCached<unknown>(enrollmentId, key).catch(() => null);
-  let state = readEpisodeCache(cached) ?? emptyEpisode();
-  if (episodeComplete(state)) return toEpisode(state);
-  const words = [...new Set(unit.steps.flatMap((s) => s.vocabulary))];
-  const grammar = [...new Set(unit.steps.flatMap((s) => s.grammar.map((g) => g.pattern)))];
-  for (let i = state.parts; i < EPISODE_PARTS; i++) {
-    const previous = state.lines.slice(-8).map((l) => `${l.speaker}: ${l.text}`);
-    const raw = await generate(episodePartSchema, systemPrompt(c),
-      episodePartPrompt(c.level, unit.title, words, grammar, i + 1, EPISODE_PARTS, state.title, previous), "practice", undefined, looseEpisodePartSchema);
-    const part = cleanEpisodePart(raw);
-    if (!part) throw new Error("The model returned no usable episode lines.");
-    state = addEpisodePart(state, part);
-    await putCached(enrollmentId, key, state); // each part is kept, so a retry resumes here
-  }
-  if (!state.questions.length) {
-    const transcript = state.lines.map((l) => `${l.speaker}: ${l.text}`).join("\n");
-    const raw = await generate(episodeQuizSchema, systemPrompt(c), episodeQuizPrompt(c.level, unit.title, transcript), "practice", undefined, looseEpisodeQuizSchema);
-    const questions = cleanEpisodeQuestions(raw);
-    if (!questions.length) throw new Error("The model returned no usable questions.");
-    state = withEpisodeQuestions(state, questions);
-    await putCached(enrollmentId, key, state);
-  }
-  return toEpisode(state);
+  const loadKey = `${enrollmentId}:${key}`;
+  // Concurrent loads for the same key share one promise, so a re-render or double click never generates twice.
+  const hit = episodeLoads.get(loadKey);
+  if (hit && (!fresh || hit.fresh)) return hit.promise;
+  const promise = (async () => {
+    // A corrupt cache row must not stop an episode; start fresh instead.
+    const cached = fresh ? null : await getCached<unknown>(enrollmentId, key).catch(() => null);
+    const state = readEpisodeCache(cached) ?? emptyEpisode();
+    const words = [...new Set(unit.steps.flatMap((s) => s.vocabulary))];
+    const grammar = [...new Set(unit.steps.flatMap((s) => s.grammar.map((g) => g.pattern)))];
+    return resumeEpisode(state,
+      async (i, saved) => {
+        const previous = saved.lines.slice(-8).map((l) => `${l.speaker}: ${l.text}`);
+        const raw = await generate(episodePartSchema, systemPrompt(c),
+          episodePartPrompt(c.level, unit.title, words, grammar, i + 1, EPISODE_PARTS, saved.title, previous), "practice", undefined, looseEpisodePartSchema);
+        const part = cleanEpisodePart(raw);
+        if (!part) throw new Error("The model returned no usable episode lines.");
+        return part;
+      },
+      async (saved) => {
+        const transcript = saved.lines.map((l) => `${l.speaker}: ${l.text}`).join("\n");
+        const raw = await generate(episodeQuizSchema, systemPrompt(c), episodeQuizPrompt(c.level, unit.title, transcript), "practice", undefined, looseEpisodeQuizSchema);
+        return cleanEpisodeQuestions(raw);
+      },
+      (next) => putCached(enrollmentId, key, next), // each part is kept, so a retry resumes here
+    );
+  })();
+  const entry = { promise, fresh };
+  episodeLoads.set(loadKey, entry);
+  const clear = () => { if (episodeLoads.get(loadKey) === entry) episodeLoads.delete(loadKey); };
+  promise.then(clear, clear);
+  return promise;
 }
 
 // ---- Garden note: one short message, rewritten every NOTE_DAYS or when the roots' mood changes ----

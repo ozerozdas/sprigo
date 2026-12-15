@@ -25,6 +25,7 @@ import { parseWriteId } from "./writing";
 import { Writing } from "./Write";
 import { Listening } from "./Listen";
 import { Episode, EpisodePlayerBar } from "./Episode";
+import { stopEpisode } from "./episodePlayback";
 import { parseListeningId } from "./listening";
 import { parseEpisodeId } from "./episodes";
 import { Learn } from "./screens/Learn";
@@ -212,7 +213,7 @@ function FutureOrFailed({ e, future }: { e: BootError; future: boolean }) {
 
 export default function App() {
   const { t, i18n } = useTranslation();
-  const { ready, bootError, profile, route, sheet, openSheet, closeSheet, toastMsg, toastOn, lessonId, endLesson, s, setS, course, tutors } = useApp();
+  const { ready, bootError, profile, enrollment, route, sheet, openSheet, closeSheet, toastMsg, toastOn, lessonId, endLesson, s, setS, course, tutors } = useApp();
   const { wrappedEntry, wrappedYear, openWrapped, closeWrapped } = useApp();
   const splash = useSplash(ready);
   const langName = useLangName();
@@ -228,6 +229,9 @@ export default function App() {
   const episode = lessonId?.startsWith("episode:") ? parseEpisodeId(lessonId) : undefined;
   const badTalk = talk === null || story === null || writing === null || listening === null || episode === null || (!!callWho && !callCh);
   useEffect(() => { if (badTalk) endLesson(); }, [badTalk]);
+
+  // Logout, profile switch or course switch removes the mini-bar with the episode screen; never leave audio playing unstoppable.
+  useEffect(() => { stopEpisode(); }, [profile?.id, enrollment?.id]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && sheet) closeSheet(); };
