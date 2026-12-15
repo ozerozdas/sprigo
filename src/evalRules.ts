@@ -2,7 +2,7 @@
 // Pure module (no Vite/Tauri imports), tested by src/evalRules.test.ts.
 import { givesAway, normalize, REGISTRY, strayScript } from "./activities.ts";
 
-export const LANGS = ["en", "de", "es", "fr", "tr", "hu", "pl", "ro", "nl"] as const;
+export const LANGS = ["en", "de", "es", "fr", "tr", "hu", "pl", "ro", "nl", "ru"] as const;
 export type Lang = (typeof LANGS)[number];
 export const RULES = ["answer_in_options", "distinct_options", "no_leak", "target_lang", "native_lang", "one_blank", "dropped"] as const;
 export type Rule = (typeof RULES)[number];
@@ -23,6 +23,7 @@ const STOP: Record<Lang, Set<string>> = {
   ro: new Set("și este sunt ai avem aveți au eu tu el ea noi voi ei ele în un la de cu din pentru mulțumesc bine".split(" ")),
   nl: new Set("de het een is zijn ben bent was waren ik jij je hij zij ze wij we jullie en niet geen van met voor op naar dat dit die wat hoe waar ook maar nog heel goed dank graag heb heeft welke welk betekent woord zin zeg zegt hoor als iemand".split(" ")),
   pl: new Set("w z na nie się jest że jak co ale tak czy ten ta jestem mam masz bardzo dla od po przez który która które jeśli bo już też tylko kiedy gdzie dlaczego zdanie słowo".split(" ")),
+  ru: new Set("и в не на я что он с как а то все она так его но да ты к у же вы за бы по только ее мне было вот от меня еще нет о из ему теперь когда даже ну ли если уже или ни быть был него до вас вам ведь там потом себя ничего ей может они тут где есть надо ней для мы тебя их чем была сам чтоб без чего раз тоже себе под будет ж тогда кто этот того потому этого какой совсем ним здесь этом один почти мой тем чтобы нее сейчас были куда зачем всех никогда можно при два об другой хоть после над больше тот через эти нас про всего них какая много".split(" ")),
 };
 // Letters only one of these languages uses (ö and ü are shared by German, Turkish and Hungarian, ç by French and Turkish,
 // á, í, ó and ú by Spanish, Hungarian and Polish); Hungarian's sz and zs are letters of its alphabet, and sz is a
@@ -30,7 +31,7 @@ const STOP: Record<Lang, Set<string>> = {
 // (energy, physics).
 // Dutch has no letter of its own; ij (mij, tijd, bijna) is a digraph that the other languages here hardly ever
 // write, so it marks Dutch the way sz and zs mark Hungarian.
-const MARK: Record<Lang, RegExp> = { en: /(?!)/, de: /[ßä]/, es: /ñ/, fr: /[èêœàâùû]/, tr: /[ışğ]/, hu: /[őű]|sz|zs/, pl: /[ąćęłńśźż]|cz|sz/, ro: /[ăîșț]/, nl: /ij/ };
+const MARK: Record<Lang, RegExp> = { en: /(?!)/, de: /[ßä]/, es: /ñ/, fr: /[èêœàâùû]/, tr: /[ışğ]/, hu: /[őű]|sz|zs/, pl: /[ąćęłńśźż]|cz|sz/, ro: /[ăîșț]/, nl: /ij/, ru: /[а-яё]/ };
 
 /** The likeliest of LANGS (the course languages and Polish), or null for under 3 words or no clear winner. */
 export function guessLang(text: string): Lang | null {

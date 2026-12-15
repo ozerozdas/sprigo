@@ -121,6 +121,15 @@ test("Romanian dictation and accented sentences use Romanian", () => {
   assert.equal(answerLang({ answer: "Ea are doi căței.", context: "" }, "en", "ro"), "ro");
 });
 
+test("Russian is guessed from Cyrillic and dictation uses Russian", () => {
+  assert.equal(guessLang("Я живу в Москве с семьёй."), "ru");
+  assert.equal(guessLang("Ещё один раз, пожалуйста."), "ru");
+  assert.equal(guessLang("Хорошо, спасибо большое."), "ru");
+  assert.equal(guessLang("I am fine, thank you."), "en");
+  assert.equal(answerLang({ answer: "Ещё один раз, пожалуйста.", context: "" }, "en", "ru"), "ru");
+  assert.equal(answerLang({ answer: "Ещё раз, пожалуйста.", context: "Say it again, please." }, "ru", "en"), "ru");
+});
+
 test("Dutch dictation and sentences with ij use Dutch", () => {
   assert.equal(guessLang("Ik ben er bijna."), "nl");
   assert.equal(guessLang("Mijn fiets is gestolen."), "nl");

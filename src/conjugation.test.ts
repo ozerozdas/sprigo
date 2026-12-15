@@ -7,7 +7,18 @@ test("a level drills its own tenses and every earlier one", () => {
   assert.deepEqual(tensesFor("es", "A2"), ["presente", "pretérito indefinido", "pretérito imperfecto"]);
   assert.equal(tensesFor("es", "C2").length, tensesFor("es", "C1").length); // C2 adds nothing new
   assert.deepEqual(tensesFor("xx", "A1"), []);
-  for (const iso of ["es", "fr", "de", "tr", "hu", "en"]) assert.ok(LANGS[iso].tenses.A1?.length, iso);
+  for (const iso of ["es", "fr", "de", "tr", "hu", "en", "ru"]) assert.ok(LANGS[iso].tenses.A1?.length, iso);
+});
+
+test("Russian A1 drills present tense only, with no past tense", () => {
+  assert.deepEqual(LANGS.ru.persons, ["я", "ты", "он/она", "мы", "вы", "они"]);
+  assert.deepEqual(tensesFor("ru", "A1"), ["настоящее время"]);
+  assert.deepEqual(tensesFor("ru", "C2"), ["настоящее время"]);
+  assert.ok(!LANGS.ru.tenses.A1?.some((t) => /прошедш/i.test(t)));
+  let n = 0; const rnd = () => (n = (n * 7 + 3) % 11) / 11;
+  const asks = pickAsks("ru", "A1", 8, rnd);
+  assert.equal(asks.length, 8);
+  assert.ok(asks.every((a) => a.tense === "настоящее время"));
 });
 
 test("picks are distinct and within the level", () => {

@@ -9,6 +9,7 @@ const NAMES: Record<string, { f: string[]; m: string[] }> = {
   es: { f: ["Monica", "Mónica", "Paulina", "Marisol", "Elvira", "Helena", "Laura"], m: ["Jorge", "Diego", "Juan", "Alvaro", "Pablo"] },
   fr: { f: ["Amelie", "Amélie", "Audrey", "Marie", "Denise", "Julie", "Hortense"], m: ["Thomas", "Daniel", "Nicolas", "Jacques", "Henri", "Paul"] },
   hu: { f: ["Tünde", "Mariska", "Noemi"], m: ["Szabolcs", "Tamas"] },
+  ru: { f: ["Milena"], m: ["Yuri"] },
 };
 const has = (voice: string, name: string) => new RegExp(`(^|[\\s(])${name}([\\s(-]|$)`, "i").test(voice);
 

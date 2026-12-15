@@ -32,6 +32,7 @@ const HELLO: Record<string, string> = {
   en: "Hello! Nice to meet you. How are you today?", tr: "Merhaba! Tanıştığıma memnun oldum. Bugün nasılsın?",
   de: "Hallo! Schön, dich kennenzulernen. Wie geht es dir heute?", fr: "Bonjour ! Ravi de te rencontrer. Comment vas-tu aujourd'hui ?",
   es: "¡Hola! Encantado de conocerte. ¿Cómo estás hoy?", hu: "Szia! Örülök, hogy megismerhetlek. Hogy vagy ma?",
+  ru: "Привет! Приятно познакомиться. Как ты сегодня?",
 };
 
 /** Voice quality as signal bars: more bars, more natural. */
@@ -363,7 +364,7 @@ const WHISPER: WhisperModel[] = ["base", "small", "turbo", "large"];
 const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
 // Course languages the bundled base model hears poorly. Hungarian course sentences (macOS voice) passed the speech
 // check 6/18 with base, 8/18 with small and 15/18 with turbo. ponytail: add a language once it is measured.
-const WHISPER_FOR: Record<string, WhisperModel> = { hu: "turbo" };
+const WHISPER_FOR: Record<string, WhisperModel> = { hu: "turbo", ru: "small" };
 
 /** Whisper model: the bundled one or a bigger download. Picking one downloads it if needed, then uses it. */
 function WhisperSheet({ onBack }: { onBack: () => void }) {

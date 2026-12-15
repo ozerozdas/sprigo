@@ -82,6 +82,14 @@ export const LANGS: Record<string, Lang> = {
       B1: ["voltooid verleden tijd", "onvoltooid verleden toekomende tijd"],
     },
   },
+  ru: {
+    // Present only: the past tense agrees with gender (был/была), and быть has no present, so A1 drills present forms.
+    persons: ["я", "ты", "он/она", "мы", "вы", "они"],
+    verbs: ["делать", "говорить", "знать", "думать", "хотеть", "мочь", "идти", "ехать", "читать", "писать", "жить",
+      "работать", "учить", "любить", "видеть", "слышать", "есть", "пить", "понимать", "брать", "давать", "смотреть",
+      "ждать", "помогать", "гулять"],
+    tenses: { A1: ["настоящее время"] },
+  },
 };
 
 /** Every tense up to and including `level`; empty when the course has no drill. */

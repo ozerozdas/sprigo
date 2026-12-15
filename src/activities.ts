@@ -222,11 +222,12 @@ const FA_SHAPES: [RegExp, string][] = [
   [/[\u064b-\u0652]/g, ""], // harakat (fatha, kasra, damma, sukun, shadda…)
 ];
 
-/** `lang`: the course language, so Turkish İ/I lower to i/ı (#96) and Persian spellings match whichever letter shapes
- *  wrote them. Without it the system locale decides; the stray dot (U+0307) "İ" leaves outside Turkish is dropped so
- *  it still matches "i". */
+/** `lang`: the course language, so Turkish İ/I lower to i/ı (#96), Persian spellings match whichever letter shapes
+ *  wrote them and Russian ё matches е. Without it the system locale decides; the stray dot (U+0307) "İ" leaves outside
+ *  Turkish is dropped so it still matches "i". */
 export const normalize = (t: string, lang?: string) => {
   let s = lang === "ro" ? t.normalize("NFKC").toLocaleLowerCase(lang).replace(/ş/g, "ș").replace(/ţ/g, "ț") : t.normalize("NFKC").toLocaleLowerCase(lang);
+  if (lang?.split(/[-_]/)[0] === "ru") s = s.replace(/ё/g, "е"); // ё is commonly typed as е
   if (lang?.split(/[-_]/)[0] === "fa") for (const [re, to] of FA_SHAPES) s = s.replace(re, to);
   return s.replace(/\u0307/g, "").replace(/[’`]/g, "'").replace(/[\p{P}\p{S}]/gu, (ch) => (ch === "'" ? ch : " ")).replace(/\s+/g, " ").trim();
 };
