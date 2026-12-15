@@ -44,7 +44,8 @@ export function Listening({ level, unit: unitId }: { level: Cefr; unit: string }
   useEffect(() => { prewarm(lang, { gender: "m" }).catch(() => {}); }, [lang]);
 
   useEffect(() => {
-    if (!course || !enrollment || !profile || !unit) return;
+    if (!course || !enrollment || !profile) return;
+    if (!unit) { setDialogue(null); setErr(t("error.title")); return; }
     let live = true;
     run.current++;
     stopSpeaking();
@@ -52,7 +53,7 @@ export function Listening({ level, unit: unitId }: { level: Cefr; unit: string }
     loadListening(enrollment.id, { course, level, native: profile.native_lang }, unit, gen > 0)
       .then((d) => live && setDialogue(d), (e) => live && setErr((e as Error).message));
     return () => { live = false; };
-  }, [gen, enrollment?.id, course, level, unit, profile?.id, profile?.native_lang]);
+  }, [gen, enrollment?.id, course, level, unit, profile?.id, profile?.native_lang, t]);
 
   useEffect(() => () => { run.current++; stopSpeaking(); }, []);
 
@@ -154,7 +155,7 @@ export function Listening({ level, unit: unitId }: { level: Cefr; unit: string }
     <div className="chat" role="group" aria-label={t("listening.dialogue")}>
       {dialogue.lines.map((line, i) => (
         <button key={i} className={`bubble story-line${active === i ? " playing" : ""}`} onClick={() => playLine(i)}
-          {...(revealed ? {} : { "aria-label": t("listening.playLine", { n: i + 1 }), title: t("listening.playLine", { n: i + 1 }) })}>
+          title={t("listening.playLine", { n: i + 1 })} {...(revealed ? {} : { "aria-label": t("listening.playLine", { n: i + 1 }) })}>
           <b className="small" style={{ color: "var(--blue)" }}>{line.speaker}</b>
           {revealed
             ? <>

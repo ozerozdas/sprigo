@@ -327,10 +327,14 @@ const elevenLine = (text: string, lang: string, voice: string, key?: string, spe
     return elevenRequest(k, voice, text, lang, speed);
   });
 
-/** Settings' test for the local server: no fallback, so an unreachable server throws; resolves once audio starts. */
+/** Settings' test for the local server: no fallback, so an unreachable server throws; checks the female and then the male voice. */
 export async function sayWithLocal(text: string, c: LocalTts) {
-  stopSpeaking();
-  await viaBytes(`test:local\n${text}`, async () => localRequest(c, text), seq, () => {});
+  for (const gender of ["f", "m"] as const) {
+    stopSpeaking();
+    await new Promise<void>((ok, no) => {
+      viaBytes(`test:local:${gender}\n${text}`, async () => localRequest(c, text, 1, gender), seq, ok).catch(no);
+    });
+  }
 }
 
 /** Settings' test: speaks with this key and voice, no fallback, so a bad key throws; resolves once audio starts. */

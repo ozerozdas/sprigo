@@ -133,7 +133,8 @@ export function Practice() {
   const due = dueToday(words, new Date()).length;
   const speakBlock = useSpeakBlock();
   const conjTenses = course && enrollment ? tensesFor(course.iso, enrollment.level) : [];
-  const listenUnit = course && enrollment ? currentUnit(course.levels[enrollment.level]!, done) : null;
+  const listenLevel = enrollment ? course?.levels[enrollment.level] : undefined;
+  const listenUnit = listenLevel ? currentUnit(listenLevel, done) : null;
   // A tile per activity; `locked` = its prerequisite is missing. Tiles always describe the activity; the click toasts why it's locked.
   const card = (onClick: () => void, icon: IconName, bg: string, fg: string, title: string, desc: string, locked = false) => (
     <button className="card practice-tile" data-locked={locked || undefined} onClick={onClick} title={`${title}\n${desc}`}>
