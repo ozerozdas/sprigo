@@ -1527,5 +1527,23 @@
       "rejected": "Le serveur n'a pas accepté cette réponse. Réessaie plus tard."
     },
     "rejected": "Le serveur n'a pas accepté ce message. Raccourcis-le ou ouvre un ticket sur GitHub."
+  },
+  "listening": {
+    "title": "Écoute",
+    "cardTitle": "Écoute de dialogues",
+    "cardDesc": "Écoute un court dialogue à deux voix, puis réponds aux questions.",
+    "dialogue": "Dialogue",
+    "play": "Lire le dialogue",
+    "stop": "Arrêter",
+    "slow": "Plus lent",
+    "startQuiz": "Commencer le quiz",
+    "hint": "Écoute le dialogue, puis réponds aux questions.",
+    "tapHint": "Touche une ligne pour la réécouter.",
+    "answerHint": "Choisis la meilleure réponse.",
+    "playLine": "Réécouter la ligne {{n}}",
+    "lineN": "Ligne {{n}}",
+    "questionN": "Question {{n}} sur {{total}}",
+    "transcript": "Transcription",
+    "done": "Écoute terminée !"
   }
 }

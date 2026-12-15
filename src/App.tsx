@@ -23,6 +23,8 @@ import { characterOf } from "./tutors";
 import { parseStoryId, type Cefr } from "./course";
 import { parseWriteId } from "./writing";
 import { Writing } from "./Write";
+import { Listening } from "./Listen";
+import { parseListeningId } from "./listening";
 import { Learn } from "./screens/Learn";
 import { Garden } from "./screens/Garden";
 import { Grammar } from "./screens/Grammar";
@@ -220,7 +222,8 @@ export default function App() {
   const callCh = callWho ? resolve(callWho) : undefined;
   const story = lessonId?.startsWith("story:") ? parseStoryId(lessonId) : undefined;
   const writing = lessonId?.startsWith("write:") ? parseWriteId(lessonId) : undefined;
-  const badTalk = talk === null || story === null || writing === null || (!!callWho && !callCh);
+  const listening = lessonId?.startsWith("listen:") ? parseListeningId(lessonId) : undefined;
+  const badTalk = talk === null || story === null || writing === null || listening === null || (!!callWho && !callCh);
   useEffect(() => { if (badTalk) endLesson(); }, [badTalk]);
 
   useEffect(() => {
@@ -413,6 +416,7 @@ export default function App() {
       <div inert={!!sheet || wrappedYear !== null}>
       {lessonId && (lessonId.startsWith("story:") ? (story && <Story key={lessonId} {...story} />)
         : lessonId.startsWith("write:") ? (writing && <Writing key={lessonId} level={writing.level as Cefr} unit={writing.unit} />)
+        : lessonId.startsWith("listen:") ? (listening && <Listening key={lessonId} level={listening.level} />)
         : lessonId.startsWith("cards:") ? <Flashcards key={lessonId} deck={lessonId.slice(6)} />
         : lessonId.startsWith("tutor:") ? (callCh && <ErrorBoundary key={lessonId} scope="call"><TutorCall who={callWho!} ch={callCh} /></ErrorBoundary>)
         : /^(chat|call|rehearse|drill):/.test(lessonId) ? (talk && talkCh && <Chat key={lessonId} talk={talk} ch={talkCh} />) : <Lesson id={lessonId} />)}

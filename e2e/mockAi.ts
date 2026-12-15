@@ -23,7 +23,23 @@ const FIELDS: Record<string, unknown> = {
 
 const jsonType = (v: unknown) => Array.isArray(v) ? "array" : typeof v === "number" ? (Number.isInteger(v) ? "integer" : "number") : typeof v;
 
+// #227: a two-speaker listening dialogue. Its quiz questions have no `after_line` (stories do), which tells it apart.
+const LISTENING = {
+  title: "En el café",
+  lines: [
+    { speaker: "Ana", text: "Hola, Luis.", translation: "Hi, Luis." },
+    { speaker: "Luis", text: "Hola, Ana. ¿Qué tomas?", translation: "Hi, Ana. What will you have?" },
+    { speaker: "Ana", text: "Un café con leche, por favor.", translation: "A coffee with milk, please." },
+    { speaker: "Luis", text: "Enseguida.", translation: "Right away." },
+  ],
+  questions: Array.from({ length: 3 }, () => ({ prompt: "What does Ana order?", options: ["hola", "adiós", "gracias"], answer: 0 })),
+};
+const isListening = (s: any) =>
+  s?.type === "object" && s.properties?.lines?.type === "array" && s.properties?.questions?.type === "array"
+  && !("after_line" in (s.properties.questions.items?.properties ?? {}));
+
 function fill(s: any, key = ""): unknown {
+  if (isListening(s)) return LISTENING;
   if (key in FIELDS && jsonType(FIELDS[key]) === s.type) return FIELDS[key]; // `answer` is a string in translate, an index in stories
   if (key === "answer" && s.type === "integer") return 0; // stories: a 0-based index; z.int()'s min would point past the options
   if (s.anyOf) return fill(s.anyOf[0], key);

@@ -11,6 +11,7 @@ import { log } from "../devlog";
 import { useStartLesson } from "../Lesson";
 import { CardsSheet } from "../Flashcards";
 import { WriteSheet } from "../Write";
+import { listeningId } from "../listening";
 import { useSpeakBlock } from "../Mic";
 import { SpeakButton } from "../SpeakButton";
 import type { Item } from "../activities";
@@ -185,6 +186,7 @@ export function Practice() {
           ])}
           {group(t("practice.groups.skills"), [
             <Fragment key="write">{card(() => openSheet(<WriteSheet />), "pen", "var(--purple-tint)", "var(--purple-dark)", t("write.title"), t("write.cardDesc"))}</Fragment>,
+            <Fragment key="dialogue">{card(() => start(listeningId(enrollment!.level)), "headphones", "var(--sky)", "var(--blue)", t("listening.cardTitle"), t("listening.cardDesc"))}</Fragment>,
             ...(conjTenses.length > 0 ? [<Fragment key="conj">{card(() => start("practice-conjugate"), "dumbbell", "var(--gold-tint)", "var(--gold-dark)", t("conjugate.title"),
               t("conjugate.desc", { tenses: conjTenses.join(", ") }))}</Fragment>] : []),
             <Fragment key="listen">{card(() => words.length >= LISTEN_MIN_WORDS ? start("practice-listen") : toast(needWords(LISTEN_MIN_WORDS)),

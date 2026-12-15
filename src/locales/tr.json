@@ -1482,5 +1482,23 @@
       "rejected": "Sunucu bu yanıtı kabul etmedi. Sonra yeniden dene."
     },
     "rejected": "Sunucu bu iletiyi kabul etmedi. Kısalt ya da GitHub'da bir sorun aç."
+  },
+  "listening": {
+    "title": "Dinleme",
+    "cardTitle": "Diyalog dinleme",
+    "cardDesc": "İki sesle kısa bir diyalog dinle, sonra soruları yanıtla.",
+    "dialogue": "Diyalog",
+    "play": "Diyaloğu çal",
+    "stop": "Durdur",
+    "slow": "Yavaş",
+    "startQuiz": "Sorulara başla",
+    "hint": "Diyaloğu dinle, sonra soruları yanıtla.",
+    "tapHint": "Bir satırı tekrar dinlemek için dokun.",
+    "answerHint": "En uygun yanıtı seç.",
+    "playLine": "{{n}}. satırı tekrar oynat",
+    "lineN": "{{n}}. satır",
+    "questionN": "Soru {{n}} / {{total}}",
+    "transcript": "Metin",
+    "done": "Dinleme tamamlandı!"
   }
 }

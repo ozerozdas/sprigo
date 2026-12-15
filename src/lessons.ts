@@ -10,6 +10,7 @@ import { CEFR, guideId, levelsOf, storyId, type Course, type CourseLevel, type C
 import { cutLine, looseTutor, tutorPrompt, tutorSchema, tutorSystem, type TutorEvent, type TutorMsg } from "./tutor";
 import { cleanOps, looseMemory, memoryPrompt, memorySchema, memorySystem, pickMemories, type MemorySource } from "./memory";
 import { practiceId, practicePrompt, practiceSchema, toPracticeSet, type PracticeSet } from "./practice";
+import { cleanListening, listeningId, listeningPrompt, listeningSchema, looseListeningSchema, type ListeningDialogue } from "./listening";
 import { cleanDebrief, debriefPrompt, debriefSchema, debriefSystem, looseDebrief, looseRoleTurn, rehearsalSystem, roleTurnSchema, type RehearsalBrief } from "./rehearsal";
 import { avoidancePrompt, avoidanceSchema, looseAvoidance } from "./drills";
 import { fromGuides, lookupSchema, wordKey, type Lookup } from "./lookup";
@@ -471,6 +472,19 @@ export async function loadPractice(enrollmentId: number, c: Base, unit: Unit): P
   if (!set.warmup.length && !set.comprehension.length && !set.discussion.length) throw new Error("The model returned no usable exercises.");
   await putCached(enrollmentId, key, set);
   return set;
+}
+
+// ---- Listening (#227): one two-voice dialogue and comprehension quiz per level, cached ----
+
+export async function loadListening(enrollmentId: number, c: Base, fresh = false): Promise<ListeningDialogue> {
+  const key = listeningId(c.level);
+  const cached = fresh ? null : await getCached<ListeningDialogue>(enrollmentId, key);
+  if (cached) return cached;
+  const raw = await generate(listeningSchema, systemPrompt(c), listeningPrompt(c.level), "practice", undefined, looseListeningSchema);
+  const dialogue = cleanListening(raw);
+  if (!dialogue) throw new Error("The model returned no usable dialogue.");
+  await putCached(enrollmentId, key, dialogue);
+  return dialogue;
 }
 
 // ---- Garden note: one short message, rewritten every NOTE_DAYS or when the roots' mood changes ----

@@ -1490,5 +1490,23 @@
       "rejected": "The server didn't accept this answer. Try again later."
     },
     "rejected": "The server didn't accept this message. Shorten it, or open an issue on GitHub."
+  },
+  "listening": {
+    "title": "Listening",
+    "cardTitle": "Dialogue listening",
+    "cardDesc": "Hear a short dialogue between two voices, then answer questions.",
+    "dialogue": "Dialogue",
+    "play": "Play dialogue",
+    "stop": "Stop",
+    "slow": "Slower",
+    "startQuiz": "Start quiz",
+    "hint": "Listen to the dialogue, then answer the questions.",
+    "tapHint": "Tap a line to hear it again.",
+    "answerHint": "Choose the best answer.",
+    "playLine": "Replay line {{n}}",
+    "lineN": "Line {{n}}",
+    "questionN": "Question {{n}} of {{total}}",
+    "transcript": "Transcript",
+    "done": "Listening complete!"
   }
 }

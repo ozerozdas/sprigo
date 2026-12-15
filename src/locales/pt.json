@@ -1527,5 +1527,23 @@
       "rejected": "O servidor não aceitou esta resposta. Tenta mais tarde."
     },
     "rejected": "O servidor não aceitou esta mensagem. Encurta-a ou abre um problema no GitHub."
+  },
+  "listening": {
+    "title": "Escuta",
+    "cardTitle": "Escuta de diálogos",
+    "cardDesc": "Ouve um diálogo curto com duas vozes e depois responde às perguntas.",
+    "dialogue": "Diálogo",
+    "play": "Reproduzir diálogo",
+    "stop": "Parar",
+    "slow": "Mais lento",
+    "startQuiz": "Começar questionário",
+    "hint": "Ouve o diálogo e depois responde às perguntas.",
+    "tapHint": "Toca numa linha para ouvir de novo.",
+    "answerHint": "Escolhe a melhor resposta.",
+    "playLine": "Reproduzir linha {{n}} de novo",
+    "lineN": "Linha {{n}}",
+    "questionN": "Pergunta {{n}} de {{total}}",
+    "transcript": "Transcrição",
+    "done": "Escuta concluída!"
   }
 }

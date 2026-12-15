@@ -603,6 +603,7 @@ button.bubble:hover{border-color:var(--blue)}
 .bubble .voicing svg{width:16px;height:16px}
 .bubble.typing{color:var(--text-muted);letter-spacing:3px}
 .story-line{max-width:100%}
+.bubble.playing{border-color:var(--blue);box-shadow:0 0 0 2px var(--sky)}
 /* Per-sentence score (#223): a label under the learner's line; numbers stay in the database. */
 .score-badge{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s-2);margin-top:var(--s-2)}
 .score-pill{display:inline-flex;align-items:center;gap:var(--s-2);padding:3px 9px;border:2px solid var(--border);border-radius:var(--r-pill);

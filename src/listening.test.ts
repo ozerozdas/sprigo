@@ -1,0 +1,113 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  LINES_MAX, cleanListening, checkAnswer, lastQuestion, listeningId, listeningPrompt, listeningSchema, looseListeningSchema,
+  mistakeItem, nextQuestion, openQuiz, parseListeningId, selectOption, speakerVoices,
+  type ListeningDialogue,
+} from "./listening.ts";
+
+const l = (speaker: string, text: string, translation = "x") => ({ speaker, text, translation });
+const q = (prompt: string, options: string[], answer = 0) => ({ prompt, options, answer });
+
+const raw = {
+  title: "En el café",
+  lines: [l("Ana", "Hola."), l("Luis", "¿Qué tomas?"), l("Ana", "Un café."), l("Luis", "Enseguida.")],
+  questions: [q("What does Ana want?", ["café", "té", "agua"]), q("Who asks?", ["Luis", "Ana", "Miguel"], 0), q("Where are they?", ["café", "casa", "tren"], 0)],
+};
+
+test("listening cache keys carry the level, like stories and guides", () => {
+  assert.equal(listeningId("A1"), "listen:A1");
+  assert.notEqual(listeningId("B1"), listeningId("B2"));
+  assert.deepEqual(parseListeningId("listen:B2"), { level: "B2" });
+  assert.equal(parseListeningId("listen:greetings"), null);
+  assert.equal(parseListeningId("story:A1:greetings"), null);
+});
+
+test("the strict schema takes a full dialogue and quiz, and rejects under-sized ones", () => {
+  const parsed = listeningSchema.parse(raw);
+  assert.equal(parsed.lines.length, 4);
+  assert.equal(parsed.questions.length, 3);
+  assert.ok(!listeningSchema.safeParse({ ...raw, questions: raw.questions.slice(0, 2) }).success);
+  assert.ok(!listeningSchema.safeParse({ ...raw, lines: raw.lines.slice(0, 1) }).success);
+  assert.ok(!listeningSchema.safeParse({ ...raw, questions: [...raw.questions, ...raw.questions, ...raw.questions] }).success);
+});
+
+test("the loose schema fills what a small model dropped", () => {
+  const out = looseListeningSchema.parse({ lines: [{ text: "Hola." }, { speaker: "Luis", text: "¿Qué tomas?" }], questions: [{ prompt: "Who?" }] });
+  assert.deepEqual(out.title, "");
+  assert.equal(out.lines[0].speaker, "");
+  assert.equal(out.lines[0].translation, "");
+  assert.deepEqual(out.questions[0], { prompt: "Who?", options: [], answer: -1 });
+  assert.deepEqual(looseListeningSchema.parse({}), { title: "", lines: [], questions: [] });
+});
+
+test("cleanListening drops unusable lines and questions, caps length, and keeps the right answer after shuffling", () => {
+  const bad = {
+    title: " T ",
+    lines: [l("Ana", "Hola."), l("", "x"), l("Luis", " "), l("Luis", "Buenos días."), { speaker: "Ana", text: "Adiós." }],
+    questions: [
+      q("", ["a", "b", "c"]),
+      q("bad index", ["a", "b", "c"], 3),
+      q("dupes", ["a", "a", "b"]),
+      q("too few", ["a", "b"]),
+      q("good", ["hola", "adiós", "gracias"], 0),
+      ...Array.from({ length: 8 }, (_, i) => q(`q${i}`, ["x", "y", "z"], 0)),
+    ],
+  };
+  const out = cleanListening(bad)!;
+  assert.equal(out.title, "T");
+  assert.deepEqual(out.lines.map((x) => [x.speaker, x.text]), [["Ana", "Hola."], ["Luis", "Buenos días."], ["Ana", "Adiós."]]);
+  assert.equal(out.questions.length, 5);
+  const first = out.questions[0];
+  assert.equal(first.prompt, "good");
+  assert.equal(first.options.length, 3);
+  assert.equal(first.options[first.answer], "hola");
+});
+
+test("cleanListening rejects a single-speaker dialogue or a quiz with no usable question", () => {
+  assert.equal(cleanListening({ title: "x", lines: [l("Ana", "a"), l("Ana", "b")], questions: [q("p", ["a", "b", "c"])] }), null);
+  assert.equal(cleanListening({ title: "x", lines: raw.lines, questions: [q("p", ["a", "a", "b"])] }), null);
+  assert.equal(cleanListening({ title: "x", lines: raw.lines, questions: [] }), null);
+});
+
+test("speaker voices: two speakers alternate female/male and extra names cycle", () => {
+  assert.deepEqual(speakerVoices([l("Ana", "a"), l("Luis", "b"), l("Ana", "c")]), { Ana: "f", Luis: "m" });
+  assert.deepEqual(speakerVoices([l("Luis", "a"), l("Ana", "b")]), { Luis: "f", Ana: "m" });
+  assert.deepEqual(speakerVoices([l("Ana", "a"), l("Luis", "b"), l("Miguel", "c")]), { Ana: "f", Luis: "m", Miguel: "f" });
+});
+
+test("quiz flow grades once and moves to the next question", () => {
+  const question = { prompt: "Who?", options: ["Luis", "Ana", "Miguel"], answer: 0 };
+  let state = openQuiz();
+  assert.equal(checkAnswer(state, question), state, "nothing selected");
+  state = selectOption(state, 1);
+  state = checkAnswer(state, question);
+  assert.deepEqual([state.checked, state.correct], [true, 0]);
+  assert.equal(checkAnswer(state, question), state, "already graded");
+  assert.equal(selectOption(state, 0), state, "locked after checking");
+  state = nextQuestion(state);
+  assert.deepEqual(state, { index: 1, selected: null, checked: false, correct: 0 });
+  state = checkAnswer(selectOption(state, 0), question);
+  assert.equal(state.correct, 1);
+  assert.equal(lastQuestion(state, 2), true);
+  assert.equal(lastQuestion(openQuiz(), 3), false);
+});
+
+test("a wrong answer becomes a practice-queue choice item with the transcript as context", () => {
+  const d: ListeningDialogue = { ...raw, lines: raw.lines, questions: raw.questions };
+  const item = mistakeItem(d, { prompt: "What does Ana want?", options: ["café", "té", "agua"], answer: 0 });
+  assert.deepEqual(item, {
+    kind: "choice", prompt: "What does Ana want?",
+    context: "Ana: Hola.\nLuis: ¿Qué tomas?\nAna: Un café.\nLuis: Enseguida.",
+    big: false, listen: "", options: ["café", "té", "agua"], answer: 0,
+  });
+});
+
+test("the prompt asks for two speakers, 3–5 questions and a level", () => {
+  const p = listeningPrompt("A2");
+  assert.ok(p.includes("A2"));
+  assert.ok(p.includes("exactly two speakers"));
+  assert.ok(p.includes("3–5"));
+  assert.ok(p.includes("0-based index"));
+  assert.ok(LINES_MAX >= 4);
+});
