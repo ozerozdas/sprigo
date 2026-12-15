@@ -50,10 +50,19 @@ export function Episode({ level, unit: unitId }: { level: Cefr; unit: string }) 
     if (!unit) { setEpisode(null); setErr(t("error.title")); return; }
     let live = true;
     setEpisode(null); setErr(""); setStage("listen"); setQuiz(openQuiz()); setResult(null); setTranscript(false);
+    const clearFresh = () => setGen((g) => (g.n === gen.n && g.fresh ? { ...g, fresh: false } : g));
     loadEpisode(enrollment.id, { course, level, native: profile.native_lang }, unit, gen.fresh)
-      .then((e) => live && setEpisode(e), (e) => live && setErr((e as Error).message));
+      .then((e) => {
+        if (!live) return;
+        setEpisode(e);
+        clearFresh(); // the next unrelated re-run (language/course switch) resumes from cache instead of regenerating
+      }, (e) => {
+        if (!live) return;
+        setErr((e as Error).message);
+        clearFresh();
+      });
     return () => { live = false; };
-  }, [gen, enrollment?.id, course, level, unit, profile?.id, profile?.native_lang, t]);
+  }, [gen.n, enrollment?.id, course, level, unit, profile?.id, profile?.native_lang, t]);
 
   const title = episode?.title || t("episode.title");
   const qs = episode?.questions ?? [];
