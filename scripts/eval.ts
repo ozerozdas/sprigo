@@ -1,7 +1,7 @@
 // Lesson quality eval (#21): generates fixed step lessons with the app's real prompts (src/activities.ts) on Ollama,
 // checks every exercise (src/evalRules.ts) and, with JUDGE set, has a judge model score it. Reports go to eval/ (gitignored).
 // pnpm eval [model…]   (default: every model Ollama lists; JUDGE=<model> adds the judge; OLLAMA=<url>, e.g. http://localhost:1234 for LM Studio with named models)
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
@@ -198,4 +198,4 @@ async function main() {
 }
 
 // Importing this module (scripts/courseScores.ts) exports the pipeline helpers without running the CLI.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) await main();

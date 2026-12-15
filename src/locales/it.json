@@ -876,8 +876,7 @@
       "tutor": "Tutor",
       "reviewedBy": "Revisionato da {{by}} il {{date}}",
       "accuracy": "~{{pct}}%",
-      "accuracyTitle": "Controlli automatici delle regole, non una valutazione umana",
-      "modelScore": "{{model}}: {{pct}}%"
+      "accuracyDetail": "{{pct}}% di {{items}} esercizi campionati con {{model}} — controlli automatici delle regole, non una valutazione umana"
     }
   },
   "ai": {

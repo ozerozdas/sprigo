@@ -77,7 +77,7 @@ Rules:
 - An activity carries only a `type` (+ optional `count` and hints such as `scenario` or `goal`). **The AI writes all the content** from the step's `title`, `description`, `vocabulary`, `grammar` and the level (DECISIONS B5).
 - So no lesson opens without an AI provider; first launch runs a setup flow (DECISIONS C6).
 - `count`: how many questions to generate for that activity (default 1–3).
-- Optional `review` stamps (`review.native` and `review.tutor`, each `{ by, date }` with `date` as `YYYY-MM-DD`) record a human review of the course; the course picker shows them as badges with the reviewer and date. Omitting a stamp means "not reviewed yet" — never write one before the review happened.
+- Optional `review` stamps (`review.native` and `review.tutor`, each `{ by, date }` with `date` as `YYYY-MM-DD`) record a human review of the course; the course picker shows them as badges with the reviewer and date. Omitting a stamp means "not reviewed yet" — never write one before the review happened. An invalid stamp or review block is ignored with a warning instead of hiding the course.
 - The file defines the target language; the learner's native language comes from settings, and translations are generated for it.
 - User courses: `<app data>/courses/*.yml` (macOS: `~/Library/Application Support/com.ozerozdas.sprigo/courses`). A file with the same `iso` overrides the bundled one. A broken file is shown on the Learn screen with its path and the reason.
 

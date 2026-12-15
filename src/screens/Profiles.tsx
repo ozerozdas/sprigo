@@ -8,8 +8,9 @@ import * as db from "../db";
 import { log } from "../devlog";
 import type { Profile } from "../db";
 import { levelRange, type Course } from "../course";
-import { courseScoresFor } from "../courseScores";
+import { courseScoreFor } from "../courseScores";
 import { COURSE_SCORES } from "../courseScoresData";
+import { RECOMMENDED_OLLAMA } from "../modelGuide";
 
 const COLORS = ["#12b886", "#4c6ef5", "#b07cf0", "#f4862a", "#e91e63", "#00b8a9", "#f5b014", "#5c6bc0"];
 // ponytail: fixed list of native languages the AI can translate into; extend when someone asks.
@@ -205,6 +206,7 @@ export function ProfileGate() {
 /** v1.20: review and accuracy badges for a course in the picker; nothing at all when there is no data yet. */
 function CourseBadges({ c }: { c: Course }) {
   const { t, i18n } = useTranslation();
+  const { ai } = useApp();
   const formatDate = (day: string) => {
     const d = new Date(`${day}T12:00:00`);
     return Number.isNaN(d.getTime()) ? day : new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short", year: "numeric" }).format(d);
@@ -220,13 +222,12 @@ function CourseBadges({ c }: { c: Course }) {
       </span>
     );
   };
-  const scores = courseScoresFor(c.iso, COURSE_SCORES), best = scores[0];
-  const scoreLines = scores.map((r) => t("profiles.badges.modelScore", { model: r.model, pct: r.accuracy }));
-  const accuracy = best && (
-    <span key="accuracy" className="course-badge accuracy" role="img"
-      aria-label={`${t("profiles.badges.accuracy", { pct: best.accuracy })} — ${t("profiles.badges.accuracyTitle")}. ${scoreLines.join("; ")}`}
-      title={[t("profiles.badges.accuracyTitle"), ...scoreLines].join("\n")}>
-      {t("profiles.badges.accuracy", { pct: best.accuracy })}
+  const score = courseScoreFor(c.iso, ai?.model ?? "", COURSE_SCORES)
+    ?? courseScoreFor(c.iso, RECOMMENDED_OLLAMA.model, COURSE_SCORES);
+  const detail = score ? t("profiles.badges.accuracyDetail", { pct: score.accuracy, items: score.items, model: score.model }) : "";
+  const accuracy = score && (
+    <span key="accuracy" className="course-badge accuracy" role="img" aria-label={detail} title={detail}>
+      {t("profiles.badges.accuracy", { pct: score.accuracy })}
     </span>
   );
   const badges = [review("native"), review("tutor"), accuracy].filter(Boolean);

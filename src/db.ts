@@ -69,8 +69,7 @@ function db() {
     const d = await (isTauri ? openTauriDb() : (import.meta.env.DEV || isWeb) ? browserDb() : Promise.reject(new Error("Sprigo needs the Tauri shell")));
     await runMigrations(d, MIGRATIONS, isTauri ? (v) => snapshot(d, `pre-v${v}-${Date.now()}.db`).then(() => {}) : undefined);
     if (isWeb) {
-      // Keep in sync with RECOMMENDED_OLLAMA in src/ai.ts and the deploy/web default (SPRIGO_MODEL, server.py). ai.ts
-      // imports this module, so importing the constant back from it would be a cycle.
+      // Keep in sync with RECOMMENDED_OLLAMA in src/modelGuide.ts and the deploy/web default (SPRIGO_MODEL, server.py).
       let model = "qwen3.5:4b";
       try {
         const response = await fetch("/web-config", { cache: "no-store" });

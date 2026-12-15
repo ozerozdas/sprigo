@@ -853,8 +853,7 @@
       "tutor": "Tutor",
       "reviewedBy": "Reviewed by {{by}} on {{date}}",
       "accuracy": "~{{pct}}%",
-      "accuracyTitle": "Automatic rule checks, not human grading",
-      "modelScore": "{{model}}: {{pct}}%"
+      "accuracyDetail": "{{pct}}% of {{items}} sampled exercises with {{model}} — automatic rule checks, not human grading"
     }
   },
   "ai": {

@@ -68,11 +68,26 @@ test("optional review stamps keep reviewer, date and extra notes", () => {
   assert.equal(parseCourse(en, "en.yml").review, undefined);
 });
 
-test("review stamps require a reviewer and a YYYY-MM-DD date", () => {
+test("invalid review stamps are ignored instead of dropping the course", () => {
   const withReview = (body: string) => en.replace("flag: 🇬🇧\n", `flag: 🇬🇧\nreview:\n${body}\n`);
-  assert.throws(() => parseCourse(withReview("  native: { by: \"Ada\", date: \"2026-12-1\" }"), "x.yml"), /review\.native\.date/);
-  assert.throws(() => parseCourse(withReview("  tutor: { date: \"2026-12-01\" }"), "x.yml"), /review\.tutor\.by/);
-  assert.ok(parseCourse(withReview("  tutor: { by: \"Ada\", date: \"2026-12-01\" }"), "x.yml").review?.tutor);
+  const partial = parseCourse(withReview("  native: { by: \"Ada\", date: \"2026-12-1\" }\n  tutor: { by: \"@grace\", date: \"2026-12-02\" }"), "x.yml");
+  assert.equal(partial.review?.native, undefined);
+  assert.equal(partial.review?.tutor?.by, "@grace");
+  const noBy = parseCourse(withReview("  tutor: { date: \"2026-12-01\" }"), "x.yml");
+  assert.equal(noBy.review?.tutor, undefined);
+  assert.equal(noBy.name, "English");
+  const notObject = parseCourse(withReview("  native: \"Ada\""), "x.yml");
+  assert.equal(notObject.review, undefined);
+  assert.equal(notObject.name, "English");
+});
+
+test("a broken review block is ignored instead of dropping the course", () => {
+  const withBlock = (block: string) => en.replace("flag: 🇬🇧\n", `flag: 🇬🇧\n${block}`);
+  for (const block of ["review: not-a-map\n", "review:\n  - native\n"]) {
+    const c = parseCourse(withBlock(block), "x.yml");
+    assert.equal(c.review, undefined);
+    assert.equal(c.name, "English");
+  }
 });
 
 // Smaller courses: every level has the same shape as en.yml's A1, so the path, chests and checkpoint work unchanged.

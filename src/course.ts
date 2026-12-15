@@ -76,11 +76,34 @@ export type CourseLevel = NonNullable<Course["levels"][Cefr]>;
 export type ReviewStamp = z.infer<typeof ReviewStamp>;
 export type CourseReview = NonNullable<Course["review"]>;
 
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** Review stamps are optional metadata: a bad stamp is ignored with a warning instead of hiding the course. */
+function cleanReview(raw: unknown, source: string): unknown {
+  if (!isRecord(raw)) {
+    console.warn(`${source}: ignoring review: expected a mapping`);
+    return undefined;
+  }
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (key !== "native" && key !== "tutor") { out[key] = value; continue; }
+    const r = ReviewStamp.safeParse(value);
+    if (r.success) out[key] = r.data;
+    else console.warn(`${source}: ignoring invalid review.${key}: ${z.prettifyError(r.error).split("\n")[0]}`);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 /** Parses course YAML; throws an Error whose message names the file and the offending path/line. */
 export function parseCourse(text: string, source: string): Course {
   let data: unknown;
   try { data = parse(text, { uniqueKeys: true }); }
   catch (e) { throw new Error(`${source}: ${(e as Error).message}`); }
+  if (isRecord(data) && "review" in data) {
+    const { review, ...rest } = data;
+    const cleaned = cleanReview(review, source);
+    data = cleaned === undefined ? rest : { ...rest, review: cleaned };
+  }
   const r = CourseSchema.safeParse(data);
   if (!r.success) throw new Error(`${source}:\n${z.prettifyError(r.error)}`);
   return r.data;
