@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { REGISTRY, faLetters, givesAway, hasArabicInPersian, hideAnswer, matchesAnswer, plannedActivities, lessonSchema, checkPrompt, rejected, sameWords, solvePrompt, toItems, translationFor, validTranslation, isEchoCorrection, speechMisses, type Item } from "./activities.ts";
+import { REGISTRY, faLetters, givesAway, hasArabicInPersian, hideAnswer, matchesAnswer, persianItem, persianText, plannedActivities, lessonSchema, checkPrompt, rejected, sameWords, solvePrompt, toItems, translationFor, validTranslation, isEchoCorrection, speechMisses, type Item } from "./activities.ts";
 
 test("answer check ignores case, punctuation and curly quotes; accepts variants", () => {
   const item = { answer: "I'm fine, thank you.", accepted: ["I am fine, thanks"] };
@@ -155,18 +155,33 @@ test("Persian model output: Arabic yeh/kaf become Persian, ZWNJ and harakat stay
 test("clearly Arabic text in a Persian field is detected, shared loanwords and Persian are not (#235)", () => {
   for (const arabic of ["هذا كتاب جديد", "هذه فتاة", "المدرسة جميلة", "الذي تفعله", "هو في البيت", "فِي البيت"])
     assert.ok(hasArabicInPersian(arabic), arabic);
-  for (const persian of ["این یک کتاب جدید است", "کتاب، معلم، سلام و ممنون", "می‌روم خانه", "حال شما چطور است؟"])
+  for (const persian of ["این یک کتاب جدید است", "کتاب، معلم، سلام و ممنون", "می‌روم خانه", "حال شما چطور است؟",
+    "هیچ", "فی‌الواقع", "فی‌مابین", "انشاالله", "علی‌رغم", "ماشاءالله"])
     assert.ok(!hasArabicInPersian(persian), persian);
 });
 
+test("persianText folds Persian look-alikes, leaves other languages alone and rejects Arabic (#235)", () => {
+  assert.equal(persianText("كتاب مصطفى", ["fa", "en"]), "کتاب مصطفی");
+  assert.equal(persianText("هذا كتاب", ["fa", "en"]), null);
+  assert.equal(persianText("Hello", ["en", "fa"]), "Hello");
+  assert.equal(persianText("Hello", ["en", "tr"]), "Hello");
+  assert.equal(persianText("كتاب", ["en", "tr"]), "كتاب");
+  assert.deepEqual(persianItem({ phrase: "كتاب", note: "کتاب" }, ["en", "fa"]), { phrase: "کتاب", note: "کتاب" });
+  assert.equal(persianItem({ phrase: "هذا كتاب" }, ["en", "fa"]), null);
+});
+
 test("Persian lesson items drop Arabic text and normalize Arabic letter shapes (#235)", () => {
-  const acts = plannedActivities([{ type: "learn", count: 4 }, { type: "translate", count: 1 }]);
+  const acts = plannedActivities([{ type: "learn", count: 6 }, { type: "translate", count: 1 }]);
   const learn = (phrase: string, translation: string, note: string) => ({ phrase, translation, note });
   const fa = toItems(acts, {
-    a0: [learn("كتاب", "book", "A book."), learn("هذه كتاب", "This is a book.", "Arabic."), learn("مدرسة", "school", "Arabic ة."), learn("سلام", "hello", "A greeting.")],
+    a0: [
+      learn("كتاب", "book", "A book."), learn("هذه كتاب", "This is a book.", "Arabic."), learn("مدرسة", "school", "A school."),
+      learn("سلام", "hello", "A greeting."), learn("مي‌روم", "I go", "ZWNJ."), learn("كِتاب", "book", "Harakat."),
+    ],
     a1: [{ prompt: "Translate", source_sentence: "Hello", answer: "سلام", accepted_answers: [] }],
   }, ["fa", "en"]);
-  assert.deepEqual(fa.map((it) => (it.kind === "learn" ? it.phrase : it.kind === "input" ? `input:${it.answer}` : it.kind)), ["کتاب", "سلام", "input:سلام"]);
+  assert.deepEqual(fa.map((it) => (it.kind === "learn" ? it.phrase : it.kind === "input" ? `input:${it.answer}` : it.kind)),
+    ["کتاب", "سلام", "می‌روم", "کِتاب", "input:سلام"]);
   const en = plannedActivities([{ type: "learn", count: 2 }]);
   const out = toItems(en, { a0: [learn("Hello", "هذا", "Arabic."), learn("Book", "كتاب", "A book.")] }, ["en", "fa"]);
   assert.equal(out.length, 1);

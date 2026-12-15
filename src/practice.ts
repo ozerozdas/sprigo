@@ -2,7 +2,7 @@
 // The app owns the flow and grades answers; the tutor only gets events and a text picture of the screen (describePractice).
 import { z } from "zod";
 import { CEFR, levelsOf, type Cefr, type Course, type CourseLevel } from "./course.ts";
-import { lessonSchema, normalize, REGISTRY, sameWords, toItems, type Item, type LessonActivity } from "./activities.ts";
+import { lessonSchema, normalize, persianItem, persianText, REGISTRY, sameWords, toItems, type Item, type LessonActivity } from "./activities.ts";
 import { currentUnit } from "./tutor.ts";
 
 export const PRACTICE_XP = 5; // per correct answer, added to the call's XP
@@ -63,15 +63,27 @@ export function practicePrompt(unit: string, words: string[], grammar: string[])
 
 export type PracticeSet = { warmup: Item[]; reading: { title: string; text: string }; comprehension: Item[]; discussion: string[] };
 
+/** Persian-safe practice set (#235): folds Arabic letter forms and drops clearly Arabic items, questions and text fields. */
+export function cleanPracticeSet(set: PracticeSet, langs: string[]): PracticeSet {
+  const item = (it: Item) => persianItem(it, langs);
+  const text = (s: string) => persianText(s, langs) ?? "";
+  return {
+    warmup: set.warmup.flatMap((it) => { const ok = item(it); return ok ? [ok] : []; }),
+    comprehension: set.comprehension.flatMap((it) => { const ok = item(it); return ok ? [ok] : []; }),
+    reading: { title: text(set.reading.title), text: text(set.reading.text) },
+    discussion: set.discussion.flatMap((q) => { const ok = persianText(q.trim(), langs); return ok ? [ok] : []; }),
+  };
+}
+
 /** `langs`: the course and native languages (see toItems). */
 export function toPracticeSet(out: Record<string, unknown>, langs: string[]): PracticeSet {
   const lists = out as Record<string, unknown[]>;
-  return {
+  return cleanPracticeSet({
     warmup: toItems(WARMUP, lists, langs),
     reading: { title: String(out.reading_title ?? ""), text: String(out.reading_text ?? "") },
     comprehension: toItems(COMPREHENSION, lists, langs),
     discussion: ((out.discussion as string[] | undefined) ?? []).map((q) => q.trim()).filter(Boolean),
-  };
+  }, langs);
 }
 
 // ---- Flow ----

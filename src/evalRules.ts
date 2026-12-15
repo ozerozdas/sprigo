@@ -77,6 +77,8 @@ export function fieldsOf(type: string, g: any, native: Lang): { target: string[]
   }
 }
 
+const stringsOf = (v: unknown): string[] =>
+  typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(stringsOf) : v && typeof v === "object" ? Object.values(v).flatMap(stringsOf) : [];
 const has = (text: string, part: string, lang?: string) => !!n(part, lang) && ` ${n(text, lang)} `.includes(` ${n(part, lang)} `);
 /** The item's target-language strings: quoted in a native prompt, they must not decide its language. */
 const targetStrings = (g: any, lang?: string): string[] => [g.options, g.dialogue_lines, g.answer_words?.join(" "), g.pairs?.map((p: any) => p.target),
@@ -113,7 +115,8 @@ export function checkItem(type: string, g: any, ctx: { target: Lang; native: Lan
   const f = fieldsOf(type, g, ctx.native);
   if (wrongLang(f.target, ctx.target)) bad.add("target_lang");
   if (wrongLang(f.native.map((t) => withoutTarget(t, g, ctx.target, ctx.native)), ctx.native)) bad.add("native_lang");
-  if ((ctx.target === "fa" && f.target.some(hasArabicInPersian)) || (ctx.native === "fa" && f.native.some(hasArabicInPersian))) bad.add("arabic_in_persian");
+  // Every string on the fa side counts, not only the fields fieldsOf classifies: translate's answer/accepted and option arrays included.
+  if ((ctx.target === "fa" || ctx.native === "fa") && stringsOf(g).some(hasArabicInPersian)) bad.add("arabic_in_persian");
   return RULES.filter((r) => bad.has(r));
 }
 

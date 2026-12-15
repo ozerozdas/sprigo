@@ -140,6 +140,10 @@ test("Persian is guessed and Arabic in a Persian field is flagged (#235)", () =>
   const EN_FA = { target: "en", native: "fa" } as const;
   assert.deepEqual(checkItem("learn", { phrase: "book", translation: "کتاب", note: "این یک کتاب است." }, EN_FA), []);
   assert.deepEqual(checkItem("learn", { phrase: "book", translation: "هذا كتاب", note: "این یک کتاب است." }, EN_FA), ["arabic_in_persian"]);
+  assert.deepEqual(checkItem("translate", { prompt: "به انگلیسی ترجمه کنید.", source_sentence: "کتاب", answer: "book", accepted_answers: [] }, EN_FA), []);
+  assert.deepEqual(checkItem("translate", { prompt: "به انگلیسی ترجمه کنید.", source_sentence: "کتاب", answer: "هذا كتاب", accepted_answers: [] }, EN_FA), ["arabic_in_persian"]);
+  assert.deepEqual(checkItem("translate", { prompt: "به انگلیسی ترجمه کنید.", source_sentence: "کتاب", answer: "book", accepted_answers: ["هذا كتاب"] }, EN_FA), ["arabic_in_persian"]);
+  assert.deepEqual(checkItem("multiple_choice", { prompt: "کدام گزینه درست است؟", options: ["کتاب", "هذا كتاب", "دفتر", "قلم"], answer_index: 0 }, EN_FA), ["arabic_in_persian"]);
   assert.deepEqual(checkItem("match", { pairs: [{ target: "كتاب", native: "book" }, { target: "کتاب", native: "book" }, { target: "قلم", native: "pen" }] }, FA_EN), ["distinct_options"]);
   assert.equal(answerLang({ answer: "کتاب", context: "book" }, "en", "fa"), "fa");
   assert.equal(answerLang({ answer: "book", context: "کتاب" }, "fa", "en"), "fa");

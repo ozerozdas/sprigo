@@ -4,12 +4,12 @@ import { z } from "zod";
 import { generate, generatePlain, generateStream } from "./ai";
 import { log } from "./devlog";
 import { applyMemoryOps, cachedGuides, enrollmentProfile, getCached, listMemories, listMistakes, markMemoriesUsed, markMomentsSeen, memoryOn, putCached, relationshipFor } from "./db";
-import { REGISTRY, courseName, givesAway, langEn, lessonPrompt, mistakeLine, lessonSchema, plannedActivities, checkPrompt, checkSchema, rejected, reviewSystem, shuffleAnswer, solvePrompt, solveSchema, solveSystem, systemPrompt, toItems, type Item, type LessonContext, isEchoCorrection } from "./activities";
+import { REGISTRY, courseName, givesAway, langEn, lessonPrompt, mistakeLine, lessonSchema, persianItem, persianText, plannedActivities, checkPrompt, checkSchema, rejected, reviewSystem, shuffleAnswer, solvePrompt, solveSchema, solveSystem, systemPrompt, toItems, type Item, type LessonContext, isEchoCorrection } from "./activities";
 import { CHAT_MAX_TURNS, CHAT_MIN_TURNS, FREE_GOAL, type Character } from "./characters";
 import { CEFR, guideId, levelsOf, storyId, type Course, type CourseLevel, type Cefr } from "./course";
 import { cutLine, looseTutor, tutorPrompt, tutorSchema, tutorSystem, type TutorEvent, type TutorMsg } from "./tutor";
 import { cleanOps, looseMemory, memoryPrompt, memorySchema, memorySystem, pickMemories, type MemorySource } from "./memory";
-import { practiceId, practicePrompt, practiceSchema, toPracticeSet, type PracticeSet } from "./practice";
+import { cleanPracticeSet, practiceId, practicePrompt, practiceSchema, toPracticeSet, type PracticeSet } from "./practice";
 import { cleanListening, listeningId, listeningPrompt, listeningSchema, looseListeningSchema, type ListeningDialogue } from "./listening";
 import {
   cleanEpisodePart, cleanEpisodeQuestions, emptyEpisode, episodeId, episodePartPrompt, episodePartSchema, episodeQuizPrompt, episodeQuizSchema,
@@ -22,6 +22,8 @@ import { feedbackPrompt, feedbackSchema, looseFeedback, taskPrompt, taskSchema, 
 import { cleanNote, noteFor, noteFresh, notePrompt, noteSystem, NOTE_KEY, type GardenNote, type NoteInfo } from "./gardenNote";
 import { goalInPrompt, inlineName, nameInPrompt, personaInPrompt, storyInPrompt } from "./tutors";
 import { levelOf, nextMoment } from "./relationship";
+
+const langsOf = (c: { course: { iso: string }; native: string }) => [c.course.iso, c.native];
 
 /** `A1:checkpoint` (path node) and `A1:test` (skip-level test) share one flow (DECISIONS B8). */
 export const examLevel = (id: string) => /^([ABC][12]):(checkpoint|test)$/.exec(id)?.[1] as Cefr | undefined;
@@ -153,7 +155,12 @@ export function loadLesson(enrollmentId: number, c: LessonContext, fresh = false
   if (!fresh && inflight.has(k)) return inflight.get(k)!;
   const p = (async () => {
     const cached = fresh ? null : await getCached<Item[]>(enrollmentId, c.step.id);
-    if (cached) return cached.filter((it) => it.kind !== "choice" || !givesAway(it.prompt, it.options, it.answer, c.course.iso)); // cached before the check
+    // Clean cached Persian items too (#235): old lessons may still contain Arabic text; if nothing usable is left, regenerate.
+    const cleaned = cached?.flatMap((it) => {
+      const ok = persianItem(it, langsOf(c));
+      return ok && (ok.kind !== "choice" || !givesAway(ok.prompt, ok.options, ok.answer, c.course.iso)) ? [ok] : [];
+    });
+    if (cleaned?.length) return cleaned;
     const mistakes = (await listMistakes<Item>(enrollmentId, MISTAKES_IN_PROMPT)).map((m) => mistakeLine(m.item)).filter((x): x is string => !!x);
     const pid = await enrollmentProfile(enrollmentId);
     const items = await generateItems(c, mistakes, pid === null ? [] : await learnerFacts(pid));
@@ -186,7 +193,8 @@ export async function judge(c: Base, question: string, expected: string, given: 
       "`feedback`: one short sentence.",
     "check",
   );
-  return run().catch(run);
+  const clean = (r: { feedback: string; correct: boolean }) => ({ ...r, feedback: persianText(r.feedback, langsOf(c)) ?? "" });
+  return run().catch(run).then(clean);
 }
 
 /** F: the learner disputes a `judge()` verdict; a second look that is fair but not a pushover. */
@@ -200,12 +208,15 @@ export async function appeal(c: LessonContext, question: string, expected: strin
       `\`reason\`: one sentence in ${langEn(c.native)} explaining the decision.`,
     "check",
   );
-  return run().catch(run);
+  const clean = (r: { reason: string; accepted: boolean }) => ({ ...r, reason: persianText(r.reason, langsOf(c)) ?? "" });
+  return run().catch(run).then(clean);
 }
 
-export function explain(c: LessonContext, question: string, correct: string, given: string) {
-  return generatePlain(systemPrompt(c).replace("Respond only with JSON matching the schema.", ""),
-    `Exercise: ${question}\nCorrect answer: ${correct}\nLearner answered: ${given || "(skipped)"}\nExplain in at most 3 short sentences why the correct answer is right${given ? " and what was wrong with the learner's answer" : ""}. Plain text, no markdown.`, "check");
+export async function explain(c: LessonContext, question: string, correct: string, given: string) {
+  const run = () => generatePlain(systemPrompt(c).replace("Respond only with JSON matching the schema.", ""),
+    `Exercise: ${question}\nCorrect answer: ${correct}\nLearner answered: ${given || "(skipped)"}\nExplain in at most 3 short sentences why the correct answer is right${given ? " and what was wrong with the learner's answer" : ""}. Plain text, no markdown.`, "check")
+    .then((text) => { const ok = persianText(text, langsOf(c)); if (ok === null) throw new Error("The model wrote Arabic instead of Persian. Try again."); return ok; });
+  return run().catch(run);
 }
 
 // ---- Stories (one per unit) and roleplay chat (Faz 4) ----
@@ -311,8 +322,12 @@ export async function chatTurn(c: Base & { about?: string[]; cue?: string }, ch:
     : free ? "Open the chat: a short, friendly greeting and a first question about the topic."
     : "Open the scene: a short greeting that leads straight into the goal and invites the learner to start.";
   const r = await generate(turnSchema, system, prompt, "tutor", undefined, looseTurn);
+  const reply = persianText(r.reply, langsOf(c));
+  if (reply === null) throw new Error("The model wrote Arabic instead of Persian. Try again.");
+  const correction = persianText(r.correction, langsOf(c)) ?? "";
   // The model sometimes repeats the learner's sentence (often with a short explanation after it) and calls that a correction.
-  return r.correction && isEchoCorrection(last?.from === "me" ? last.text : "", r.correction, c.course.iso) ? { ...r, correction: "" } : r;
+  const clean = correction && isEchoCorrection(last?.from === "me" ? last.text : "", correction, c.course.iso) ? "" : correction;
+  return { ...r, reply, translation: persianText(r.translation, langsOf(c)) ?? "", correction: clean };
 }
 
 /** One extra pass for a reply whose own translation was missing or echoed it; "" when the model cannot translate it. */
@@ -320,7 +335,7 @@ export function translateReply(c: Base, reply: string) {
   return generate(z.object({ translation: z.string() }),
     `Translate the text from ${courseName(c.course)} into ${langEn(c.native)}. Return only the translation in the JSON field. Do not continue the conversation.`,
     reply, "tutor")
-    .then((r) => r.translation.trim())
+    .then((r) => persianText(r.translation.trim(), langsOf(c)) ?? "")
     .catch(() => ""); // a chat reply still reads without its translation
 }
 
@@ -330,7 +345,11 @@ export function rehearseTurn(c: Base, brief: RehearsalBrief, history: ChatMsg[])
   const prompt = history.length
     ? `Conversation so far:\n${history.map((m) => `${m.from === "ai" ? who : "Learner"}: ${m.text}`).join("\n")}\n\nWrite ${who}'s next turn.`
     : "Open the conversation the way it would really start.";
-  return generate(roleTurnSchema, rehearsalSystem(c, brief), prompt, "tutor", undefined, looseRoleTurn);
+  return generate(roleTurnSchema, rehearsalSystem(c, brief), prompt, "tutor", undefined, looseRoleTurn).then((r) => {
+    const reply = persianText(r.reply, langsOf(c));
+    if (reply === null) throw new Error("The model wrote Arabic instead of Persian. Try again.");
+    return { ...r, reply, translation: persianText(r.translation, langsOf(c)) ?? "" };
+  });
 }
 
 /** Structure drill (#43): asks whether the learner attempted `goal` in their spoken turns. */
@@ -395,14 +414,23 @@ export function lessonWord(enrollmentId: number, c: Base, word: string, sentence
 // ---- Tutor call: the tutor's reply to one event ----
 
 /** With `onText` the reply streams (SPR-13); see generateStream. */
-export function tutorTurn(c: Base & { about?: string[]; coach?: string; cue?: string }, ch: Character, unit: Unit, history: TutorMsg[], notes: string, event: TutorEvent, screen = "",
+export async function tutorTurn(c: Base & { about?: string[]; coach?: string; cue?: string }, ch: Character, unit: Unit, history: TutorMsg[], notes: string, event: TutorEvent, screen = "",
   onText?: (raw: string) => boolean) {
   const system = tutorSystem({
     name: ch.name, persona: ch.persona, target: courseName(c.course), native: langEn(c.native), level: c.level,
     unit: unit.title, words: unitWords(unit), grammar: unitGrammar(unit), about: c.about ?? [], cue: c.cue, custom: ch.custom,
   });
   const prompt = tutorPrompt(inlineName(ch), history, notes, event, screen, c.coach, langEn(c.native));
-  return onText ? generateStream(tutorSchema, system, prompt, "tutor", onText, looseTutor) : generate(tutorSchema, system, prompt, "tutor", undefined, looseTutor);
+  const r = await (onText ? generateStream(tutorSchema, system, prompt, "tutor", onText, looseTutor) : generate(tutorSchema, system, prompt, "tutor", undefined, looseTutor));
+  const say = persianText(r.say, langsOf(c));
+  if (say === null) throw new Error("The model wrote Arabic instead of Persian. Try again.");
+  return {
+    ...r, say,
+    translation: persianText(r.translation, langsOf(c)) ?? "",
+    correction: persianText(r.correction, langsOf(c)) ?? "",
+    notes: persianText(r.notes, langsOf(c)) ?? "",
+    answer: persianText(r.answer, langsOf(c)) ?? "",
+  };
 }
 
 /** Hands-free end-of-call recap (#32): the session's corrections as 1–3 short sentences in the learner's native language,
@@ -417,7 +445,9 @@ export async function callRecap(native: string, fixes: string[]) {
     `Corrections from this session:\n${list.map((f) => `- ${f}`).join("\n")}`,
     "tutor",
   );
-  return cutLine(text.trim().replace(/\s+/g, " "), RECAP_MAX);
+  const clean = persianText(text, [native]);
+  if (clean === null) return "";
+  return cutLine(clean.trim().replace(/\s+/g, " "), RECAP_MAX);
 }
 
 // ---- Story moments (#225): the next unlocked cue joins the persona prompt at the start of a talk ----
@@ -468,9 +498,13 @@ export async function rememberSession(profileId: number, native: string, source:
 export async function loadPractice(enrollmentId: number, c: Base, unit: Unit): Promise<PracticeSet> {
   const key = practiceId(c.level, unit.id);
   const cached = await getCached<PracticeSet>(enrollmentId, key);
-  if (cached) return cached;
+  if (cached) {
+    const clean = cleanPracticeSet(cached, langsOf(c));
+    if (clean.reading.text) return clean; // an empty reading text means an Arabic cached one was dropped: regenerate
+  }
   const out = await generate(practiceSchema, systemPrompt(c), practicePrompt(unit.title, unitWords(unit), unitGrammar(unit)), "practice");
-  const raw = toPracticeSet(out as Record<string, unknown>, [c.course.iso, c.native]), all = [...raw.warmup, ...raw.comprehension];
+  const raw = toPracticeSet(out as Record<string, unknown>, langsOf(c)), all = [...raw.warmup, ...raw.comprehension];
+  if (!raw.reading.text) throw new Error("The model returned no usable reading text.");
   const bad = await flagged({ ...c, step: unit }, all, raw.reading.text), ok = (it: Item) => !bad.has(all.indexOf(it));
   const set = { ...raw, warmup: raw.warmup.filter(ok), comprehension: raw.comprehension.filter(ok) };
   if (!set.warmup.length && !set.comprehension.length && !set.discussion.length) throw new Error("The model returned no usable exercises.");
@@ -537,9 +571,12 @@ export function loadEpisode(enrollmentId: number, c: Base, unit: Unit, fresh = f
 
 export async function loadGardenNote(enrollmentId: number, profileId: number, lang: string, info: NoteInfo, day: string): Promise<string> {
   const cached = await getCached<GardenNote>(enrollmentId, NOTE_KEY);
-  if (noteFresh(cached, day, info.mood, lang)) return cached!.text;
-  const text = cleanNote(await generatePlain(noteSystem(langEn(lang)), notePrompt(info, await learnerFacts(profileId)), "garden"));
-  if (!text) throw new Error("empty garden note");
-  await putCached(enrollmentId, NOTE_KEY, noteFor(text, day, info.mood, lang));
-  return text;
+  if (noteFresh(cached, day, info.mood, lang)) {
+    const kept = persianText(cached!.text, [lang]);
+    if (kept) return kept;
+  }
+  const clean = persianText(cleanNote(await generatePlain(noteSystem(langEn(lang)), notePrompt(info, await learnerFacts(profileId)), "garden")), [lang]);
+  if (!clean) throw new Error("empty garden note");
+  await putCached(enrollmentId, NOTE_KEY, noteFor(clean, day, info.mood, lang));
+  return clean;
 }

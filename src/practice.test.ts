@@ -57,6 +57,20 @@ test("the model's output parses and maps to a practice set", () => {
   assert.deepEqual(set.discussion, ["What do you eat in the morning?", "Have you ever skipped breakfast?"]);
 });
 
+test("Persian practice text folds look-alikes and drops Arabic reading/discussion fields (#235)", () => {
+  const set = toPracticeSet({
+    ...raw,
+    reading_title: "صبح بخیر",
+    reading_text: "مي‌روم خانه.",
+    discussion: ["حال شما چطور است؟", "هذا سؤال"],
+  }, ["fa", "en"]);
+  assert.deepEqual(set.reading, { title: "صبح بخیر", text: "می‌روم خانه." });
+  assert.deepEqual(set.discussion, ["حال شما چطور است؟"]);
+  const arabic = toPracticeSet({ ...raw, reading_title: "كتاب", reading_text: "هذا كتاب جديد", discussion: [] }, ["fa", "en"]);
+  assert.equal(arabic.reading.title, "کتاب");
+  assert.equal(arabic.reading.text, ""); // dropped so loadPractice regenerates
+});
+
 const choice: Item = { kind: "choice", prompt: "Pick", context: "I ___ tea.", big: false, listen: "", options: ["like", "likes", "liking"], answer: 0 };
 const bank: Item = { kind: "bank", prompt: "Ben çay severim", answer: ["I", "like", "tea."], bank: ["tea.", "likes", "I", "like"] };
 const set: PracticeSet = { warmup: [choice, bank], reading: { title: "T", text: "Text." }, comprehension: [choice], discussion: ["Q1?", "Q2?"] };

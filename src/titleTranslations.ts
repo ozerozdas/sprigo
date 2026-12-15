@@ -26,7 +26,13 @@ export async function cachedTitleTranslations(iso: string, native: string): Prom
     const { getSetting } = await import("./db");
     const raw = await getSetting(cacheKey(iso, native));
     const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === "object" ? parsed as Record<string, string> : {};
+    if (!parsed || typeof parsed !== "object") return {};
+    const { persianText } = await import("./activities");
+    return Object.fromEntries(Object.entries(parsed as Record<string, unknown>).flatMap(([title, v]) => {
+      if (typeof v !== "string") return [];
+      const clean = persianText(v, [iso, native]);
+      return clean ? [[title, clean]] : [];
+    }));
   } catch (e) {
     console.debug("title translations: could not read the cache", e);
     return {};
@@ -54,7 +60,7 @@ export function translateTitles(course: { iso: string; name: string }, native: s
 async function run(course: { iso: string; name: string }, native: string, titles: string[]): Promise<Record<string, string>> {
   try {
     const { generate } = await import("./ai");
-    const { courseName, langEn } = await import("./activities");
+    const { courseName, langEn, persianText } = await import("./activities");
     const system = [
       `You translate unit and lesson titles of a ${courseName(course)} language course into ${langEn(native)}.`,
       "Keep each translation short (1–5 words) and natural for a course syllabus; keep proper nouns as they are.",
@@ -64,7 +70,11 @@ async function run(course: { iso: string; name: string }, native: string, titles
     // Background work: one try, no provider switch (a missing subtitle is not worth telling the learner about).
     const rows = await generate(replySchema, system, prompt, "title", undefined, undefined, 60);
     const want = new Set(titles), add: Record<string, string> = {};
-    for (const r of rows) if (want.has(r.title) && r.translation.trim()) add[r.title] = r.translation.trim();
+    for (const r of rows) {
+      if (!want.has(r.title) || !r.translation.trim()) continue;
+      const clean = persianText(r.translation.trim(), [course.iso, native]);
+      if (clean) add[r.title] = clean; // Arabic instead of Persian: leave the title untranslated and ask again later
+    }
     if (Object.keys(add).length) await persist(cacheKey(course.iso, native), add);
     return add;
   } catch (e) {

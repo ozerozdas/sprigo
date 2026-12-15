@@ -94,11 +94,13 @@ export const lessonSchema = (acts: LessonActivity[]) =>
 /** `langs`: the course and native languages, whose alphabets the items may use besides Latin. */
 export function toItems(acts: LessonActivity[], out: Record<string, unknown[]>, langs: string[]): Item[] {
   const stray = strayScript(langs);
-  const fa = langs.some((l) => baseLang(l) === "fa");
-  return acts.flatMap((a) => (out[a.key] ?? [])
-    .filter((g) => !stray(g) && !(fa && stringsOf(g).some(hasArabicInPersian)))
-    .map((g) => REGISTRY[a.type]!.toItem(fa ? mapStrings(g, faLetters) : g, langs[0]))
-    .filter((x): x is Item => !!x));
+  return acts.flatMap((a) => (out[a.key] ?? []).flatMap((raw) => {
+    if (stray(raw)) return [];
+    const g = persianItem(raw, langs);
+    if (g === null) return [];
+    const it = REGISTRY[a.type]!.toItem(g, langs[0]);
+    return it ? [it] : [];
+  }));
 }
 
 // Small models now and then slip a word of another alphabet into a sentence ("Tíz perccel後に", "емiatt").
@@ -253,6 +255,22 @@ export const hasArabicInPersian = (text: string) =>
   text.normalize("NFKC").split(/[^\p{L}\p{M}\u200c]+/u)
     .map((w) => w.replace(/\p{M}/gu, ""))
     .some((w) => /ة/.test(w) || ARABIC_ONLY.has(w));
+
+/** True when either side of a lesson uses Persian (#235). */
+const isFaLangs = (langs: string[]) => langs.some((l) => baseLang(l) === "fa");
+
+/** Persian-safe model text when the course or native language is fa (#235): folds Arabic letter forms, and null means
+ *  the text is clearly Arabic (the caller retries or drops that field). Non-Persian language pairs pass through. */
+export function persianText(s: string, langs: string[]): string | null {
+  if (!isFaLangs(langs)) return s;
+  return hasArabicInPersian(s) ? null : faLetters(s);
+}
+
+/** Persian-safe item: null when any of its text is clearly Arabic; otherwise folds Arabic letter forms (#235). */
+export function persianItem<T>(item: T, langs: string[]): T | null {
+  if (!isFaLangs(langs)) return item;
+  return stringsOf(item).some(hasArabicInPersian) ? null : mapStrings(item, faLetters) as T;
+}
 
 /** `lang`: the course language, so Turkish İ/I lower to i/ı (#96), Persian spellings match whichever letter shapes
  *  wrote them and Russian ё matches е. Without it the system locale decides; the stray dot (U+0307) "İ" leaves outside
