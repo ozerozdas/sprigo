@@ -17,6 +17,7 @@ import { Face, type FaceState } from "./face/Face";
 import { Avatar } from "./screens/Profiles";
 import { type Character, type CharacterId } from "./characters";
 import { callRecap, judge, learnerFacts, loadPractice, rememberSession, storyCue, tutorTurn } from "./lessons";
+import { courseName } from "./activities";
 import { inlineName, remembersLearner } from "./tutors";
 import { warmUp } from "./ai";
 import { FILLER_MS, NOTES_MAX, currentUnit, filler, isNoise, mergeInput, partialSay, sentences, silenceDelay, spokenText, type TutorEvent, type TutorMsg, type TutorReply } from "./tutor";
@@ -132,7 +133,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     scored.current.add(i);
     // The learner can turn scores off in Settings mid-call: check again just before the call and when it lands.
     if (!live.current.scoreOn || live.current.profileId !== profileId) return;
-    void scoreTurn({ text, target: course.name, native: profile.native_lang, level: enrollment.level, before }).then((x) => {
+    void scoreTurn({ text, target: courseName(course), native: profile.native_lang, level: enrollment.level, before }).then((x) => {
       if (!x) return; // a failed score only leaves the line unrated
       if (!live.current.scoreOn || live.current.profileId !== profileId) return; // withdrawn or another profile: drop it
       setScores((m) => ({ ...m, [i]: x }));

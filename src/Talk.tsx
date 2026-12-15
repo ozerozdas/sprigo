@@ -11,7 +11,7 @@ import { Face, type FaceState } from "./face/Face";
 import { CHAT_MAX_TURNS as CHAT_TURNS, CHAT_MIN_TURNS, FREE_GOAL, type Character, type Talk } from "./characters";
 import { inlineName, isTutorId, remembersLearner } from "./tutors";
 import { avoidancePass, chatTurn, debrief, learnerFacts, loadStory, rehearseTurn, rememberSession, storyCue, translateReply, type ChatMsg, type Story as StoryData } from "./lessons";
-import { translationFor } from "./activities";
+import { courseName, translationFor } from "./activities";
 import { REHEARSE_LONG, type Debrief } from "./rehearsal";
 import { dirOf, nativeDir } from "./textDir";
 import * as db from "./db";
@@ -403,7 +403,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
     scored.current.add(i);
     // The learner can turn scores off in Settings mid-chat: check again just before the call and when it lands.
     if (!live.current.scoreOn || live.current.profileId !== profileId) return;
-    void scoreTurn({ text, target: course.name, native: profile.native_lang, level: enrollment.level, before }).then((x) => {
+    void scoreTurn({ text, target: courseName(course), native: profile.native_lang, level: enrollment.level, before }).then((x) => {
       if (!x) return; // a failed score only leaves the line unrated
       if (!live.current.scoreOn || live.current.profileId !== profileId) return; // withdrawn or another profile: drop it
       setScores((m) => ({ ...m, [i]: x }));

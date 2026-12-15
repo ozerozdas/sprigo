@@ -1,18 +1,19 @@
 // Rule checks for `pnpm eval` (#21): what a generated exercise must get right beyond its JSON shape.
 // Pure module (no Vite/Tauri imports), tested by src/evalRules.test.ts.
-import { givesAway, normalize, REGISTRY, strayScript } from "./activities.ts";
+import { givesAway, hasArabicInPersian, normalize, REGISTRY, strayScript } from "./activities.ts";
 
-export const LANGS = ["en", "de", "es", "fr", "tr", "hu", "pl", "ro", "nl", "ru"] as const;
+export const LANGS = ["en", "de", "es", "fr", "tr", "hu", "pl", "ro", "nl", "ru", "fa"] as const;
 export type Lang = (typeof LANGS)[number];
-export const RULES = ["answer_in_options", "distinct_options", "no_leak", "target_lang", "native_lang", "one_blank", "dropped"] as const;
+export const RULES = ["answer_in_options", "distinct_options", "no_leak", "target_lang", "native_lang", "one_blank", "arabic_in_persian", "dropped"] as const;
 export type Rule = (typeof RULES)[number];
 export type Judged = { notes: string; natural: number; level_fit: number; clear: number; one_correct: boolean } | null;
 export type ItemResult = { type: string; raw: any; failed: Rule[]; judge?: Judged };
 
 // normalize uses toLocaleLowerCase, which turns "I" into "ı" under a Turkish locale.
 const n = (t: string, lang?: string) => normalize(t.toLowerCase(), lang);
-// Russian ё folds to е in the rules too, whichever side of the exercise is Russian.
-const foldLang = (a?: Lang, b?: Lang): Lang | undefined => (a === "ru" || b === "ru" ? "ru" : undefined);
+// Russian ё folds to е and Persian yeh/kaf fold to Persian letters in the rules too, whichever side of the exercise it is.
+const foldLang = (a?: Lang, b?: Lang): Lang | undefined =>
+  a === "ru" || b === "ru" ? "ru" : a === "fa" || b === "fa" ? "fa" : undefined;
 
 // ponytail: stopword guess; a language-detection library if it misfires.
 const STOP: Record<Lang, Set<string>> = {
@@ -26,6 +27,7 @@ const STOP: Record<Lang, Set<string>> = {
   nl: new Set("de het een is zijn ben bent was waren ik jij je hij zij ze wij we jullie en niet geen van met voor op naar dat dit die wat hoe waar ook maar nog heel goed dank graag heb heeft welke welk betekent woord zin zeg zegt hoor als iemand".split(" ")),
   pl: new Set("w z na nie się jest że jak co ale tak czy ten ta jestem mam masz bardzo dla od po przez który która które jeśli bo już też tylko kiedy gdzie dlaczego zdanie słowo".split(" ")),
   ru: new Set("и в не на я что он с как а то все она так его но да ты к у же вы за бы по только ее мне было вот от меня еще нет о из ему теперь когда даже ну ли если уже или ни быть был него до вас вам ведь там потом себя ничего ей может они тут где есть надо ней для мы тебя их чем была сам чтоб без чего раз тоже себе под будет ж тогда кто этот того потому этого какой совсем ним здесь этом один почти мой тем чтобы нее сейчас были куда зачем всех никогда можно при два об другой хоть после над больше тот через эти нас про всего них какая много".split(" ")),
+  fa: new Set("و در به از که این آن من تو او ما شما آنها است هست نیست را با برای تا هم یا اگر چه چیزی خوب سلام ممنون بله نه یک دو سه صبح شب روز حال چطور کجا چرا چگونه می‌شود می‌کنم می‌خواهم".split(" ")),
 };
 // Letters only one of these languages uses (ö and ü are shared by German, Turkish and Hungarian, ç by French and Turkish,
 // á, í, ó and ú by Spanish, Hungarian and Polish); Hungarian's sz and zs are letters of its alphabet, and sz is a
@@ -33,7 +35,7 @@ const STOP: Record<Lang, Set<string>> = {
 // (energy, physics).
 // Dutch has no letter of its own; ij (mij, tijd, bijna) is a digraph that the other languages here hardly ever
 // write, so it marks Dutch the way sz and zs mark Hungarian.
-const MARK: Record<Lang, RegExp> = { en: /(?!)/, de: /[ßä]/, es: /ñ/, fr: /[èêœàâùû]/, tr: /[ışğ]/, hu: /[őű]|sz|zs/, pl: /[ąćęłńśźż]|cz|sz/, ro: /[ăîșț]/, nl: /ij/, ru: /[а-яё]/ };
+const MARK: Record<Lang, RegExp> = { en: /(?!)/, de: /[ßä]/, es: /ñ/, fr: /[èêœàâùû]/, tr: /[ışğ]/, hu: /[őű]|sz|zs/, pl: /[ąćęłńśźż]|cz|sz/, ro: /[ăîșț]/, nl: /ij/, ru: /[а-яё]/, fa: /[\u06cc\u06a9\u200c]/ };
 
 /** The likeliest of LANGS (the course languages and Polish), or null for under 3 words or no clear winner. */
 export function guessLang(text: string): Lang | null {
@@ -46,7 +48,10 @@ export function guessLang(text: string): Lang | null {
 /** The language a typed answer is in (#26: which language dictation listens for). Translations go either way:
  *  native when the answer reads native or the source reads target; otherwise, and for listen_type, the target. */
 export function answerLang(it: { answer: string; context: string }, target: string, native: string): string {
-  return guessLang(it.answer) === native || guessLang(it.context) === target ? native : target;
+  if (guessLang(it.answer) === native || guessLang(it.context) === target) return native;
+  // Short Persian answers (one or two words) are below guessLang's threshold, and Arabic script is shared (#235).
+  if (native === "fa" && /\p{Script=Arabic}/u.test(it.answer ?? "")) return native;
+  return target;
 }
 
 const CHOICE = new Set(["word_select", "multiple_choice", "image_select", "listen_select", "fill_blank", "sentence_complete", "error_correct"]);
@@ -108,6 +113,7 @@ export function checkItem(type: string, g: any, ctx: { target: Lang; native: Lan
   const f = fieldsOf(type, g, ctx.native);
   if (wrongLang(f.target, ctx.target)) bad.add("target_lang");
   if (wrongLang(f.native.map((t) => withoutTarget(t, g, ctx.target, ctx.native)), ctx.native)) bad.add("native_lang");
+  if ((ctx.target === "fa" && f.target.some(hasArabicInPersian)) || (ctx.native === "fa" && f.native.some(hasArabicInPersian))) bad.add("arabic_in_persian");
   return RULES.filter((r) => bad.has(r));
 }
 

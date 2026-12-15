@@ -54,9 +54,9 @@ export function translateTitles(course: { iso: string; name: string }, native: s
 async function run(course: { iso: string; name: string }, native: string, titles: string[]): Promise<Record<string, string>> {
   try {
     const { generate } = await import("./ai");
-    const { langEn } = await import("./activities");
+    const { courseName, langEn } = await import("./activities");
     const system = [
-      `You translate unit and lesson titles of a ${course.name} language course into ${langEn(native)}.`,
+      `You translate unit and lesson titles of a ${courseName(course)} language course into ${langEn(native)}.`,
       "Keep each translation short (1–5 words) and natural for a course syllabus; keep proper nouns as they are.",
       "One entry per title: `title` exactly as written, `translation` in the native language. No explanations, quotes or numbering.",
     ].join(" ");

@@ -130,6 +130,21 @@ test("Russian is guessed from Cyrillic and dictation uses Russian", () => {
   assert.equal(answerLang({ answer: "Ещё раз, пожалуйста.", context: "Say it again, please." }, "ru", "en"), "ru");
 });
 
+test("Persian is guessed and Arabic in a Persian field is flagged (#235)", () => {
+  assert.equal(guessLang("این یک کتاب جدید است"), "fa");
+  assert.equal(guessLang("سلام، حال شما چطور است؟"), "fa");
+  assert.equal(guessLang("هذا كتاب جديد في المدرسة"), null);
+  const FA_EN = { target: "fa", native: "en" } as const;
+  assert.deepEqual(checkItem("learn", { phrase: "کتاب", translation: "book", note: "A book." }, FA_EN), []);
+  assert.deepEqual(checkItem("learn", { phrase: "هذا كتاب", translation: "book", note: "A book." }, FA_EN), ["arabic_in_persian"]);
+  const EN_FA = { target: "en", native: "fa" } as const;
+  assert.deepEqual(checkItem("learn", { phrase: "book", translation: "کتاب", note: "این یک کتاب است." }, EN_FA), []);
+  assert.deepEqual(checkItem("learn", { phrase: "book", translation: "هذا كتاب", note: "این یک کتاب است." }, EN_FA), ["arabic_in_persian"]);
+  assert.deepEqual(checkItem("match", { pairs: [{ target: "كتاب", native: "book" }, { target: "کتاب", native: "book" }, { target: "قلم", native: "pen" }] }, FA_EN), ["distinct_options"]);
+  assert.equal(answerLang({ answer: "کتاب", context: "book" }, "en", "fa"), "fa");
+  assert.equal(answerLang({ answer: "book", context: "کتاب" }, "fa", "en"), "fa");
+});
+
 test("Russian ё and е fold in the rule checks", () => {
   const RU_EN = { target: "ru", native: "en" } as const;
   assert.deepEqual(checkItem("translate", { prompt: "Переведите.", source_sentence: "Ещё раз.", answer: "Еще раз.", accepted_answers: [] }, RU_EN), ["no_leak"]);

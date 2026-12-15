@@ -4,7 +4,7 @@ import { z } from "zod";
 import { generate, generatePlain, generateStream } from "./ai";
 import { log } from "./devlog";
 import { applyMemoryOps, cachedGuides, enrollmentProfile, getCached, listMemories, listMistakes, markMemoriesUsed, markMomentsSeen, memoryOn, putCached, relationshipFor } from "./db";
-import { REGISTRY, givesAway, langEn, lessonPrompt, mistakeLine, lessonSchema, plannedActivities, checkPrompt, checkSchema, rejected, reviewSystem, shuffleAnswer, solvePrompt, solveSchema, solveSystem, systemPrompt, toItems, type Item, type LessonContext, isEchoCorrection } from "./activities";
+import { REGISTRY, courseName, givesAway, langEn, lessonPrompt, mistakeLine, lessonSchema, plannedActivities, checkPrompt, checkSchema, rejected, reviewSystem, shuffleAnswer, solvePrompt, solveSchema, solveSystem, systemPrompt, toItems, type Item, type LessonContext, isEchoCorrection } from "./activities";
 import { CHAT_MAX_TURNS, CHAT_MIN_TURNS, FREE_GOAL, type Character } from "./characters";
 import { CEFR, guideId, levelsOf, storyId, type Course, type CourseLevel, type Cefr } from "./course";
 import { cutLine, looseTutor, tutorPrompt, tutorSchema, tutorSystem, type TutorEvent, type TutorMsg } from "./tutor";
@@ -133,7 +133,7 @@ async function flagged(c: Parameters<typeof checkPrompt>[0], items: Item[], text
   const solve = solvePrompt(c, items, text);
   const [checked, solved] = await Promise.all([
     quiet(generate(checkSchema, reviewSystem, checkPrompt(c, items, text), "check", undefined, undefined, SECOND_LOOK_S)),
-    solve ? quiet(generate(solveSchema, solveSystem(c.course.name), solve, "check", undefined, undefined, SECOND_LOOK_S)) : null,
+    solve ? quiet(generate(solveSchema, solveSystem(courseName(c.course)), solve, "check", undefined, undefined, SECOND_LOOK_S)) : null,
   ]);
   const bad = rejected(items, checked, solved);
   // ponytail: a look that rejects most of a set is more likely wrong than the set; trusted only up to half, tune once measured.
@@ -260,7 +260,7 @@ export async function loadConjugation(c: Base, prompt: string): Promise<Item[]> 
   const asks = pickAsks(c.course.iso, c.level);
   const bundled = fromTable(c.course.iso, asks, prompt);
   if (bundled) return bundled;
-  const ask = (xs: typeof asks) => generate(formsSchema(xs.length), systemPrompt(c), formsPrompt(c.course.name, xs), "practice").then((r) => r.forms);
+  const ask = (xs: typeof asks) => generate(formsSchema(xs.length), systemPrompt(c), formsPrompt(courseName(c.course), xs), "practice").then((r) => r.forms);
   // The second answer gets the list reversed: a different prompt, so a deterministic model isn't simply asked twice.
   const [a, b] = await Promise.all([ask(asks), ask([...asks].reverse()).then((f) => f.reverse())]);
   const items = crossChecked(asks, a, b, prompt, c.course.iso);
@@ -283,7 +283,7 @@ export async function chatTurn(c: Base & { about?: string[]; cue?: string }, ch:
   const free = topic.goal.startsWith(FREE_GOAL);
   const sent = history.filter((m) => m.from === "me").length;
   const name = inlineName(ch);
-  const intro = `in a roleplay inside a language-learning app. The learner is a native ${native} speaker learning ${c.course.name} at CEFR level ${c.level}.`;
+  const intro = `in a roleplay inside a language-learning app. The learner is a native ${native} speaker learning ${courseName(c.course)} at CEFR level ${c.level}.`;
   const system = [
     // A custom tutor's name is a data block, so it follows the sentence; history and prompts below use the plain name.
     ch.custom ? `You are a character ${intro}\n${nameInPrompt(ch)}` : `You are ${name} ${intro}`,
@@ -293,7 +293,7 @@ export async function chatTurn(c: Base & { about?: string[]; cue?: string }, ch:
       : `${personaInPrompt(ch)} The learner's goal: ${goalInPrompt(ch, topic.goal)}.`,
     c.cue ? `The learner has earned these new things you may share when it fits: ${c.cue}` : "",
     c.about?.length ? `You have talked with this learner before and remember: ${c.about.join(" ")} Where it fits the chat, ask about one of these or link the topic to it, one thing at a time; never list what you know.` : "",
-    `Stay in character. \`reply\`: ${c.course.name} only, 1–2 short sentences suited to ${c.level}, in your own manner. Always ${c.course.name}, even when the learner or the goal is written in another language. \`translation\`: translate the complete reply into ${native}; do not repeat the ${c.course.name} text.`,
+    `Stay in character. \`reply\`: ${courseName(c.course)} only, 1–2 short sentences suited to ${c.level}, in your own manner. Always ${courseName(c.course)}, even when the learner or the goal is written in another language. \`translation\`: translate the complete reply into ${native}; do not repeat the ${courseName(c.course)} text.`,
     free
       ? "Keep the chat going: react to what the learner just said and ask one follow-up question about the topic or their experience with it."
       : `Pace the scene so it lasts about ${CHAT_MIN_TURNS}–${CHAT_MAX_TURNS} learner messages: one small step per turn, with realistic details to sort out (names, dates, preferences, a small complication) and a question the learner has to answer. Never solve several steps at once.`,
@@ -318,7 +318,7 @@ export async function chatTurn(c: Base & { about?: string[]; cue?: string }, ch:
 /** One extra pass for a reply whose own translation was missing or echoed it; "" when the model cannot translate it. */
 export function translateReply(c: Base, reply: string) {
   return generate(z.object({ translation: z.string() }),
-    `Translate the text from ${c.course.name} into ${langEn(c.native)}. Return only the translation in the JSON field. Do not continue the conversation.`,
+    `Translate the text from ${courseName(c.course)} into ${langEn(c.native)}. Return only the translation in the JSON field. Do not continue the conversation.`,
     reply, "tutor")
     .then((r) => r.translation.trim())
     .catch(() => ""); // a chat reply still reads without its translation
@@ -335,7 +335,7 @@ export function rehearseTurn(c: Base, brief: RehearsalBrief, history: ChatMsg[])
 
 /** Structure drill (#43): asks whether the learner attempted `goal` in their spoken turns. */
 export const avoidancePass = (c: Base, goal: string, learnerTurns: string[]) =>
-  generate(avoidanceSchema, systemPrompt(c), avoidancePrompt(c.course.name, goal, learnerTurns), "tutor", undefined, looseAvoidance);
+  generate(avoidanceSchema, systemPrompt(c), avoidancePrompt(courseName(c.course), goal, learnerTurns), "tutor", undefined, looseAvoidance);
 
 /** One call after the learner steps out of role; entries that point at no turn are dropped. */
 export async function debrief(c: Base, brief: RehearsalBrief, learnerTurns: string[]) {
@@ -398,7 +398,7 @@ export function lessonWord(enrollmentId: number, c: Base, word: string, sentence
 export function tutorTurn(c: Base & { about?: string[]; coach?: string; cue?: string }, ch: Character, unit: Unit, history: TutorMsg[], notes: string, event: TutorEvent, screen = "",
   onText?: (raw: string) => boolean) {
   const system = tutorSystem({
-    name: ch.name, persona: ch.persona, target: c.course.name, native: langEn(c.native), level: c.level,
+    name: ch.name, persona: ch.persona, target: courseName(c.course), native: langEn(c.native), level: c.level,
     unit: unit.title, words: unitWords(unit), grammar: unitGrammar(unit), about: c.about ?? [], cue: c.cue, custom: ch.custom,
   });
   const prompt = tutorPrompt(inlineName(ch), history, notes, event, screen, c.coach, langEn(c.native));

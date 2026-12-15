@@ -95,6 +95,9 @@ export function Lesson({ id }: { id: string }) {
   // Keyed on stable values: `profile` changes on every stats update and must not restart the lesson.
   const ctx = useMemo(() => course && native && !id.startsWith("practice-") ? stepContext(course, id, native) : null, [course, native, id]);
   const lang = course?.iso ?? "en";
+  // The language the learner answers in: a "translate into your language" item is written in the native language,
+  // so its box must not take the course's right-to-left direction.
+  const replyLang = (x: { answer: string; context: string }) => profile ? answerLang(x, lang, profile.native_lang) : lang;
   const practice = id.startsWith("practice-");
   const drill = grammarDrill(id) !== undefined;
   const exam = examLevel(id);
@@ -240,8 +243,9 @@ export function Lesson({ id }: { id: string }) {
     if (it.kind !== "bank" && it.kind !== "input") return;
     // Tiles too: "A nevem Anna" and "Anna a nevem" are both right, and the model gives only one order.
     const [given, expected] = it.kind === "bank" ? [bankSel.map((j) => it.bank[j]).join(" "), it.answer.join(" ")] : [text, it.answer];
-    if (it.kind === "bank" ? normalize(given, lang) === normalize(expected, lang) : matchesAnswer(text, it, lang)) return grade(true, expected, given);
-    if (!ctx || (it.kind === "bank" && !sameWords(given, expected, lang))) return grade(false, expected, given); // other tiles: wrong, no AI needed
+    const checkLang = it.kind === "input" ? replyLang(it) : lang; // Persian answers fold Arabic letter forms (#235)
+    if (it.kind === "bank" ? normalize(given, checkLang) === normalize(expected, checkLang) : matchesAnswer(text, it, checkLang)) return grade(true, expected, given);
+    if (!ctx || (it.kind === "bank" && !sameWords(given, expected, checkLang))) return grade(false, expected, given); // other tiles: wrong, no AI needed
     setChecking(true); // C4: string match failed, let the AI judge meaning
     // A failed AI call is not a wrong answer: no heart lost, the learner just checks again.
     try { const r = await judge(ctx, questionOf(it), expected, given); grade(r.correct, expected, given, r.feedback, true); }
@@ -331,9 +335,6 @@ export function Lesson({ id }: { id: string }) {
     return () => document.removeEventListener("keydown", onKey);
   });
 
-  // The language the learner answers in: a "translate into your language" item is written in the native language,
-  // so its box must not take the course's right-to-left direction.
-  const replyLang = (x: { answer: string; context: string }) => profile ? answerLang(x, lang, profile.native_lang) : lang;
   // The line an exercise quotes is the other side of that answer, so a native source sentence reads RTL as well.
   const sourceLang = (x: { answer: string; context: string }) => replyLang(x) === lang ? native ?? lang : lang;
 

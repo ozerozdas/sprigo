@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { z } from "zod";
-import { REGISTRY, langEn, lessonPrompt, lessonSchema, plannedActivities, systemPrompt, type LessonActivity, type LessonContext } from "../src/activities.ts";
+import { REGISTRY, courseName, langEn, lessonPrompt, lessonSchema, plannedActivities, systemPrompt, type LessonActivity, type LessonContext } from "../src/activities.ts";
 import { retry } from "../src/retry.ts";
 import { levelsOf, parseCourse } from "../src/course.ts";
 import { checkItem, lessonMetrics, RULES, summarize, type ItemResult, type Judged, type Lang, type TypeRow } from "../src/evalRules.ts";
@@ -101,7 +101,7 @@ const judgeSchema = z.object({
   natural: z.int().min(1).max(5), level_fit: z.int().min(1).max(5), clear: z.int().min(1).max(5), one_correct: z.boolean(),
 });
 const judgeSystem = (c: LessonContext) => [
-  `You review exercises written for a language-learning app. The learner is a native ${langEn(c.native)} speaker learning ${c.course.name} at CEFR level ${c.level}.`,
+  `You review exercises written for a language-learning app. The learner is a native ${langEn(c.native)} speaker learning ${courseName(c.course)} at CEFR level ${c.level}.`,
   "Score the one exercise you are given. `notes`: one or two sentences on its problems, written before the scores.",
   "`natural` 1–5: the target-language text sounds like a native speaker wrote it.",
   `\`level_fit\` 1–5: its vocabulary and grammar suit ${c.level}.`,

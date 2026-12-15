@@ -2,7 +2,7 @@
 // without teaching, then one debrief call shows where the learner got stuck and a few phrases that would have helped.
 // Pure: prompts, schemas and the talk id. The calls live in lessons.ts, the screen in Talk.tsx.
 import { z } from "zod";
-import { langEn } from "./activities.ts";
+import { courseName, langEn } from "./activities.ts";
 import type { CharacterId } from "./characters.ts";
 
 export type Formality = "casual" | "neutral" | "formal";
@@ -23,7 +23,7 @@ export const REFERENCE_MAX_BYTES = 6000;
 export const REFERENCE_INPUT_MAX = REFERENCE_MAX * 5;
 
 // Base in lessons.ts fits this; kept structural so the module stays testable without a course.
-type Ctx = { course: { name: string }; level: string; native: string };
+type Ctx = { course: { iso?: string; name: string }; level: string; native: string };
 
 const aboutOf = (b: RehearsalBrief) => b.about?.trim() || "something you need to sort out";
 
@@ -87,7 +87,7 @@ export function referenceData(text: string): string {
 
 /** No persona, no goal, no corrections: the character *is* `brief.who`. */
 export function rehearsalSystem(c: Ctx, brief: RehearsalBrief) {
-  const who = brief.who.trim(), about = aboutOf(brief), target = c.course.name;
+  const who = brief.who.trim(), about = aboutOf(brief), target = courseName(c.course);
   const reference = trimReference(brief.reference ?? "");
   return [
     `For this session you are ${who}. You are not a tutor and never a helper. You are a real person: busy, with your own concerns, and you do not exist to teach ${target}.`,
@@ -117,11 +117,11 @@ export const looseDebrief = z.object({ stuck: z.array(stuckSchema).catch([]), ph
 export type Debrief = z.infer<typeof debriefSchema>;
 
 export const debriefSystem = (c: Ctx) =>
-  `You are a ${c.course.name} coach in a language-learning app. The learner is a native ${langEn(c.native)} speaker at CEFR level ${c.level}.\nRespond only with JSON matching the schema.`;
+  `You are a ${courseName(c.course)} coach in a language-learning app. The learner is a native ${langEn(c.native)} speaker at CEFR level ${c.level}.\nRespond only with JSON matching the schema.`;
 
 /** Out of role: the learner's turns are numbered so `stuck[].turn` can point at one. */
 export function debriefPrompt(c: Ctx, brief: RehearsalBrief, learnerTurns: string[]) {
-  const native = langEn(c.native), target = c.course.name;
+  const native = langEn(c.native), target = courseName(c.course);
   return [
     `The role-play is over. You were ${brief.who.trim()} and the learner was rehearsing ${aboutOf(brief)} in ${target}; now step out of the role and talk to them as their coach.`,
     "The learner's turns, numbered:",
