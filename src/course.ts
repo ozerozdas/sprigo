@@ -44,11 +44,21 @@ const Level = z.strictObject({
     activities: z.array(Activity).min(1),
   }).optional(),
 });
+// v1.20: optional human review stamps shown as badges in the course picker. Extra keys stay as notes for the reviewer.
+const ReviewStamp = z.looseObject({
+  by: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date as YYYY-MM-DD"),
+});
+const Review = z.looseObject({
+  native: ReviewStamp.optional(),
+  tutor: ReviewStamp.optional(),
+});
 const CourseSchema = z.strictObject({
   name: z.string().min(1),
   native_name: z.string().min(1),
   iso: z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, "ISO 639 code, e.g. en or pt-BR"),
   flag: z.string().optional(),
+  review: Review.optional(),
   levels: z.partialRecord(z.enum(CEFR), Level),
 }).superRefine((c, ctx) => {
   if (!Object.keys(c.levels).length) ctx.addIssue({ code: "custom", path: ["levels"], message: "at least one CEFR level is required" });
@@ -63,6 +73,8 @@ const CourseSchema = z.strictObject({
 
 export type Course = z.infer<typeof CourseSchema>;
 export type CourseLevel = NonNullable<Course["levels"][Cefr]>;
+export type ReviewStamp = z.infer<typeof ReviewStamp>;
+export type CourseReview = NonNullable<Course["review"]>;
 
 /** Parses course YAML; throws an Error whose message names the file and the offending path/line. */
 export function parseCourse(text: string, source: string): Course {

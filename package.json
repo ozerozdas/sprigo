@@ -16,7 +16,8 @@
     "bench": "node scripts/bench.ts",
     "eval": "node scripts/eval.ts",
     "eval:score": "node scripts/evalScore.ts",
-    "guide": "node scripts/guide.ts"
+    "guide": "node scripts/guide.ts",
+    "course-scores": "node scripts/courseScores.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.114",

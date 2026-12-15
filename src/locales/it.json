@@ -870,7 +870,15 @@
     "deleteWarn": "Tutto il progresso del profilo di {{name}} verrà eliminato permanentemente. Questa azione non può essere annullata.",
     "deleteType": "Digita \"{{name}}\" per confermare",
     "deleted": "{{name}} eliminato",
-    "deleteFailed": "Impossibile eliminare il profilo"
+    "deleteFailed": "Impossibile eliminare il profilo",
+    "badges": {
+      "native": "Madrelingua",
+      "tutor": "Tutor",
+      "reviewedBy": "Revisionato da {{by}} il {{date}}",
+      "accuracy": "~{{pct}}%",
+      "accuracyTitle": "Controlli automatici delle regole, non una valutazione umana",
+      "modelScore": "{{model}}: {{pct}}%"
+    }
   },
   "ai": {
     "title": "Fornitore AI",

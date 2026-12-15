@@ -27,6 +27,11 @@ export const LIVE_SAY_MS = 1500;
  *  would mark every local model weak. qwen3:8b (48%) stays weak, which is what the eval found. */
 export const GOOD_QUALITY = 65;
 
+/** First-run setup suggests this when Ollama runs without models. ponytail: one fixed pick, a size-aware list if people ask.
+ *  The plain tag is Ollama's cross-platform build (gguf, 3.3 GB); the measured `qwen3.5:4b-mlx` is Apple-only, so it is
+ *  deliberately not mapped onto this name: the guide shows this tag as unmeasured rather than borrow that number. */
+export const RECOMMENDED_OLLAMA = { model: "qwen3.5:4b", size: "3.3 GB" };
+
 export type Verdict = "good" | "weak" | "slow" | "weakSlow";
 
 /** The issue's three buckets ("good", "fast but weaker", "too slow"), with a model that is both slow and weak. */

@@ -847,7 +847,15 @@
     "deleteWarn": "Der gesamte Fortschritt des Profils von {{name}} wird dauerhaft gelöscht. Das lässt sich nicht rückgängig machen.",
     "deleteType": "Tippe „{{name}}“ zur Bestätigung",
     "deleted": "{{name}} gelöscht",
-    "deleteFailed": "Das Profil konnte nicht gelöscht werden"
+    "deleteFailed": "Das Profil konnte nicht gelöscht werden",
+    "badges": {
+      "native": "Muttersprachler",
+      "tutor": "Tutor",
+      "reviewedBy": "Geprüft von {{by}} am {{date}}",
+      "accuracy": "~{{pct}}%",
+      "accuracyTitle": "Automatische Regelprüfungen, keine menschliche Bewertung",
+      "modelScore": "{{model}}: {{pct}} %"
+    }
   },
   "ai": {
     "title": "KI-Anbieter",

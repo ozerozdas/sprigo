@@ -17,6 +17,13 @@ Each course is one YAML file in [`courses/`](courses/). It lists levels (CEFR) >
 - Copy the shape of an existing file. [`courses/es.yml`](courses/es.yml) is a compact A1 example, [`courses/en.yml`](courses/en.yml) goes up to C2.
 - Titles and descriptions are in English; vocabulary and example patterns are in the target language.
 - The schema and activity types are in [`src/course.ts`](src/course.ts). `pnpm test` validates every bundled course.
+- Optional human review stamps show as badges in the course picker. Add `review` at the top level once someone has reviewed the course; leave a stamp out until it has actually happened:
+  ```yaml
+  review:
+    native: { by: "Name or @handle", date: "YYYY-MM-DD" }  # reviewed by a native speaker
+    tutor:  { by: "Name or @handle", date: "YYYY-MM-DD" }  # reviewed by a language tutor
+  ```
+  Both fields are optional; `by` is required and `date` is `YYYY-MM-DD`.
 - To try a course without building, drop the file into the app's data folder (`courses/`) and restart Sprigo.
 
 Good first contributions: A2 for Spanish, French, German or Turkish, or A1 for a new language.
@@ -34,6 +41,7 @@ pnpm tauri dev     # desktop app
 pnpm dev           # browser preview (no speech, dev storage in localStorage)
 pnpm bench         # tutor reply latency per Ollama model (pnpm bench <model…> for some)
 pnpm eval          # lesson quality per Ollama model, report in eval/ (JUDGE=<model> adds a judge)
+pnpm course-scores # per-course accuracy badges for the course picker (writes src/courseScoresData.ts)
 ```
 
 How the app fits together is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); design decisions and their reasons are in [docs/DECISIONS.md](docs/DECISIONS.md).
@@ -58,6 +66,8 @@ How the app fits together is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); de
 Run it when you change a lesson prompt (`src/activities.ts`), add a course level, or want to recommend a model. Each run writes `eval/<time>-<model>.md` (and `.json` with every exercise). To compare two prompt versions, run it on each branch with the same model and compare the tables; the report header shows the commit. Generation is not deterministic, so run each side twice and treat differences of a few points as noise. The rule checks themselves are tested in `src/evalRules.test.ts`.
 
 `pnpm bench [model…]` times the tutor's live reply (first sentence and full reply) with the app's real prompt and settings, writing `eval/<time>-bench.json`. After running both on the release machine, `pnpm guide` joins the newest report per model into [`src/modelGuideData.ts`](src/modelGuideData.ts): the measurements the AI settings show next to the model field. They are hardware-specific, so each row keeps the machine and both run dates (`measured` from the bench, `evaluated` from the eval). `pnpm guide` only joins reports from the same machine: a row is skipped, with a note on stderr, when the two reports name different hardware or the eval report has no `hardware` (reports older than that field — re-run `pnpm eval`). The rows committed now predate eval hardware recording and are kept as measured rather than regenerated with a machine that was not recorded.
+
+`pnpm course-scores [--models a,b,c] [--courses es,ro]` runs the same eval pipeline and rule checks over each course's sample steps — the first step of the level's first unit, one per CEFR level — and writes [`src/courseScoresData.ts`](src/courseScoresData.ts): per course and model, the rule pass rate (%), the exercises it is based on, the date and the eval version (`EVAL_VERSION` in [`src/courseScores.ts`](src/courseScores.ts); bump it when the rules or the sample change). The defaults are `qwen3:8b`, `qwen3.5:4b` (the `-mlx` build when installed), `gemma4:e2b` (the `-mlx` build when installed) and the recommended Ollama model; models Ollama does not have are skipped with a note. A full run is long, so the script keeps earlier rows for pairs the run did not cover and replaces only the course × model pairs it measured. The numbers are automatic rule checks, not human grading, and each row is one sample per level, so treat the percentage as approximate (the picker shows it with `~`).
 
 ### Conventions
 

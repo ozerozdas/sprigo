@@ -3,6 +3,7 @@
 // pnpm eval [model…]   (default: every model Ollama lists; JUDGE=<model> adds the judge; OLLAMA=<url>, e.g. http://localhost:1234 for LM Studio with named models)
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { REGISTRY, langEn, lessonPrompt, lessonSchema, plannedActivities, systemPrompt, type LessonActivity, type LessonContext } from "../src/activities.ts";
 import { retry } from "../src/retry.ts";
@@ -29,25 +30,25 @@ const CASES: { course: Lang; step: string; native: Lang }[] = [
 ];
 
 /** Normal steps only: the part of stepContext (src/lessons.ts, which imports the database) the cases need. */
-function contextOf(k: (typeof CASES)[number]): LessonContext {
-  const course = parseCourse(readFileSync(new URL(`../courses/${k.course}.yml`, import.meta.url), "utf8"), `${k.course}.yml`);
+export function stepContext(courseIso: string, stepId: string, native: string): LessonContext {
+  const course = parseCourse(readFileSync(new URL(`../courses/${courseIso}.yml`, import.meta.url), "utf8"), `${courseIso}.yml`);
   for (const level of levelsOf(course)) {
     const levelDef = course.levels[level]!;
     for (const u of levelDef.units) {
-      const step = u.steps.find((s) => s.id === k.step);
-      if (step) return { course, level, levelDef, unitTitle: u.title, step, native: k.native };
+      const step = u.steps.find((s) => s.id === stepId);
+      if (step) return { course, level, levelDef, unitTitle: u.title, step, native };
     }
   }
-  throw new Error(`eval case ${k.course}/${k.step}: no such step in courses/${k.course}.yml`);
+  throw new Error(`eval case ${courseIso}/${stepId}: no such step in courses/${courseIso}.yml`);
 }
-const contexts = CASES.map(contextOf); // a renamed step fails here, before any model call
+const contexts = CASES.map((k) => stepContext(k.course, k.step, k.native)); // a renamed step fails here, before any model call
 
 // Same rule as `reasoning` in src/ai.ts.
 const effort = (m: string) => (m.startsWith("glm-5.3-flash") ? "low" : "none");
 
 /** Loads a cold model before the first timed call, like warmUp in src/ai.ts. Errors are ignored. */
 const warmed = new Set<string>();
-async function warm(model: string) {
+export async function warm(model: string) {
   if (warmed.has(model)) return;
   warmed.add(model);
   await fetch(`${BASE}/api/generate`, { method: "POST", body: JSON.stringify({ model, keep_alive: "10m" }), signal: AbortSignal.timeout(180_000) }).then((r) => r.arrayBuffer()).catch(() => {});
@@ -78,7 +79,7 @@ const take = (a: LessonActivity, list: unknown[] = []): Raw[] => list.map((raw) 
 const short = (e: unknown) => String((e as Error)?.message ?? e).slice(0, 200);
 
 /** Like generateItems in src/lessons.ts: one call for the whole step, else one call per activity. */
-async function generateLesson(model: string, c: LessonContext) {
+export async function generateLesson(model: string, c: LessonContext) {
   const acts = plannedActivities(c.step.activities), system = systemPrompt(c);
   try {
     const out = await chat(model, lessonSchema(acts), system, lessonPrompt(c, acts)) as Record<string, unknown[]>;
@@ -154,42 +155,47 @@ function markdown(model: string, rows: TypeRow[], cases: Case[], summary: Return
   ].join("\n") + "\n";
 }
 
-const models: string[] = process.argv.slice(2).length ? process.argv.slice(2)
-  : (await (await fetch(`${BASE}/api/tags`)).json()).models.map((m: { name: string }) => m.name).filter((n: string) => !/embed|ocr/.test(n));
-mkdirSync(new URL("../eval/", import.meta.url), { recursive: true });
-const stamp = meta.date.slice(0, 16).replace("T", "-").replace(":", ""); // 2026-10-16-1405 (UTC)
+async function main() {
+  const models: string[] = process.argv.slice(2).length ? process.argv.slice(2)
+    : (await (await fetch(`${BASE}/api/tags`)).json()).models.map((m: { name: string }) => m.name).filter((n: string) => !/embed|ocr/.test(n));
+  mkdirSync(new URL("../eval/", import.meta.url), { recursive: true });
+  const stamp = meta.date.slice(0, 16).replace("T", "-").replace(":", ""); // 2026-10-16-1405 (UTC)
 
-for (const model of models) {
-  console.error(`\n${model}${JUDGE ? ` (judge ${JUDGE})` : ""}`);
-  const cases: Case[] = [];
-  judgeFails = judgeCalls = 0;
-  await warm(model);
-  if (JUDGE) await warm(JUDGE);
-  for (const [i, k] of CASES.entries()) {
-    const c = contexts[i], t0 = performance.now();
-    try {
-      const { acts, fallback, raws } = await generateLesson(model, c);
-      const ms = Math.round(performance.now() - t0);
-      if (!raws.length) throw new Error("the model returned no usable exercises");
-      const items: (ItemResult & { key: string })[] = [];
-      for (const r of raws) {
-        const failed = checkItem(r.type, r.raw, { target: k.course, native: k.native });
-        items.push(JUDGE ? { ...r, failed, judge: await judgeItem(c, r) } : { ...r, failed });
+  for (const model of models) {
+    console.error(`\n${model}${JUDGE ? ` (judge ${JUDGE})` : ""}`);
+    const cases: Case[] = [];
+    judgeFails = judgeCalls = 0;
+    await warm(model);
+    if (JUDGE) await warm(JUDGE);
+    for (const [i, k] of CASES.entries()) {
+      const c = contexts[i], t0 = performance.now();
+      try {
+        const { acts, fallback, raws } = await generateLesson(model, c);
+        const ms = Math.round(performance.now() - t0);
+        if (!raws.length) throw new Error("the model returned no usable exercises");
+        const items: (ItemResult & { key: string })[] = [];
+        for (const r of raws) {
+          const failed = checkItem(r.type, r.raw, { target: k.course, native: k.native });
+          items.push(JUDGE ? { ...r, failed, judge: await judgeItem(c, r) } : { ...r, failed });
+        }
+        const count_ok = acts.every((a) => raws.filter((r) => r.key === a.key).length === a.count);
+        cases.push({ ...k, level: c.level, fallback, ms, count_ok, ...lessonMetrics(c.step.vocabulary, raws, k.native, k.course), items });
+        console.error(`  ${k.course}/${k.step}: ${items.filter((it) => !it.failed.length).length}/${items.length} pass, ${ms} ms${fallback ? ", fallback" : ""}`);
+      } catch (e) {
+        cases.push({ ...k, level: c.level, error: short(e) });
+        console.error(`  ${k.course}/${k.step}: ${short(e).slice(0, 80)}`);
       }
-      const count_ok = acts.every((a) => raws.filter((r) => r.key === a.key).length === a.count);
-      cases.push({ ...k, level: c.level, fallback, ms, count_ok, ...lessonMetrics(c.step.vocabulary, raws, k.native, k.course), items });
-      console.error(`  ${k.course}/${k.step}: ${items.filter((it) => !it.failed.length).length}/${items.length} pass, ${ms} ms${fallback ? ", fallback" : ""}`);
-    } catch (e) {
-      cases.push({ ...k, level: c.level, error: short(e) });
-      console.error(`  ${k.course}/${k.step}: ${short(e).slice(0, 80)}`);
     }
+    const rows = summarize(cases.flatMap((x) => ("error" in x ? [] : x.items)));
+    const summary = summaryOf(cases);
+    const file = new URL(`../eval/${stamp}-${model.replace(/[:/]/g, "-")}`, import.meta.url).pathname;
+    writeFileSync(`${file}.json`, JSON.stringify({ meta: { ...meta, model, summary }, cases }, null, 2));
+    writeFileSync(`${file}.md`, markdown(model, rows, cases, summary));
+    console.table(rows.map(({ fails, ...r }) => ({ ...r, ...fails })));
+    console.error(summary.text + (JUDGE ? ` · judge failed ${judgeFails}/${judgeCalls}` : ""));
+    console.error(`→ ${file}.md`);
   }
-  const rows = summarize(cases.flatMap((x) => ("error" in x ? [] : x.items)));
-  const summary = summaryOf(cases);
-  const file = new URL(`../eval/${stamp}-${model.replace(/[:/]/g, "-")}`, import.meta.url).pathname;
-  writeFileSync(`${file}.json`, JSON.stringify({ meta: { ...meta, model, summary }, cases }, null, 2));
-  writeFileSync(`${file}.md`, markdown(model, rows, cases, summary));
-  console.table(rows.map(({ fails, ...r }) => ({ ...r, ...fails })));
-  console.error(summary.text + (JUDGE ? ` · judge failed ${judgeFails}/${judgeCalls}` : ""));
-  console.error(`→ ${file}.md`);
 }
+
+// Importing this module (scripts/courseScores.ts) exports the pipeline helpers without running the CLI.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

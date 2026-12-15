@@ -300,6 +300,11 @@ html[data-theme="dark"] .node-label{background:var(--btd,var(--bg))}
 .ach-badge.earned{background:var(--gold);color:var(--on-gold);box-shadow:0 var(--edge-1) 0 var(--gold-dark)}
 .ach-badge i{position:absolute;right:-4px;bottom:-4px;min-width:20px;height:20px;padding:0 var(--s-2);border-radius:var(--r-pill);background:var(--card);border:2px solid currentColor;color:var(--text-muted);font-style:normal;font-size:var(--fs-11);font-weight:900;line-height:16px;text-align:center}
 .ach-badge.earned i{border-color:var(--gold-dark);color:var(--gold-dark)}
+/* v1.20: course picker badges (review stamps and automatic accuracy); text and icons carry the meaning, not colour alone. */
+.course-badges{display:flex;flex-wrap:wrap;gap:var(--s-2);margin-top:var(--s-2)}
+.course-badge{display:inline-flex;align-items:center;gap:var(--s-1);padding:1px var(--s-3);border:1.5px solid var(--green-tint-border);border-radius:var(--r-pill);background:var(--green-tint);color:var(--text);font-size:var(--fs-11);font-weight:800;line-height:1.6;white-space:nowrap}
+.course-badge .ic{--ic:13px;color:var(--green)}
+.course-badge.accuracy{border-color:var(--border);background:var(--surface);color:var(--text-muted)}
 .muted{color:var(--text-muted)}
 .small{font-size:var(--fs-13)}
 .link-btn{padding:0;font:inherit;font-weight:800;color:var(--blue-ink);background:none;border:none;cursor:pointer}

@@ -59,6 +59,22 @@ test("broken YAML fails with file, path and reason", () => {
   bad(en.replace("vocabulary: [one,", "vocab: [one,"), /vocab/);
 });
 
+test("optional review stamps keep reviewer, date and extra notes", () => {
+  const reviewed = en.replace("flag: 🇬🇧\n", "flag: 🇬🇧\nreview:\n  native: { by: \"Ada Lovelace\", date: \"2026-12-01\", note: \"checked greetings\" }\n  tutor: { by: \"@grace\", date: \"2026-12-02\" }\n");
+  const c = parseCourse(reviewed, "en.yml");
+  assert.deepEqual(c.review?.native, { by: "Ada Lovelace", date: "2026-12-01", note: "checked greetings" });
+  assert.equal(c.review?.tutor?.by, "@grace");
+  assert.equal(c.review?.tutor?.date, "2026-12-02");
+  assert.equal(parseCourse(en, "en.yml").review, undefined);
+});
+
+test("review stamps require a reviewer and a YYYY-MM-DD date", () => {
+  const withReview = (body: string) => en.replace("flag: 🇬🇧\n", `flag: 🇬🇧\nreview:\n${body}\n`);
+  assert.throws(() => parseCourse(withReview("  native: { by: \"Ada\", date: \"2026-12-1\" }"), "x.yml"), /review\.native\.date/);
+  assert.throws(() => parseCourse(withReview("  tutor: { date: \"2026-12-01\" }"), "x.yml"), /review\.tutor\.by/);
+  assert.ok(parseCourse(withReview("  tutor: { by: \"Ada\", date: \"2026-12-01\" }"), "x.yml").review?.tutor);
+});
+
 // Smaller courses: every level has the same shape as en.yml's A1, so the path, chests and checkpoint work unchanged.
 // Add a level here when a course grows (#4–#6: fr, de, tr A2).
 const LEVELS: Record<string, string[]> = { es: ["A1", "A2", "B1", "B2", "C1", "C2"], fr: ["A1", "A2", "B1", "B2", "C1", "C2"], de: ["A1", "A2", "B1", "B2", "C1", "C2"], tr: ["A1", "A2", "B1", "B2", "C1", "C2"], hu: ["A1", "A2", "B1", "B2", "C1", "C2"], ro: ["A1"], nl: ["A1", "A2", "B1", "B2", "C1"], it: ["A1"], pt: ["A1"], fa: ["A1"], ru: ["A1"] };

@@ -847,7 +847,15 @@
     "deleteWarn": "{{name}} profiljának teljes haladása véglegesen törlődik. Ez nem vonható vissza.",
     "deleteType": "A megerősítéshez írd be: „{{name}}”",
     "deleted": "Törölve: {{name}}",
-    "deleteFailed": "Nem sikerült törölni a profilt"
+    "deleteFailed": "Nem sikerült törölni a profilt",
+    "badges": {
+      "native": "Anyanyelvi",
+      "tutor": "Tanár",
+      "reviewedBy": "Ellenőrizte: {{by}}, {{date}}",
+      "accuracy": "~{{pct}}%",
+      "accuracyTitle": "Automatikus szabályellenőrzés, nem emberi értékelés",
+      "modelScore": "{{model}}: {{pct}}%"
+    }
   },
   "ai": {
     "title": "MI-szolgáltató",

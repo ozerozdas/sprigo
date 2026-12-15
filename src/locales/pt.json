@@ -879,7 +879,15 @@
     "deleteWarn": "Todo o progresso do perfil de {{name}} será eliminado permanentemente. Isto não pode ser anulado.",
     "deleteType": "Escreve «{{name}}» para confirmar",
     "deleted": "{{name}} eliminado",
-    "deleteFailed": "Não foi possível eliminar o perfil"
+    "deleteFailed": "Não foi possível eliminar o perfil",
+    "badges": {
+      "native": "Nativo",
+      "tutor": "Tutor",
+      "reviewedBy": "Revisto por {{by}} em {{date}}",
+      "accuracy": "~{{pct}}%",
+      "accuracyTitle": "Verificações automáticas de regras, não uma avaliação humana",
+      "modelScore": "{{model}}: {{pct}}%"
+    }
   },
   "ai": {
     "title": "Fornecedor de IA",
