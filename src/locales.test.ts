@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import i18next from "i18next";
 
 const load = (l: string) => JSON.parse(readFileSync(new URL(`./locales/${l}.json`, import.meta.url), "utf8"));
 const flat = (o: Record<string, any>, p = ""): [string, string][] =>
@@ -28,6 +29,7 @@ test("no pre-garden wording in user-visible text", () => {
     hu: /\bszív(ek|et)?\b|sorozat|láda|fagyaszt/i,
     it: /\b(cuore|cuori|serie|cassa|casse|forziere|congelat[oaie])\b/i,
     ru: /сердц|сери[яию]|сундук|заморо/i,
+    sk: /(?<!\p{L})(?:srdc[\p{L}]*|sŕdc|séri[\p{L}]*|truhl[\p{L}]*|zmraz[\p{L}]*)(?!\p{L})/iu,
   };
   for (const l of others) if (words[l]) assert.deepEqual(bad(flat(load(l)), words[l]), [], l);
 });
@@ -39,6 +41,19 @@ test("no Duolingo character names in user-visible text", () => {
 
 const vars = (v: string) => [...new Set([...v.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]))].sort();
 const strip = (k: string) => k.replace(/_(zero|one|two|few|many|other)$/, "");
+
+test("sk: i18next selects all four Slovak plural forms", async () => {
+  const translation = load("sk");
+  const i18n = i18next.createInstance();
+  await i18n.init({ lng: "sk", fallbackLng: "en", resources: { en: { translation: load("en") }, sk: { translation } } });
+
+  const cases = [[1, "one"], [3, "few"], [1.5, "many"], [5, "other"]] as const;
+  for (const [count, category] of cases) {
+    const result = i18n.t("search.count", { count, returnDetails: true });
+    assert.equal(result.usedLng, "sk", String(count));
+    assert.equal(result.exactUsedKey, `search.count_${category}`, String(count));
+  }
+});
 
 for (const lang of others) {
   const rows = flat(load(lang));
