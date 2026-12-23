@@ -307,7 +307,7 @@ html[data-theme="dark"] .node-label{background:var(--btd,var(--bg))}
 .course-badge.accuracy{border-color:var(--border);background:var(--surface);color:var(--text-muted)}
 /* Onboarding language picker: native radios (one tab stop, arrow keys) styled as the course sheet's card rows. */
 .course-picker{max-height:min(320px,45vh);overflow-y:auto;overscroll-behavior-y:auto;padding:var(--s-1)}
-.course-option{position:relative;text-align:left;padding:var(--s-3) var(--s-4);cursor:pointer}
+.course-option{position:relative;flex:none;text-align:left;padding:var(--s-3) var(--s-4);cursor:pointer}
 .course-option:has(.course-radio:checked){border-color:var(--green);background:var(--green-tint)}
 .course-option:has(.course-radio:focus-visible){outline:3px solid var(--blue);outline-offset:2px}
 .course-radio{position:absolute;inset-block-start:0;inset-inline-start:0;width:1px;height:1px;margin:0;opacity:0}
