@@ -16,8 +16,10 @@ function load() {
     const { KokoroTTS, env } = (lib = await import("kokoro-js"));
     // Ship onnxruntime's wasm with the app instead of transformers.js's jsdelivr default (the CSP allows no CDN;
     // see vite.config.ts for the resolved onnxruntime-web file).
-    // kokoro's shipped types resolve onnxruntime-common 1.18 (the file-map shape), but the runtime it bundles is
-    // 1.22, whose wasmPaths accepts `{ wasm }` (see web/lib/wasm in onnxruntime-web 1.22).
+    // Keep this an object: a string wasmPaths is a prefix and would also fetch the .mjs loader side-file, which we
+    // do not ship; `wasm` overrides only the bundled binary. kokoro's shipped types resolve onnxruntime-common 1.18
+    // (the file-map shape), but the runtime it bundles is 1.22, whose wasmPaths accepts `{ wasm }` (see web/lib/wasm
+    // in onnxruntime-web 1.22).
     env.wasmPaths = { wasm: ortWasm } as unknown as typeof env.wasmPaths;
     const files: Record<string, [number, number]> = {};
     const progress_callback = (e: { status: string; file?: string; loaded?: number; total?: number }) => {
