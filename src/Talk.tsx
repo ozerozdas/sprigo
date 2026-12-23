@@ -555,12 +555,12 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
     body = <>
       {voice ? (
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--s-3)", marginBottom: "var(--s-5)", textAlign: "center" }}>
-          <Face spec={ch.face} color={ch.color} size={220} label={name} state={faceState} scene={rehearse ? undefined : who} image={ch.avatar} sceneImage={rehearse ? undefined : ch.scene} />
+          <Face spec={ch.face} color={ch.color} size={220} label={name} state={faceState} scene={rehearse ? undefined : who} image={ch.avatar} sceneImage={rehearse ? undefined : ch.scene} art={ch.art} />
           <b>{rehearse ? t("roleplay.rehearseWith", { who: name }) : name}</b><span className="muted small">{topicLabel}</span>
         </div>
       ) : (
         <div className="od-row" style={{ ...gap("var(--s-4)"), marginBottom: "var(--s-5)" }}>
-          <Face spec={ch.face} color={ch.color} size={96} label={name} state={faceState} image={ch.avatar} />
+          <Face spec={ch.face} color={ch.color} size={96} label={name} state={faceState} image={ch.avatar} art={ch.art} />
           <span className="od-field od-fill"><b>{rehearse ? t("roleplay.rehearseWith", { who: name }) : name}</b><span className="muted small">{topicLabel}</span></span>
         </div>
       )}

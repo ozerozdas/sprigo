@@ -1,6 +1,8 @@
 // Flat backdrops behind a character's bust, on a 400×300 canvas (bottom-aligned, sliced to fill).
 // The bust covers roughly x 95–305 from y 60 down, so props sit at the sides and along the top.
+import { useMemo } from "react";
 import type { CharacterId } from "../characters";
+import { sanitizeSceneUrl } from "../tutorArt";
 
 const WOOD = "#b98a5e", WOOD_D = "#8f6440", PLANT = "#5aa36b", PLANT_D = "#3f8052", POT = "#d07a4f";
 const WHITE = "#fbfaf7", STEEL = "#aab3bd", STEEL_D = "#7d8792", GLASS = "#cfe6f5", INK = "#4a4f57";
@@ -183,3 +185,9 @@ const SCENES: Partial<Record<CharacterId, React.ReactNode>> = { mia: hotel, kai:
 export const Scene = ({ who }: { who: CharacterId }) => (
   <svg className="scene" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">{SCENES[who] ?? neutral}</svg>
 );
+
+/** A custom tutor's own backdrop: PNG/WebP as stored, SVG decoded, sanitized and re-encoded on every render. */
+export const SceneImage = ({ src }: { src: string }) => {
+  const safe = useMemo(() => sanitizeSceneUrl(src), [src]);
+  return safe ? <img className="scene scene-img" src={safe} alt="" /> : null;
+};

@@ -73,7 +73,7 @@ export function TutorSheet() {
       <h3 style={{ textAlign: "center" }}>{t("tutor.pick")}</h3>
       {castOf(tutors).map(({ id, ch }) => (
         <button key={id} className="tutor-pick" onClick={() => { closeSheet(); start(`tutor:${id}`); }}>
-          <Face spec={ch.face} color={ch.color} label={ch.name} scene={id} image={ch.avatar} sceneImage={ch.scene} />
+          <Face spec={ch.face} color={ch.color} label={ch.name} scene={id} image={ch.avatar} sceneImage={ch.scene} art={ch.art} />
           <b className="call-name">{ch.name}</b>
         </button>
       ))}
@@ -630,7 +630,7 @@ function CastPicker({ value, onChange }: { value: CharacterId; onChange: (c: Cha
         {castOf(tutors).map(({ id, ch }) => (
           <button key={id} role="radio" aria-checked={value === id} aria-label={ch.name} title={ch.name} className={`btn ${value === id ? "btn-blue" : "btn-ghost"}`}
             style={{ padding: "var(--s-2)" }} onClick={() => onChange(id)}>
-            <Face spec={ch.face} color={ch.color} size={44} label={ch.name} image={ch.avatar} />
+            <Face spec={ch.face} color={ch.color} size={44} label={ch.name} image={ch.avatar} art={ch.art} />
           </button>
         ))}
       </div>
@@ -868,7 +868,7 @@ export function Roleplay() {
           return (
             <div className="card rp-card" key={id}>
               <div className="rp-face">
-                <Face spec={ch.face} color={ch.color} label={ch.name} scene={id} image={ch.avatar} sceneImage={ch.scene} />
+                <Face spec={ch.face} color={ch.color} label={ch.name} scene={id} image={ch.avatar} sceneImage={ch.scene} art={ch.art} />
                 <LevelRing rel={rel} color={ch.color} name={ch.name} />
               </div>
               <span className="od-field"><b>{ch.name}</b><span className="muted">{tutor ? ch.topics[0]?.goal : t(`roleplay.roles.${id}`)}</span></span>

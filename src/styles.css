@@ -776,6 +776,7 @@ button.bubble:hover{border-color:var(--blue)}
 .face{--blink:0;--look-x:0px;--look-y:0px;--brow:0px;--raise:0px;display:block;flex:none;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--c) 30%,var(--surface))}
 .face{position:relative}
 .face svg{position:relative;display:block;width:100%;height:100%}
+.face .face-svg{position:relative;display:block;width:100%;height:100%}
 .face .scene{position:absolute;inset:0}
 .face .scene-img,.face .face-img{width:100%;height:100%;object-fit:cover}
 .face .face-img{position:absolute;inset:0}

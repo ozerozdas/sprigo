@@ -4,17 +4,22 @@ import { useEffect, useRef } from "react";
 import type { CharacterId, FaceSpec } from "../characters";
 import { onMouth } from "../tts";
 import { FaceArt, mouthPaths } from "./parts";
-import { Scene } from "./scenes";
+import { Scene, SceneImage } from "./scenes";
+import { SvgTutor } from "./SvgTutor";
 
 export type FaceState = "idle" | "thinking" | "talking";
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function Face({ spec, color, size, label, state = "idle", scene, image, sceneImage }: {
+export function Face({ spec, color, size, label, state = "idle", scene, image, sceneImage, art, demo }: {
   spec: FaceSpec; color: string; size?: number; label: string; state?: FaceState; scene?: CharacterId;
   /** A custom tutor's PNG/WebP avatar, drawn instead of the bust (#167). */
   image?: string;
   /** A custom tutor's own backdrop; without one, `scene` falls back to the neutral room. */
   sceneImage?: string;
+  /** A custom tutor's animated SVG character (format 2): drawn in a Shadow DOM host instead of the bust/avatar. */
+  art?: string;
+  /** Preview only: cycles the SVG mouth frames while talking (the import confirm sheet). */
+  demo?: boolean;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const set = (k: string, v: string) => ref.current?.style.setProperty(k, v);
@@ -46,7 +51,7 @@ export function Face({ spec, color, size, label, state = "idle", scene, image, s
   }, [state]);
 
   useEffect(() => {
-    if (state !== "talking") return;
+    if (state !== "talking" || art) return; // an SVG tutor drives its own mouth frames in SvgTutor
     const r = reduced();
     const g = ref.current!, q = (c: string) => g.querySelector(`.m-${c}`)!;
     const draw = (open: number, bright: number) => {
@@ -57,14 +62,16 @@ export function Face({ spec, color, size, label, state = "idle", scene, image, s
     };
     const off = onMouth((v, b) => r ? draw(v > 0.25 ? 0.5 : 0, 0) : draw(v < 0.05 ? 0 : v, b));
     return () => { off(); draw(0, 0); };
-  }, [state, spec.mouth]);
+  }, [state, spec.mouth, art]);
 
   return (
     <span ref={ref} className={`face ${state}`} role="img" aria-label={label} style={{ width: size, height: size, "--c": color } as React.CSSProperties}>
-      {sceneImage ? <img className="scene scene-img" src={sceneImage} alt="" /> : scene && <Scene who={scene} />}
-      {image
-        ? <img className="face-img" src={image} alt="" />
-        : <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><FaceArt spec={spec} /></svg>}
+      {sceneImage ? <SceneImage src={sceneImage} /> : scene && <Scene who={scene} />}
+      {art
+        ? <SvgTutor svg={art} state={state} demo={demo} />
+        : image
+          ? <img className="face-img" src={image} alt="" />
+          : <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><FaceArt spec={spec} /></svg>}
     </span>
   );
 }
