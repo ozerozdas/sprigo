@@ -18,14 +18,20 @@ export const test = base.extend<{ noFeedbackApi: void; autoChoice: boolean; auto
   autoChoice: [true, { option: true }],
   autoGameChoice: [async ({ page, autoChoice }, use) => {
     if (autoChoice) await page.addInitScript(() => {
-      const tick = () => {
-        const btn = [...document.querySelectorAll<HTMLButtonElement>(".sheet button")]
-          .find((b) => b.textContent?.trim() === "Continue"
-            && b.closest(".sheet")?.querySelector("h3")?.textContent?.includes("Choose your learning style"));
-        if (btn && btn.dataset.autoChoice !== "1") { btn.dataset.autoChoice = "1"; btn.click(); }
+      const start = () => {
+        const tick = () => {
+          const btn = document.querySelector<HTMLButtonElement>('[data-testid="game-choice-confirm"]');
+          if (btn && btn.dataset.autoChoice !== "1") { btn.dataset.autoChoice = "1"; btn.click(); }
+        };
+        new MutationObserver(tick).observe(document.body, { childList: true, subtree: true });
+        tick();
       };
-      new MutationObserver(tick).observe(document, { childList: true, subtree: true, characterData: true });
+      if (document.body) start(); else document.addEventListener("DOMContentLoaded", start, { once: true });
     });
     await use();
+    if (autoChoice && !page.isClosed()) {
+      const left = await page.locator('[data-testid="game-choice"]').count().catch(() => 0);
+      if (left) throw new Error("autoChoice left the game style choice open; dismiss it in the test with test.use({ autoChoice: false })");
+    }
   }, { auto: true }],
 });

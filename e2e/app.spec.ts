@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "./fixtures/test";
 import { readFileSync } from "node:fs";
+import initSqlJs from "sql.js";
 import { ANSWER, BANK, FORM, PAIRS, mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => {
@@ -8,6 +9,26 @@ test.beforeEach(async ({ page }) => {
   // the deck over the test. The weekly report test installs its own clock on top of this one.
   await page.clock.setFixedTime(new Date("2026-06-15T10:00:00"));
 });
+
+/** Patches the first profile's stats in the browser-preview sql.js database saved in localStorage. */
+async function patchProfileStats(page: Page, patch: (stats: Record<string, unknown>) => void) {
+  const raw = await page.evaluate(() => localStorage.getItem("sprigo.devdb"));
+  expect(raw).toBeTruthy();
+  const SQL = await initSqlJs();
+  const db = new SQL.Database(Buffer.from(raw!, "base64"));
+  try {
+    const result = db.exec("SELECT id, stats FROM profiles")[0];
+    expect(result?.values.length).toBe(1);
+    const [id, json] = result!.values[0]!;
+    const stats = JSON.parse(String(json)) as Record<string, unknown>;
+    patch(stats);
+    db.run("UPDATE profiles SET stats = ? WHERE id = ?", [JSON.stringify(stats), Number(id)]);
+    const next = Buffer.from(db.export()).toString("base64");
+    await page.evaluate((b64) => localStorage.setItem("sprigo.devdb", b64), next);
+  } finally {
+    db.close();
+  }
+}
 
 /** First run: create a profile learning Spanish, then save the (mocked) local Ollama model. */
 async function onboard(page: Page) {
@@ -85,7 +106,7 @@ test.describe("game elements", () => {
     const choice = page.getByRole("dialog", { name: "Choose your learning style" });
     await expect(choice).toBeVisible();
     await expect(choice.getByRole("radio", { name: /^Playful/ })).toBeChecked();
-    await page.keyboard.press("Escape");
+    await page.locator(".sheet-scrim").click({ position: { x: 5, y: 5 } });
     await expect(choice).toBeHidden();
     await page.reload();
     await expect(page.getByRole("dialog", { name: "Choose your learning style" })).toBeHidden();
@@ -93,6 +114,72 @@ test.describe("game elements", () => {
     await expect(page.getByRole("switch", { name: "Game elements" })).toHaveAttribute("aria-checked", "true");
     await expect(page.getByRole("switch", { name: "Drops" })).toBeEnabled();
   });
+
+  test("dismissing after changing the game style uses the selected style and asks only once", async ({ page }) => {
+    await onboard(page);
+    const choice = page.getByRole("dialog", { name: "Choose your learning style" });
+    await expect(choice).toBeVisible();
+    await choice.getByRole("radio", { name: /^Plain/ }).click();
+    await expect(choice.getByRole("radio", { name: /^Plain/ })).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(choice).toBeHidden();
+    await page.reload();
+    await expect(page.getByRole("dialog", { name: "Choose your learning style" })).toBeHidden();
+    await page.getByRole("tab", { name: "Preferences" }).click();
+    await expect(page.getByRole("switch", { name: "Game elements" })).toHaveAttribute("aria-checked", "false");
+    await expect(page.getByRole("switch", { name: "Drops" })).toBeDisabled();
+  });
+
+  test("a weekly report due on the same launch as the game style choice is not lost", async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-11-23T10:00:00") }); // a Monday
+    await onboard(page);
+    const firstChoice = page.getByRole("dialog", { name: "Choose your learning style" });
+    await firstChoice.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Learn" }).click();
+    await runLesson(page, /Basic Greetings/);
+
+    await page.clock.setFixedTime(new Date("2026-11-30T10:00:00")); // next Monday: last week is due
+    await patchProfileStats(page, (stats) => { stats.gameAsked = false; }); // an upgrader who also owes the choice
+    await page.reload();
+    const choice = page.getByRole("dialog", { name: "Choose your learning style" });
+    await expect(choice).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Weekly report" })).toBeHidden();
+    await choice.getByRole("button", { name: "Continue" }).click();
+    const report = page.getByRole("dialog", { name: "Weekly report" });
+    await expect(report).toBeVisible();
+    await expect(report.locator(".od-field > b")).toHaveText(["XP", "New words", "Speaking minutes"]);
+    await report.getByRole("button", { name: "Close" }).click();
+    await page.reload(); // already reported, and the style is not asked again
+    await expect(page.getByRole("dialog", { name: "Weekly report" })).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "Choose your learning style" })).toBeHidden();
+  });
+});
+
+test("game elements off hides notification game items; turning on restores the balances", async ({ page }) => {
+  await page.goto("/?scenario=game-off");
+  await expect(page.locator(".app")).toBeVisible();
+  const strip = page.locator(".rail-card .stat-strip");
+  await expect(strip.getByRole("img", { name: /coins?$/ })).toHaveCount(0);
+  await page.locator(".profile-switch").click();
+  await page.getByRole("menuitem", { name: "Notifications" }).click();
+  const center = page.locator(".center");
+  await expect(center.getByRole("heading", { name: "Notifications" })).toBeVisible();
+  await expect(center.getByText("Your roots are drying out!")).toBeVisible();
+  await expect(center.getByText("You have an unopened harvest basket")).toHaveCount(0);
+  await expect(center.getByText(/in the .+ League/)).toHaveCount(0);
+
+  await page.locator(".profile-switch").click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Preferences" }).click();
+  await page.getByRole("switch", { name: "Game elements" }).click();
+  await page.locator(".profile-switch").click();
+  await page.getByRole("menuitem", { name: "Notifications" }).click();
+  await expect(center.getByText("You have an unopened harvest basket")).toBeVisible();
+  await expect(center.getByText(/in the .+ League/)).toBeVisible();
+  await page.getByRole("button", { name: "Learn" }).click();
+  const stripOn = page.locator(".rail-card .stat-strip");
+  await expect(stripOn.getByRole("img", { name: "250 coins" })).toBeVisible();
+  await expect(page.locator(".rail-card").getByRole("heading", { name: "You have an unopened harvest basket" })).toBeVisible();
 });
 
 test("the drops sheet turns all game elements off", async ({ page }) => {

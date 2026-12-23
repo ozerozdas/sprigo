@@ -115,3 +115,13 @@ test("game elements off: double XP ignored, gems and chests still accrue", () =>
   assert.equal(s.gems, 8, "coins from lessons keep coming");
   assert.equal(s.chests, 1, "the quest reward chest still accrues");
 });
+
+test("game elements off: the league week still rolls", () => {
+  const old = { week: "2026-09-28", tier: 2, rivals: [{ n: "Aylin", c: "#000", rate: 20 }] } as unknown as LeagueState;
+  const s = { ...NEW_STATS, day: "2026-10-01", league: old, weekXp: 80, gameOn: false };
+  const r = rollDay(s, "2026-10-01", { id: 7, lang: "de" });
+  assert.equal(r.league!.tier, 2);
+  assert.equal(r.weekXp, 80);
+  assert.deepEqual(r.league!.who, { id: 7, lang: "de" });
+  assert.ok(r.league!.rivals.every((x) => x.total > 0));
+});
