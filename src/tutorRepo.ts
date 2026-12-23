@@ -62,20 +62,32 @@ function parseIPv6(raw: string): number[] | null {
 }
 
 function blockedIPv4(o: [number, number, number, number]): boolean {
-  const [a, b] = o;
+  const [a, b, c] = o;
   return a === 0 || a === 10 || a === 127
-    || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+    || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+    || (a === 100 && b >= 64 && b <= 127)
+    || (a === 192 && b === 0 && c === 0) || (a === 192 && b === 88 && c === 99) || (a === 192 && b === 0 && c === 2)
+    || (a === 198 && (b === 18 || b === 19)) || (a === 198 && b === 51 && c === 100)
+    || (a === 203 && b === 0 && c === 113)
+    || a >= 240;
+}
+
+function blockedEmbeddedIPv4(h: number[], hi: number): boolean {
+  const v4: [number, number, number, number] = [h[hi] >> 8, h[hi] & 0xff, h[hi + 1] >> 8, h[hi + 1] & 0xff];
+  return blockedIPv4(v4);
 }
 
 function blockedIPv6(h: number[]): boolean {
+  if ((h[0] & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+  if (h.slice(0, 6).every((x) => x === 0)) return true; // ::/96 IPv4-compatible (includes :: and ::1)
+  if (h.slice(0, 5).every((x) => x === 0) && h[5] === 0xffff) return true; // ::ffff:0:0/96 IPv4-mapped
   if ((h[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 unique local
   if ((h[0] & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
-  const mapped = h.slice(0, 5).every((x) => x === 0) && h[5] === 0xffff;
-  const compat = h.slice(0, 6).every((x) => x === 0);
-  if (mapped || compat) {
-    const v4: [number, number, number, number] = [h[6] >> 8, h[6] & 0xff, h[7] >> 8, h[7] & 0xff];
-    if (blockedIPv4(v4)) return true;
-  }
+  if ((h[0] & 0xffc0) === 0xfec0) return true; // fec0::/10 deprecated site-local
+  if (h[0] === 0x2002 && blockedEmbeddedIPv4(h, 1)) return true; // 2002::/16 6to4
+  const nat64 = h[0] === 0x0064 && h[1] === 0xff9b;
+  if (nat64 && h.slice(2, 6).every((x) => x === 0) && blockedEmbeddedIPv4(h, 6)) return true; // 64:ff9b::/96
+  if (nat64 && h[2] === 1) return true; // 64:ff9b:1::/48 local-use NAT64
   return false;
 }
 

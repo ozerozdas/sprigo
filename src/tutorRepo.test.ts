@@ -134,9 +134,13 @@ test("direct URLs reject local, private, link-local and IPv4-mapped hosts", () =
     "localhost", "foo.localhost", "localhost.", "127.0.0.1", "127.1.2.3", "10.0.0.1", "172.16.0.1", "172.31.255.255",
     "192.168.1.1", "169.254.169.254", "0.0.0.0", "0.1.2.3", "::1", "[::1]", "::", "fc00::1", "fd12:3456::1",
     "fe80::1", "::ffff:127.0.0.1", "::ffff:7f00:1", "::ffff:192.168.1.1", "::127.0.0.1", "%eth0",
+    "100.64.0.1", "198.18.0.1", "192.0.0.1", "192.88.99.1", "240.0.0.1", "192.0.2.1", "198.51.100.1", "203.0.113.1",
+    "::ffff:8.8.8.8", "::8.8.8.8", "2002:7f00:1::", "64:ff9b::127.0.0.1", "64:ff9b:1::1", "fec0::1", "ff02::1",
   ]) assert.equal(blockedHost(host), true, host);
-  for (const host of ["example.com", "raw.githubusercontent.com", "8.8.8.8", "172.32.0.1", "11.0.0.1", "notlocalhost.com", "2606:4700::1", "[2606:4700::1]"])
-    assert.equal(blockedHost(host), false, host);
+  for (const host of [
+    "example.com", "raw.githubusercontent.com", "8.8.8.8", "172.32.0.1", "11.0.0.1", "notlocalhost.com", "2606:4700::1",
+    "[2606:4700::1]", "100.63.255.255", "198.20.0.0", "192.0.3.0", "2002:0808:0808::1", "64:ff9b::8.8.8.8",
+  ]) assert.equal(blockedHost(host), false, host);
   for (const bad of [
     "https://localhost/sprigo-tutor.json", "https://foo.localhost/sprigo-tutor.json",
     "https://127.0.0.1/sprigo-tutor.json", "https://2130706433/sprigo-tutor.json",
