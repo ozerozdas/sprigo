@@ -4,6 +4,7 @@ mod companion;
 mod data;
 mod netcheck;
 mod oauth;
+mod repo_http;
 
 /// User-installed courses (DECISIONS B3): `<app data>/courses/*.yml`, returned as (file name, text).
 /// The folder is created on first call so users can find where to drop files.
@@ -366,7 +367,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![list_user_courses, check_beta, secret_get, secret_set, stt_ready, stt_models, stt_use, stt_remove, stt_download, transcribe, speech_span, set_background,
-            netcheck::check_public_host,
+            repo_http::repo_http_get,
             oauth::openrouter_signin, oauth::openrouter_cancel,
             companion::companion_set, companion::companion_status, companion::companion_reply,
             data::data_location, data::set_data_dir, data::dir_ok, data::file_exists, data::lock_read, data::lock_write,

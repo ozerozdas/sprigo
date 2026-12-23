@@ -1,27 +1,47 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkPublicRepoHost, hostCheckFailureKind } from "./repoHost.ts";
+import { fetchPublicRepo, repoGetFailure } from "./repoHost.ts";
+import { TutorRepoError } from "./tutorRepo.ts";
 
-test("the repo host check invokes the Rust command with the URL", async () => {
+const RAW_URL = "https://raw.githubusercontent.com/acme/tutors/HEAD/sprigo-tutor.json";
+
+test("the desktop repo GET invokes the Rust command with the URL and byte cap", async () => {
   const calls: unknown[] = [];
-  await checkPublicRepoHost("https://raw.githubusercontent.com/acme/tutors/HEAD/sprigo-tutor.json", async (cmd, args) => {
+  const bytes = await fetchPublicRepo(RAW_URL, 128 * 1024, async (cmd, args) => {
     calls.push([cmd, args]);
-    return null;
+    return new Uint8Array([1, 2, 3]).buffer;
   });
-  assert.deepEqual(calls, [["check_public_host", { url: "https://raw.githubusercontent.com/acme/tutors/HEAD/sprigo-tutor.json" }]]);
+  assert.deepEqual(calls, [["repo_http_get", { url: RAW_URL, maxBytes: 128 * 1024 }]]);
+  assert.deepEqual([...bytes], [1, 2, 3]);
 });
 
-test("a rejected host check propagates the failure", async () => {
+test("the desktop repo GET rejects with a TutorRepoError when the Rust lookup or fetch fails", async () => {
   await assert.rejects(
-    checkPublicRepoHost("https://127.0.0.1/sprigo-tutor.json", async () => { throw "blocked: host resolves to a non-public address (127.0.0.1)"; }),
-    /non-public/,
+    fetchPublicRepo("https://127.0.0.1/sprigo-tutor.json", 1024, async () => { throw "blocked: host resolves to a non-public address (127.0.0.1)"; }),
+    (e: unknown) => e instanceof TutorRepoError && e.kind === "unsupported",
+  );
+  await assert.rejects(
+    fetchPublicRepo(RAW_URL, 1024, async () => { throw "resolve:failed to lookup address information"; }),
+    (e: unknown) => e instanceof TutorRepoError && e.kind === "network",
   );
 });
 
-test("host check failures map DNS lookup errors to network and blocked/unsupported hosts to unsupported", () => {
-  assert.equal(hostCheckFailureKind("resolve:host resolved to no address"), "network");
-  assert.equal(hostCheckFailureKind(new Error("resolve:failed to lookup address information: nodename nor servname provided")), "network");
-  assert.equal(hostCheckFailureKind("blocked:host resolves to a non-public address (127.0.0.1)"), "unsupported");
-  assert.equal(hostCheckFailureKind("unsupported:invalid URL"), "unsupported");
-  assert.equal(hostCheckFailureKind(new Error("something else")), "unsupported");
+test("Rust repo GET failures map to the same TutorRepoError kinds as the web path", () => {
+  const tooLarge = repoGetFailure("tooLarge:content-length", RAW_URL);
+  assert.equal(tooLarge.kind, "tooLarge");
+  assert.deepEqual(tooLarge.details, [RAW_URL]);
+
+  const missing = repoGetFailure("status:404", RAW_URL);
+  assert.equal(missing.kind, "notFound");
+  assert.equal(missing.status, 404);
+
+  assert.equal(repoGetFailure("status:429", RAW_URL).kind, "rateLimit");
+  assert.equal(repoGetFailure("status:403", RAW_URL).kind, "rateLimit");
+  assert.equal(repoGetFailure("status:500", RAW_URL).kind, "network");
+  assert.equal(repoGetFailure("status:302", RAW_URL).kind, "network");
+  assert.equal(repoGetFailure("unsupported:invalid URL", RAW_URL).kind, "unsupported");
+  assert.equal(repoGetFailure("blocked:host resolves to a non-public address", RAW_URL).kind, "unsupported");
+  assert.equal(repoGetFailure("resolve:no address", RAW_URL).kind, "network");
+  assert.equal(repoGetFailure("network:connection refused", RAW_URL).kind, "network");
+  assert.equal(repoGetFailure(new Error("something else"), RAW_URL).kind, "network");
 });

@@ -1,7 +1,7 @@
 // Repo tutor IO (format 2): discover via a root index or manifest, download manifests and art with size limits
 // (Content-Length, actual bytes and the 4 MB package cap), sanitize and build a bundle plus origin metadata.
 import { log } from "./devlog";
-import { checkPublicRepoHost, hostCheckFailureKind } from "./repoHost";
+import { fetchPublicRepo } from "./repoHost";
 import { TUTOR_SCENE_MAX, parseTutorAny, type TutorBundle, type TutorManifest, type TutorOrigin } from "./tutors.ts";
 import { CHARACTER_SVG_MAX, SCENE_SVG_MAX, TUTOR_PACKAGE_MAX, prepareTutorAssets, sanitizeSvg, svgContractProblem, svgDataUrl } from "./tutorArt.ts";
 import {
@@ -14,24 +14,15 @@ const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in 
 const decoder = new TextDecoder();
 const textOf = (bytes: Uint8Array) => decoder.decode(bytes);
 
-/** Tauri's HTTP client (bypasses CORS, as src/feedback.ts does); the web edition uses fetch. Redirects are never
- *  followed (browser `redirect: "manual"`, Tauri `maxRedirections: 0`), and the answer must come from the same origin. */
+/** Web `fetch` for tutor repos (Tauri uses the pinned Rust GET below). Redirects are never followed (`manual`),
+ *  and the answer must come from the same origin. */
 async function get(url: string): Promise<Response> {
   let target: URL;
   try { target = new URL(url); } catch { throw new TutorRepoError("unsupported"); }
   if (target.protocol !== "https:" || blockedHost(target.hostname)) throw new TutorRepoError("unsupported");
-  if (isTauri()) {
-    try {
-      await checkPublicRepoHost(url);
-    } catch (e) {
-      throw new TutorRepoError(hostCheckFailureKind(e));
-    }
-  }
   let r: Response;
   try {
-    r = isTauri()
-      ? await (await import("@tauri-apps/plugin-http")).fetch(url, { method: "GET", maxRedirections: 0 }) as unknown as Response
-      : await fetch(url, { method: "GET", redirect: "manual" });
+    r = await fetch(url, { method: "GET", redirect: "manual" });
   } catch {
     throw new TutorRepoError("network", `GET ${url} failed`);
   }
@@ -94,11 +85,16 @@ export async function readCappedBody(r: Response, url: string, max: number, budg
 /** One file download: status → network/not-found/rate-limit errors, Content-Length and streamed bytes against the
  *  per-file cap and the shared package budget. */
 async function download(url: string, max: number, budget?: Budget): Promise<Uint8Array> {
+  const room = budget ? Math.min(max, TUTOR_PACKAGE_MAX - budget.used) : max;
+  if (isTauri()) {
+    const bytes = await fetchPublicRepo(url, room);
+    if (budget) budget.used += bytes.byteLength;
+    return bytes;
+  }
   const r = await get(url);
   if (!r.ok) throw new TutorRepoError(httpErrorKind(r.status, url), `GET ${url}: ${r.status}`, { status: r.status });
   const header = r.headers.get("content-length");
   const declared = header !== null && /^\d+$/.test(header.trim()) ? Number(header.trim()) : null;
-  const room = budget ? Math.min(max, TUTOR_PACKAGE_MAX - budget.used) : max;
   if (declared !== null && declared > room) {
     if (r.body) await r.body.cancel().catch(() => {});
     throw new TutorRepoError("tooLarge", `${url} is larger than allowed`, { details: [url] });

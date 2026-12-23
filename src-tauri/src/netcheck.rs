@@ -1,8 +1,8 @@
 //! Public-host check for repo tutor imports (format 2): resolves the URL's host and rejects addresses that would
 //! let a crafted link reach the machine, the LAN, the cloud metadata service or a non-unicast range.
-//! The check resolves before reqwest's own request, so a name can still re-resolve to another address in between
-//! (DNS rebinding TOCTOU); the client's no-redirect, same-origin rules are the other half of the boundary.
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs};
+//! `repo_http` pins the returned addresses into its reqwest client, so the request cannot re-resolve to another
+//! address between the check and the connection (no DNS-rebinding window); redirects are refused there too.
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
 
 /// Prefix of errors that mean the target itself is not allowed (UI: "unsupported").
 pub const ERR_UNSUPPORTED: &str = "unsupported:";
@@ -71,11 +71,17 @@ pub fn address_problem(addrs: &[IpAddr]) -> Result<(), String> {
     Ok(())
 }
 
-/// Resolve `url`'s host on its port (443 by default for https) and reject a non-https URL, an unresolvable host
-/// (`resolve:`) or any non-public address (`blocked:`), plus unsupported URLs (`unsupported:`).
-#[tauri::command]
-pub async fn check_public_host(url: String) -> Result<(), String> {
-    let parsed = tauri::Url::parse(&url).map_err(|_| format!("{ERR_UNSUPPORTED}invalid URL"))?;
+/// A validated https URL target: the host (for reqwest's pinned DNS override) and its resolved public addresses.
+#[derive(Debug)]
+pub struct PublicTarget {
+    pub host: String,
+    pub addrs: Vec<SocketAddr>,
+}
+
+/// Validate `url` as an https URL without credentials, resolve its host on its port (443 by default) and reject an
+/// unresolvable host (`resolve:`) or any non-public address (`blocked:`), plus unsupported URLs (`unsupported:`).
+pub async fn public_target(url: &str) -> Result<PublicTarget, String> {
+    let parsed = tauri::Url::parse(url).map_err(|_| format!("{ERR_UNSUPPORTED}invalid URL"))?;
     if parsed.scheme() != "https" || !parsed.username().is_empty() || parsed.password().is_some() {
         return Err(format!("{ERR_UNSUPPORTED}unsupported URL"));
     }
@@ -85,16 +91,21 @@ pub async fn check_public_host(url: String) -> Result<(), String> {
     if host.is_empty() {
         return Err(format!("{ERR_UNSUPPORTED}URL has no host"));
     }
-    let addrs: Vec<IpAddr> = match host.parse::<IpAddr>() {
-        Ok(ip) => vec![ip],
-        Err(_) => tauri::async_runtime::spawn_blocking(move || -> Result<Vec<IpAddr>, String> {
-            let resolved = (host.as_str(), port).to_socket_addrs().map_err(|e| format!("{ERR_RESOLVE}{e}"))?;
-            Ok(resolved.map(|a| a.ip()).collect())
-        })
-        .await
-        .map_err(|e| format!("{ERR_RESOLVE}{e}"))??,
+    let addrs: Vec<SocketAddr> = match host.parse::<IpAddr>() {
+        Ok(ip) => vec![SocketAddr::new(ip, port)],
+        Err(_) => {
+            let lookup = host.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Vec<SocketAddr>, String> {
+                let resolved = (lookup.as_str(), port).to_socket_addrs().map_err(|e| format!("{ERR_RESOLVE}{e}"))?;
+                Ok(resolved.collect())
+            })
+            .await
+            .map_err(|e| format!("{ERR_RESOLVE}{e}"))??
+        }
     };
-    address_problem(&addrs)
+    let ips: Vec<IpAddr> = addrs.iter().map(|a| a.ip()).collect();
+    address_problem(&ips)?;
+    Ok(PublicTarget { host, addrs })
 }
 
 #[cfg(test)]
@@ -166,5 +177,18 @@ mod tests {
         assert!(address_problem(&[public]).is_ok());
         assert!(address_problem(&[public, private]).unwrap_err().starts_with(ERR_BLOCKED));
         assert!(address_problem(&[private, public]).unwrap_err().starts_with(ERR_BLOCKED));
+    }
+
+    #[test]
+    fn public_target_validates_scheme_credentials_and_public_addresses() {
+        let target = tauri::async_runtime::block_on(public_target("https://8.8.8.8/x")).unwrap();
+        assert_eq!(target.host, "8.8.8.8");
+        assert_eq!(target.addrs, vec!["8.8.8.8:443".parse::<SocketAddr>().unwrap()]);
+        let err = tauri::async_runtime::block_on(public_target("http://8.8.8.8/x")).unwrap_err();
+        assert!(err.starts_with(ERR_UNSUPPORTED));
+        let err = tauri::async_runtime::block_on(public_target("https://user:pass@8.8.8.8/x")).unwrap_err();
+        assert!(err.starts_with(ERR_UNSUPPORTED));
+        let err = tauri::async_runtime::block_on(public_target("https://127.0.0.1/x")).unwrap_err();
+        assert!(err.starts_with(ERR_BLOCKED));
     }
 }

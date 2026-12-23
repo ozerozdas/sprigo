@@ -331,8 +331,14 @@ segment URL-encoded); the importer never talks to `github.com` APIs or scans the
 
 - Every request must be `https:` and the host must pass `blockedHost` (checked on the parsed source and again on every
   actual request, including every resolved asset).
-- **No redirects:** the desktop HTTP client (`@tauri-apps/plugin-http`) uses `maxRedirections: 0`; the web edition uses
+- **No redirects:** the desktop fetch is a Rust reqwest GET with redirects disabled; the web edition uses
   `fetch(..., { redirect: "manual" })`. An `opaqueredirect` result or any 3xx status is a `network` error.
+- **Desktop host check and address pinning:** before the request, Rust resolves the host and rejects any result with a
+  non-public address (the same ranges as the host-block rules below, plus documentation/benchmarking/reserved ranges).
+  The validated addresses are pinned into the reqwest client (`resolve_to_addrs`), so the request cannot re-resolve to
+  another address between the check and the connection (no DNS-rebinding TOCTOU). The desktop client also disables the
+  system proxy (`no_proxy`) and requires https; a corporate proxy-only network therefore cannot import repo tutors on
+  desktop (the web build keeps its plain `fetch` path).
 - If the response reports a final URL, its origin must equal the requested URL's origin (defence against cross-origin
   answers).
 - Assets: manifest `art.*` are resolved with `new URL(path, manifestUrl)`; the resolved URL must be https and on the
