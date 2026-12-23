@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_GOALS, NEW_STATS, lastDays, lastWeeks, recordSession, rollDay, runningTotal, tally } from "./progress.ts";
+import { DEFAULT_GOALS, NEW_STATS, dropsActive, gameOff, lastDays, lastWeeks, recordSession, rollDay, runningTotal, tally, xpMult } from "./progress.ts";
 import type { LeagueState } from "./league.ts";
 
 const lesson = { xp: 30, gems: 4, kind: "lesson" as const };
@@ -79,4 +79,39 @@ test("new stats own their goals, so saving one never edits the defaults", () => 
   assert.deepEqual(NEW_STATS.goals, DEFAULT_GOALS);
   assert.notEqual(NEW_STATS.goals.week, DEFAULT_GOALS.week);
   assert.notEqual(NEW_STATS.goals.month, DEFAULT_GOALS.month);
+});
+
+test("game elements default on and drops follow both switches", () => {
+  assert.equal(NEW_STATS.gameOn, true);
+  assert.equal(NEW_STATS.gameAsked, false);
+  assert.equal(gameOff(NEW_STATS), false);
+  assert.equal(gameOff({ ...NEW_STATS, gameOn: false }), true);
+  assert.equal(dropsActive(NEW_STATS), true);
+  assert.equal(dropsActive({ ...NEW_STATS, heartsOn: false }), false);
+  assert.equal(dropsActive({ ...NEW_STATS, gameOn: false }), false);
+  assert.equal(dropsActive({ ...NEW_STATS, gameOn: false, heartsOn: false }), false);
+});
+
+test("game elements off: freeze not consumed, streak breaks normally", () => {
+  const s = { ...recordSession(NEW_STATS, lesson, "2026-02-27"), streakFreeze: 1, gameOn: false };
+  const rolled = rollDay(s, "2026-03-01"); // 28 Feb missed
+  assert.equal(rolled.streak, 0);
+  assert.equal(rolled.streakFreeze, 1, "freeze kept, not spent");
+  const resumed = recordSession(s, lesson, "2026-03-01");
+  assert.equal(resumed.streak, 1);
+  assert.equal(resumed.streakFreeze, 1);
+});
+
+test("game elements off: double XP ignored, gems and chests still accrue", () => {
+  const boosted = { ...NEW_STATS, doubleXpUntil: 10_000 };
+  assert.equal(xpMult(boosted, 5_000), 2);
+  assert.equal(xpMult({ ...boosted, gameOn: false }, 5_000), 1);
+
+  const off = { ...NEW_STATS, gameOn: false };
+  let s = recordSession(off, lesson, "2026-03-01");
+  s = recordSession(s, lesson, "2026-03-01");
+  s = recordSession(s, { xp: 0, gems: 0, kind: "lesson" }, "2026-03-01");
+  s = recordSession(s, { xp: 10, gems: 0, kind: "practice" }, "2026-03-01");
+  assert.equal(s.gems, 8, "coins from lessons keep coming");
+  assert.equal(s.chests, 1, "the quest reward chest still accrues");
 });
