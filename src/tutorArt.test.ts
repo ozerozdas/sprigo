@@ -84,6 +84,15 @@ test("bare :host rules are dropped; descendant :host(state) rules stay", () => {
   :host(.x):hover { opacity: 0; }
   :host([data-state="talking"]) .face { fill: red; }
   :host([data-mouth="0"]) [data-mouth-frame="0"] { opacity: 1; }
+  :is(:host) { mix-blend-mode: difference !important; zoom: 4 !important; }
+  :where(:host) { opacity: 0; }
+  :host-context(.dark) .x { fill: pink; }
+  :host([data-state="talking"]) .a :is(:host) { fill: black; }
+  :host([data-state="talking"]) + .sib { fill: black; }
+  :host([data-state="talking"]) ~ .sib { fill: black; }
+  :host([data-state="talking"]) > .child { fill: green; }
+  :host .bare-desc { fill: yellow; }
+  :host([data-state="talking"]) .a, :is(:host) .b { fill: black; }
   .plain { fill: blue; }`;
   const clean = sanitizeCss(css);
   assert.ok(!/position\s*:\s*fixed/i.test(clean), clean);
@@ -91,7 +100,27 @@ test("bare :host rules are dropped; descendant :host(state) rules stay", () => {
   assert.ok(!/:host\([^)]*\)\s*(?::[^{]*)?\{/.test(clean), clean);
   assert.ok(clean.includes(':host([data-state="talking"]) .face{fill: red}'), clean);
   assert.ok(clean.includes(':host([data-mouth="0"]) [data-mouth-frame="0"]{opacity: 1}'), clean);
+  assert.ok(clean.includes(":host([data-state=\"talking\"]) > .child{fill: green}"), clean);
+  assert.ok(clean.includes(":host .bare-desc{fill: yellow}"), clean);
   assert.ok(clean.includes(".plain{fill: blue}"), clean);
+  for (const bad of ["mix-blend-mode", "zoom", ":is(:host)", ":where(:host)", ":host-context", "sib", ":is(:host) .b"]) assert.ok(!clean.includes(bad), `${bad}: ${clean}`);
+});
+
+test("attr(), custom-property URL schemes and bare-string URLs are dropped", () => {
+  const css = `.a { width: attr(data-w px); fill: red; }
+  .b { --bg: url(https://evil.example/bg.png); fill: blue; }
+  .c { --next: "https://evil.example/next"; fill: green; }
+  .d { --safe: url(#grad); fill: purple; }
+  .e { --scheme: data:text/html,<b>x</b>; fill: orange; }
+  .f { --plain: calc(1px + 2px); fill: teal; }
+  @supports (width: attr(data-w px)) { .g { fill: red; } }`;
+  const clean = sanitizeCss(css);
+  assert.ok(!/attr\(/i.test(clean), clean);
+  assert.ok(!/evil\.example|data:text|--bg|--next|--scheme/.test(clean), clean);
+  assert.ok(clean.includes(".a{fill: red}"), clean);
+  assert.ok(clean.includes(".d{--safe: url(#grad); fill: purple}"), clean);
+  assert.ok(clean.includes(".f{--plain: calc(1px + 2px); fill: teal}"), clean);
+  assert.ok(!clean.includes("@supports"), clean);
 });
 
 test("bare-string, image-set, cross-fade, image, src and quoted URL declarations are dropped", () => {

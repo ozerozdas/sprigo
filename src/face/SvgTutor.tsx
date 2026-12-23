@@ -8,6 +8,7 @@ import type { FaceState } from "./Face";
 
 export const SCOPED_CSS = `
 :host {
+  all: revert !important;
   display: block !important; position: relative !important; inset: auto !important; top: auto !important; right: auto !important;
   bottom: auto !important; left: auto !important; width: 100% !important; height: 100% !important; min-width: 0 !important;
   min-height: 0 !important; max-width: 100% !important; max-height: 100% !important; margin: 0 !important; padding: 0 !important;

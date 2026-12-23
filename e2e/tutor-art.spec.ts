@@ -114,6 +114,8 @@ test("malicious SVG CSS cannot fetch, hide imports or restyle the host in a Shad
         :host { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 9999 !important; opacity: 0 !important; visibility: hidden !important; transform: scale(2) !important; }
         :host([data-state="talking"]) { position: fixed !important; }
         :host([data-state="talking"]) .face { fill: red; }
+        :is(:host) { mix-blend-mode: difference !important; zoom: 4 !important; }
+        :where(:host) { opacity: 0 !important; }
       </style>
       <g data-mouth-frame="0"/><g data-mouth-frame="1"/><g data-mouth-frame="2"/>
       <g data-when="talking" class="face"><circle cx="100" cy="100" r="50"/></g>
@@ -136,6 +138,7 @@ test("malicious SVG CSS cannot fetch, hide imports or restyle the host in a Shad
       clean,
       position: cs.position, width: cs.width, height: cs.height, zIndex: cs.zIndex, opacity: cs.opacity,
       visibility: cs.visibility, transform: cs.transform, overflow: cs.overflow, marginTop: cs.marginTop,
+      mixBlendMode: cs.mixBlendMode, zoom: cs.zoom,
       childFill: getComputedStyle(root.querySelector(".face")!).fill,
     };
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -157,6 +160,8 @@ test("malicious SVG CSS cannot fetch, hide imports or restyle the host in a Shad
   expect(r.transform).toBe("none");
   expect(r.overflow).toBe("hidden");
   expect(r.marginTop).toBe("0px");
+  expect(r.mixBlendMode).toBe("normal");
+  expect(r.zoom).toBe("1");
   // The allowed descendant selector still applies inside the shadow root.
   expect(r.childFill).toBe("rgb(255, 0, 0)");
 });

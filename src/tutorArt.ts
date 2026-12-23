@@ -251,7 +251,8 @@ function sanitizeDeclaration(raw: string): string | null {
   const name = prop.toLowerCase();
   if (name === "behavior" || name === "-moz-binding") return null;
   if (/\bexpression\s*\(/i.test(value)) return null;
-  if (/(?:image-set|image|src|cross-fade)\s*\(/i.test(value)) return null;
+  if (/(?:image-set|image|src|cross-fade|attr)\s*\(/i.test(value)) return null;
+  if (name.startsWith("--") && (value.includes("://") || /[a-z][a-z0-9+.-]*:/i.test(value))) return null;
   if (!urlsAreInternal(value)) return null;
   if (stringLiterals(value).some(externalString)) return null;
   return `${prop}: ${value}`;
@@ -265,29 +266,35 @@ function sanitizeDeclarationList(block: string): string {
 }
 
 function preludeHasExternal(prelude: string): boolean {
-  return /(?:url|image-set|image|src|cross-fade)\s*\(/i.test(prelude) || stringLiterals(prelude).some(externalString);
+  return /(?:url|image-set|image|src|cross-fade|attr)\s*\(/i.test(prelude) || stringLiterals(prelude).some(externalString);
 }
 
-/** Only descendant selectors may target the host (`:host([data-state=talking]) .x`); a bare `:host`/`:host(...)`
- *  would restyle the app's host element, so such a rule is dropped. */
+/** Author CSS may target the host only through a direct leading `:host` / `:host(...)` compound followed by a
+ *  descendant or child combinator (`:host([data-state=talking]) .x`). Any other `:host` anywhere — bare host, `:is(:host)`,
+ *  `:where(:host)`, `:host-context(...)`, sibling combinators or a later `:host` — drops the rule. */
 function hostSelectorAllowed(selector: string): boolean {
   const s = selector.trim();
-  const host = /^:host(?:-context)?(?![\w-])/i.exec(s);
-  if (!host) return true;
-  let i = host[0].length;
+  if (!/:host/i.test(s)) return true;
+  if (!/^:host(?![\w-])/i.test(s)) return false;
+  let i = 5;
   if (s[i] === "(") {
-    let depth = 0;
+    let depth = 0, closed = false;
     for (; i < s.length; i++) {
       const ch = s[i];
       if (ch === '"' || ch === "'") { i = skipCssString(s, i) - 1; continue; }
       if (ch === "(") depth++;
-      else if (ch === ")") { depth--; if (depth === 0) { i++; break; } }
+      else if (ch === ")") { depth--; if (depth === 0) { i++; closed = true; break; } }
     }
+    if (!closed) return false;
   }
-  const rest = s.slice(i).trimStart();
-  if (!rest) return false;
-  if (/^[>+~]/.test(rest)) return true;
-  return /\s/.test(s[i] ?? ""); // a descendant combinator (whitespace) before the next compound selector
+  const restRaw = s.slice(i);
+  if (/:host/i.test(restRaw)) return false;
+  if (restRaw.startsWith(">")) return restRaw.slice(1).trim().length > 0;
+  if (!/^\s/.test(restRaw)) return false;
+  const after = restRaw.trimStart();
+  if (!after || /^[+~]/.test(after)) return false;
+  if (after.startsWith(">")) return after.slice(1).trim().length > 0;
+  return true;
 }
 
 function sanitizeSelector(prelude: string): string | null {
@@ -411,7 +418,9 @@ export function sanitizeSvg(text: string, kind: SvgKind): string {
   }
 }
 
-/** Why an SVG breaks the contract (root, viewBox, required mouth frames), or null when it fits. */
+/** Why an SVG breaks the contract (root, viewBox, required mouth frames), or null when it fits.
+ *  SECURITY: the XML well-formedness check below is load-bearing against `<style>` breakout mXSS (malformed XML/CDATA
+ *  tricks that re-open markup after sanitization). Do not relax or skip this parse before rendering. */
 export function svgContractProblem(svg: string, kind: SvgKind): string | null {
   if (typeof DOMParser === "undefined") return "SVG checks need a browser DOM";
   const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
