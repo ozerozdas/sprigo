@@ -11,9 +11,14 @@ import { Face, type FaceState } from "../face/Face";
 import {
   KOKORO_VOICES, TUTOR_AVATAR_MAX, TUTOR_NAME_MAX, TUTOR_PERSONA_MAX, TUTOR_SCENE_MAX, TUTOR_TOPIC_GOAL_MAX, TUTOR_TOPICS_MAX,
   TUTOR_FORMAT, isTutorBundle, parseTutorAny, toCharacter, tutorFileName, tutorPackageOf, tutorSlug, TUTOR_FACE,
-  type CustomTutor, type TutorImport,
+  type CustomTutor, type TutorImport, type TutorOrigin,
 } from "../tutors";
 import { TUTOR_PACKAGE_MAX, isSvgDataUrl, prepareTutorAssets, svgDataUrl } from "../tutorArt";
+import { TutorRepoError, versionChange, type RepoErrorKind } from "../tutorRepo";
+import {
+  checkTutorUpdate, discoverRepo, fetchTutorUpdate, importRepoTutor, loadRepoPreview,
+  type FetchedRepoTutor, type RepoDiscovery,
+} from "../tutorRepoClient";
 /** Kokoro speaks English only: the voice preview is a short English line whatever course is open. */
 const VOICE_SAMPLE = "Hello! Nice to meet you. How are you today?";
 const gap = (g = "var(--s-5)") => ({ "--od-gap": g }) as React.CSSProperties;
@@ -280,8 +285,8 @@ function DeleteTutorSheet({ tutor }: { tutor: db.Tutor }) {
 }
 
 /** A parsed package is safe to store; the learner still confirms they chose to bring this content in. */
-function ImportTutorSheet({ pkg, file, assets }: {
-  pkg: TutorImport; file: string; assets?: { character?: string; scene?: string };
+function ImportTutorSheet({ pkg, file, assets, origin }: {
+  pkg: TutorImport; file: string; assets?: { character?: string; scene?: string }; origin?: Partial<TutorOrigin>;
 }) {
   const { t } = useTranslation();
   const { profile, closeSheet, openSheet, reloadTutors, toast } = useApp();
@@ -307,7 +312,7 @@ function ImportTutorSheet({ pkg, file, assets }: {
     if (!profile || !responsible || busy) return;
     setBusy(true);
     try {
-      await db.createTutor(profile.id, pkg, "imported");
+      await db.createTutor(profile.id, pkg, "imported", origin);
       await reloadTutors();
       openSheet(<TutorsSheet />);
       toast(t("tutorManage.importedToast", { name: pkg.name }));
@@ -347,6 +352,319 @@ function ImportErrors({ errors }: { errors: string[] }) {
       <h3 className="od-center">{t("tutorManage.importInvalid")}</h3>
       <Errors errors={errors} />
       <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.close")}</button>
+    </div>
+  );
+}
+
+const REPO_ERROR_KEYS: Record<RepoErrorKind, string> = {
+  unsupported: "tutorManage.repoErrUnsupported",
+  invalidSource: "tutorManage.repoErrNoSource",
+  notFound: "tutorManage.repoErrNotFound",
+  rateLimit: "tutorManage.repoErrRateLimit",
+  tooLarge: "tutorManage.repoErrTooLarge",
+  network: "tutorManage.repoErrNetwork",
+  invalidIndex: "tutorManage.repoErrInvalidIndex",
+  invalidManifest: "tutorManage.repoErrInvalidManifest",
+  invalidArt: "tutorManage.repoErrInvalidArt",
+};
+
+/** A localized repo import/update error plus any detail lines (Zod paths, art contract messages). */
+function RepoErrorText({ error }: { error: unknown }) {
+  const { t } = useTranslation();
+  const kind = error instanceof TutorRepoError ? error.kind : "network";
+  const details = error instanceof TutorRepoError ? error.details : [];
+  return (
+    <div role="alert" className="small" style={{ color: "var(--red)", textAlign: "left" }}>
+      <b>{t(REPO_ERROR_KEYS[kind])}</b>
+      {details.length > 0 && (
+        <ul style={{ margin: "var(--s-3) 0 0", paddingLeft: "var(--s-6)" }}>{details.map((d) => <li key={d}>{d}</li>)}</ul>
+      )}
+    </div>
+  );
+}
+
+/** A parsed package can be stored; the learner still confirms once for the whole batch. */
+function RepoImportSheet({ items }: { items: FetchedRepoTutor[] }) {
+  const { t } = useTranslation();
+  const { profile, closeSheet, openSheet, reloadTutors, toast } = useApp();
+  const [responsible, setResponsible] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    if (!profile || !responsible || busy || !items.length) return;
+    setBusy(true);
+    try {
+      for (const item of items) await db.createTutor(profile.id, item.pkg, "imported", item.origin);
+      await reloadTutors();
+      openSheet(<TutorsSheet />);
+      toast(items.length === 1
+        ? t("tutorManage.importedToast", { name: items[0].pkg.name })
+        : t("tutorManage.importedCountToast", { count: items.length }));
+    } catch (e) {
+      log.error("import repo tutors", "failed", e);
+      setErrors([t("tutorManage.importFailed")]);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="od-stack" style={{ ...gap("var(--s-4)"), textAlign: "left" }}>
+      <h3 className="od-center">{t("tutorManage.importTitle")}</h3>
+      {items.map((item, i) => {
+        const pkg = item.pkg;
+        const ch = toCharacter({
+          id: `custom:preview-${i}`, name: pkg.name, gender: pkg.gender, color: pkg.color, kokoroVoice: pkg.kokoroVoice,
+          persona: pkg.persona, topics: pkg.topics, ...(pkg.face ? { face: pkg.face } : {}), ...(pkg.story ? { story: pkg.story } : {}),
+          ...(item.assets.character ? { art: item.assets.character } : {}), ...(item.assets.scene ? { scene: item.assets.scene } : {}),
+        });
+        return (
+          <div key={i} className="od-stack" style={gap("var(--s-2)")}>
+            <div className="card od-row" style={gap("var(--s-4)")}>
+              <Face spec={ch.face} color={ch.color} size={56} label={pkg.name} art={item.assets.character} sceneImage={item.assets.scene} />
+              <span className="od-field od-fill">
+                <b>{pkg.name}</b>
+                <span className="muted small">{t("tutorManage.repoVersion", { version: pkg.version })}</span>
+              </span>
+            </div>
+            <p className="small" style={{ margin: 0 }}>{pkg.persona}</p>
+            <ul className="small" style={{ margin: 0, paddingLeft: "var(--s-6)" }}>{pkg.topics.map((x) => <li key={x.id}>{x.goal}</li>)}</ul>
+          </div>
+        );
+      })}
+      <label className="od-row" style={{ ...gap("var(--s-3)"), alignItems: "flex-start", fontWeight: 700 }}>
+        <input type="checkbox" checked={responsible} onChange={(e) => setResponsible(e.target.checked)} style={{ marginTop: "var(--s-2)" }} />
+        <span>{t("tutorManage.importConfirm")}</span>
+      </label>
+      <Errors errors={errors} />
+      <button className="btn btn-primary btn-block" disabled={!responsible || busy} onClick={run}>{t("tutorManage.importAction")}</button>
+      <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
+    </div>
+  );
+}
+
+/** Manual update for a repo tutor: check the source version, show `v1.0.0 → v1.1.0`, confirm (with a warning when
+ *  the learner edited it), then save the new bundle into the same row so its id, chats and memory are kept. */
+function UpdateTutorSheet({ tutor }: { tutor: db.Tutor }) {
+  const { t } = useTranslation();
+  const { profile, closeSheet, openSheet, reloadTutors, toast } = useApp();
+  const [phase, setPhase] = useState<"checking" | "error" | "current" | "available" | "updating">("checking");
+  const [error, setError] = useState<unknown>(null);
+  const [next, setNext] = useState("");
+  const [errors, setErrors] = useState<string[]>([]);
+  const origin = tutor.origin;
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const r = await checkTutorUpdate(origin);
+        if (!alive) return;
+        setNext(r.manifest.version);
+        setPhase(versionChange(origin?.version, r.manifest.version).changed ? "available" : "current");
+      } catch (e) {
+        if (!alive) return;
+        setError(e);
+        setPhase("error");
+      }
+    })();
+    return () => { alive = false; };
+  }, [origin]);
+  const apply = async () => {
+    if (!profile || phase !== "available") return;
+    setPhase("updating");
+    try {
+      const fetched = await fetchTutorUpdate(origin);
+      await db.updateTutor(profile.id, tutor.id, fetched.pkg, { origin: fetched.origin, customized: false });
+      await reloadTutors();
+      openSheet(<TutorsSheet />);
+      toast(t("tutorManage.updatedToast", { name: fetched.pkg.name, version: fetched.pkg.version }));
+    } catch (e) {
+      if (e instanceof TutorRepoError) {
+        setError(e);
+        setPhase("error");
+        return;
+      }
+      log.error("update tutor", "failed", e);
+      setErrors([t("tutorManage.saveFailed")]);
+      setPhase("available");
+    }
+  };
+  const heading = <h3 className="od-center">{t("tutorManage.updateTitle", { name: tutor.name })}</h3>;
+  if (phase === "checking") {
+    return (
+      <div className="od-stack" style={{ ...gap("var(--s-4)"), textAlign: "left" }}>
+        {heading}
+        <p className="small" role="status" style={{ margin: 0 }}>{t("tutorManage.updateChecking")}</p>
+        <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
+      </div>
+    );
+  }
+  if (phase === "updating") {
+    return (
+      <div className="od-stack" style={{ ...gap("var(--s-4)"), textAlign: "left" }}>
+        {heading}
+        <p className="small" role="status" style={{ margin: 0 }}>{t("tutorManage.updating")}</p>
+      </div>
+    );
+  }
+  if (phase === "error") {
+    return (
+      <div className="od-stack" style={{ ...gap("var(--s-4)"), textAlign: "left" }}>
+        {heading}
+        <RepoErrorText error={error} />
+        <Errors errors={errors} />
+        <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.close")}</button>
+      </div>
+    );
+  }
+  if (phase === "current") {
+    return (
+      <div className="od-stack" style={{ ...gap("var(--s-4)"), textAlign: "left" }}>
+        {heading}
+        <p className="small" style={{ margin: 0 }}>{t("tutorManage.updateUpToDate", { version: next || origin?.version || "" })}</p>
+        <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.close")}</button>
+      </div>
+    );
+  }
+  return (
+    <div className="od-stack" style={{ ...gap("var(--s-4)"), textAlign: "left" }}>
+      {heading}
+      <p style={{ margin: 0 }}><b>{t("tutorManage.updateVersion", { from: origin?.version ?? "", to: next })}</b></p>
+      <p className="small" style={{ margin: 0 }}>{t("tutorManage.updateDesc")}</p>
+      {origin?.customized && <p role="alert" className="small" style={{ margin: 0, color: "var(--red)" }}>{t("tutorManage.updateCustomizedWarn")}</p>}
+      <Errors errors={errors} />
+      <button className="btn btn-primary btn-block" disabled={!profile} onClick={apply}>{t("tutorManage.updateAction")}</button>
+      <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
+    </div>
+  );
+}
+
+/** Repo tab of the import sheet: parse a GitHub repo/folder or manifest URL, list its tutors with previews, then
+ *  download the selected ones and hand them to the consent sheet. */
+function RepoTab() {
+  const { t } = useTranslation();
+  const { openSheet } = useApp();
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState<"find" | "import" | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [result, setResult] = useState<RepoDiscovery | null>(null);
+  const [previews, setPreviews] = useState<Record<string, string | undefined>>({});
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const find = async () => {
+    if (busy || !url.trim()) return;
+    setBusy("find"); setError(null); setResult(null); setSelected(new Set()); setPreviews({});
+    try {
+      const found = await discoverRepo(url);
+      setResult(found);
+      for (const c of found.tutors) {
+        void loadRepoPreview(c.manifestUrl, c.manifest).then((art) => {
+          setPreviews((p) => ({ ...p, [c.manifestUrl]: art }));
+        });
+      }
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy((b) => (b === "find" ? null : b));
+    }
+  };
+  const toggle = (id: string) => setSelected((s) => {
+    const n = new Set(s);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    return n;
+  });
+  const importSelected = async () => {
+    if (!result || busy || !selected.size) return;
+    setBusy("import"); setError(null);
+    try {
+      const items: FetchedRepoTutor[] = [];
+      for (const c of result.tutors) if (selected.has(c.manifestUrl)) items.push(await importRepoTutor(result.source, c));
+      openSheet(<RepoImportSheet items={items} />);
+    } catch (e) {
+      setError(e);
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="od-stack" style={{ ...gap("var(--s-4)"), textAlign: "left" }}>
+      <label className="od-field" style={gap("var(--s-3)")}>
+        <b>{t("tutorManage.repoUrl")}</b>
+        <input className="input" type="url" inputMode="url" placeholder={t("tutorManage.repoUrlPlaceholder")} value={url}
+          disabled={busy === "find"} onChange={(e) => setUrl(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void find(); } }} />
+      </label>
+      <p className="muted small" style={{ margin: 0 }}>{t("tutorManage.repoPublic")}</p>
+      <button type="button" className="btn btn-primary btn-block" disabled={!url.trim() || busy === "find"} onClick={() => void find()}>
+        {busy === "find" ? t("tutorManage.repoFinding") : t("tutorManage.repoFind")}
+      </button>
+      {error != null && <RepoErrorText error={error} />}
+      {result && (result.tutors.length ? (
+        <div className="od-stack" style={gap("var(--s-3)")}>
+          <b>{t("tutorManage.repoFound")}</b>
+          {result.tutors.map((c) => {
+            const id = c.manifestUrl, checked = selected.has(id), art = previews[id];
+            const version = t("tutorManage.repoVersion", { version: c.manifest.version });
+            return (
+              <label key={id} className="card od-row" style={{ ...gap("var(--s-3)"), padding: "var(--s-3) var(--s-4)", cursor: "pointer" }}>
+                <input type="checkbox" checked={checked} onChange={() => toggle(id)} aria-label={`${c.manifest.name} ${version}`} />
+                <Face spec={c.manifest.face ?? TUTOR_FACE} color={c.manifest.color} size={art ? 56 : 36} label={c.manifest.name} art={art} />
+                <span className="od-field od-fill" style={{ minWidth: 0 }}>
+                  <b>{c.manifest.name}</b>
+                  <span className="muted small">{version}</span>
+                </span>
+              </label>
+            );
+          })}
+          <button type="button" className="btn btn-primary btn-block" disabled={!selected.size || busy !== null} onClick={() => void importSelected()}>
+            {busy === "import" ? t("tutorManage.repoImporting") : t("tutorManage.repoImportSelected", { count: selected.size })}
+          </button>
+        </div>
+      ) : (
+        <p className="muted small" style={{ margin: 0 }}>{t("tutorManage.repoNoTutors")}</p>
+      ))}
+    </div>
+  );
+}
+
+/** Import entry: a sheet with two tabs, a local JSON file or a public repo/manifest URL. */
+function ImportTabsSheet() {
+  const { t } = useTranslation();
+  const { closeSheet, openSheet, toast } = useApp();
+  const [tab, setTab] = useState<"file" | "repo">("file");
+  const pick = useRef<HTMLInputElement>(null);
+  const read = async (f: File) => {
+    if (f.size > TUTOR_PACKAGE_MAX) return toast(t("tutorManage.fileTooLarge", { size: `${TUTOR_PACKAGE_MAX / 1024 / 1024} MB` }));
+    let json: unknown;
+    try { json = JSON.parse(await f.text()); } catch { return toast(t("tutorManage.invalidJson")); }
+    const parsed = parseTutorAny(json);
+    if (!parsed.ok) return openSheet(<ImportErrors errors={parsed.errors} />);
+    if (!isTutorBundle(parsed.tutor)) return openSheet(<ImportTutorSheet pkg={parsed.tutor} file={f.name} />);
+    const prepared = prepareTutorAssets(parsed.tutor.art);
+    if (!prepared.ok) return openSheet(<ImportErrors errors={prepared.errors} />);
+    openSheet(<ImportTutorSheet pkg={parsed.tutor} assets={prepared} file={f.name} />);
+  };
+  return (
+    <div className="od-stack" style={{ ...gap("var(--s-4)"), textAlign: "left" }}>
+      <h3 className="od-center">{t("tutorManage.importTitle")}</h3>
+      <div className="tabs" role="tablist" aria-label={t("tutorManage.importTitle")}>
+        <button type="button" role="tab" id="tutor-import-file-tab" aria-selected={tab === "file"} aria-controls="tutor-import-file"
+          onClick={() => setTab("file")}>{t("tutorManage.importTabFile")}</button>
+        <button type="button" role="tab" id="tutor-import-repo-tab" aria-selected={tab === "repo"} aria-controls="tutor-import-repo"
+          onClick={() => setTab("repo")}>{t("tutorManage.importTabRepo")}</button>
+      </div>
+      <div id="tutor-import-file" role="tabpanel" aria-labelledby="tutor-import-file-tab" hidden={tab !== "file"}
+        className="od-stack" style={gap("var(--s-4)")}>
+        <p className="small" style={{ margin: 0 }}>{t("tutorManage.importFileHint")}</p>
+        <button type="button" className="btn btn-ghost btn-block" onClick={() => pick.current?.click()}>{t("tutorManage.importChooseFile")}</button>
+        <input ref={pick} type="file" accept=".json,application/json" aria-label={t("tutorManage.importFile")} hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) read(f).catch((err) => { log.error("import tutor", "failed", err); toast(t("tutorManage.importFailed")); });
+          }} />
+      </div>
+      <div id="tutor-import-repo" role="tabpanel" aria-labelledby="tutor-import-repo-tab" hidden={tab !== "repo"}
+        className="od-stack" style={gap("var(--s-4)")}>
+        <RepoTab />
+      </div>
+      <button type="button" className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.close")}</button>
     </div>
   );
 }
@@ -403,19 +721,7 @@ function TutorMenu({ tutor }: { tutor: db.Tutor }) {
 /** The tutor list: create, import, edit and delete; the same sheet returns after each change. */
 export function TutorsSheet() {
   const { t } = useTranslation();
-  const { tutors, closeSheet, openSheet, toast } = useApp();
-  const pick = useRef<HTMLInputElement>(null);
-  const read = async (f: File) => {
-    if (f.size > TUTOR_PACKAGE_MAX) return toast(t("tutorManage.fileTooLarge", { size: `${TUTOR_PACKAGE_MAX / 1024 / 1024} MB` }));
-    let json: unknown;
-    try { json = JSON.parse(await f.text()); } catch { return toast(t("tutorManage.invalidJson")); }
-    const parsed = parseTutorAny(json);
-    if (!parsed.ok) return openSheet(<ImportErrors errors={parsed.errors} />);
-    if (!isTutorBundle(parsed.tutor)) return openSheet(<ImportTutorSheet pkg={parsed.tutor} file={f.name} />);
-    const prepared = prepareTutorAssets(parsed.tutor.art);
-    if (!prepared.ok) return openSheet(<ImportErrors errors={prepared.errors} />);
-    openSheet(<ImportTutorSheet pkg={parsed.tutor} assets={prepared} file={f.name} />);
-  };
+  const { tutors, closeSheet, openSheet } = useApp();
   return (
     <div className="od-stack" style={{ ...gap("var(--s-4)"), textAlign: "left" }}>
       <h3 className="od-center">{t("tutorManage.title")}</h3>
@@ -429,14 +735,16 @@ export function TutorsSheet() {
             <b>{tutor.name}</b>
             {tutor.topics[0] && <span className="muted small"> · {tutor.topics[0].goal}</span>}
           </span>
+          {tutor.origin?.kind && (
+            <button className="btn btn-ghost" style={{ flexShrink: 0 }} aria-label={t("tutorManage.updateName", { name: tutor.name })}
+              onClick={() => openSheet(<UpdateTutorSheet tutor={tutor} />)}>{t("tutorManage.update")}</button>
+          )}
           {tutor.source === "imported" && <span className="soon-tag" style={{ flexShrink: 0 }}>{t("tutorManage.imported")}</span>}
           <TutorMenu tutor={tutor} />
         </div>
       ))}
       <button className="btn btn-primary btn-block" onClick={() => openSheet(<TutorForm />)}>+ {t("tutorManage.create")}</button>
-      <button className="btn btn-ghost btn-block" onClick={() => pick.current?.click()}>{t("tutorManage.import")}</button>
-      <input ref={pick} type="file" accept=".json,application/json" aria-label={t("tutorManage.importFile")} hidden
-        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) read(f).catch((err) => { log.error("import tutor", "failed", err); toast(t("tutorManage.importFailed")); }); }} />
+      <button className="btn btn-ghost btn-block" onClick={() => openSheet(<ImportTabsSheet />)}>{t("tutorManage.import")}</button>
       <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.close")}</button>
     </div>
   );
