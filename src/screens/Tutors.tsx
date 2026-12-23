@@ -7,14 +7,13 @@ import { useApp } from "../store";
 import * as db from "../db";
 import { log } from "../devlog";
 import { loadKokoro, sayWithKokoro } from "../tts";
-import { Face } from "../face/Face";
+import { Face, type FaceState } from "../face/Face";
 import {
   KOKORO_VOICES, TUTOR_AVATAR_MAX, TUTOR_NAME_MAX, TUTOR_PERSONA_MAX, TUTOR_SCENE_MAX, TUTOR_TOPIC_GOAL_MAX, TUTOR_TOPICS_MAX,
-  parseTutorPackage, toCharacter, tutorFileName, tutorPackageOf, TUTOR_FACE, type TutorPackage,
+  TUTOR_FORMAT, isTutorBundle, parseTutorAny, toCharacter, tutorFileName, tutorPackageOf, tutorSlug, TUTOR_FACE,
+  type CustomTutor, type TutorImport,
 } from "../tutors";
-
-/** A package file is read into memory before JSON.parse, so keep a learner from picking a huge unrelated file. */
-const IMPORT_MAX = 4 * 1024 * 1024;
+import { TUTOR_PACKAGE_MAX, isSvgDataUrl, prepareTutorAssets, svgDataUrl } from "../tutorArt";
 /** Kokoro speaks English only: the voice preview is a short English line whatever course is open. */
 const VOICE_SAMPLE = "Hello! Nice to meet you. How are you today?";
 const gap = (g = "var(--s-5)") => ({ "--od-gap": g }) as React.CSSProperties;
@@ -85,6 +84,19 @@ function ImageField({ label, max, value, onChange, onProblem }: {
   );
 }
 
+/** An SVG art field on a tutor whose art comes from its imported package: shown, never edited here. */
+function LockedArt({ label }: { label: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="od-field" style={gap("var(--s-3)")}>
+      <b>{label}</b>
+      <span className="od-row" style={gap("var(--s-3)")}>
+        <Icon name="lock" /><span className="muted small">{t("tutorManage.artLocked")}</span>
+      </span>
+    </div>
+  );
+}
+
 /** Create (no `initial`) or edit a tutor. Face is TUTOR_FACE unless the tutor already had one, so there is no editor for it. */
 function TutorForm({ initial }: { initial?: db.Tutor }) {
   const { t } = useTranslation();
@@ -101,6 +113,7 @@ function TutorForm({ initial }: { initial?: db.Tutor }) {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<number | null>(null); // the Kokoro model downloading for the voice preview
   const [testing, setTesting] = useState(false);
+  const hasSvgArt = !!initial?.art || isSvgDataUrl(initial?.scene ?? ""); // art comes from the package and stays locked
   const voices = KOKORO_VOICES.filter((v) => v[1] === gender);
   const ownVoice = !voices.includes(voice as (typeof KOKORO_VOICES)[number]) && voice[1] === gender;
 
@@ -128,13 +141,21 @@ function TutorForm({ initial }: { initial?: db.Tutor }) {
   const save = async () => {
     if (!profile || busy) return;
     setBusy(true);
-    const pkg = {
+    const fields = {
       name, gender, color, kokoroVoice: voice, persona, topics: topicsOf(rows),
       ...(initial?.face ? { face: initial.face } : {}),
       ...(initial?.story ? { story: initial.story } : {}), // the form does not edit moments; an edit must not drop them
-      ...(avatar ? { avatar } : {}), ...(scene ? { scene } : {}),
     };
-    const parsed = parseTutorPackage(pkg);
+    const pkg: TutorImport = hasSvgArt
+      ? {
+          ...fields, format: TUTOR_FORMAT, id: tutorSlug(name), version: initial?.origin?.version ?? "1.0.0",
+          art: {
+            ...(initial?.art ? { character: svgDataUrl(initial.art) } : {}),
+            ...(initial?.scene ? { scene: initial.scene } : {}),
+          },
+        }
+      : { ...fields, ...(avatar ? { avatar } : {}), ...(scene ? { scene } : {}) };
+    const parsed = parseTutorAny(pkg);
     if (!parsed.ok) { setErrors(parsed.errors); setBusy(false); return; }
     try {
       if (initial) await db.updateTutor(profile.id, initial.id, parsed.tutor);
@@ -153,7 +174,8 @@ function TutorForm({ initial }: { initial?: db.Tutor }) {
     <div className="od-stack" style={{ ...gap("var(--s-5)"), textAlign: "left" }}>
       <h3 className="od-center">{t(initial ? "tutorManage.editTitle" : "tutorManage.newTitle")}</h3>
       <div className="od-row" style={gap("var(--s-4)")}>
-        <Face spec={initial?.face ?? TUTOR_FACE} color={color} size={56} label={name || t("tutorManage.title")} image={avatar} />
+        <Face spec={initial?.face ?? TUTOR_FACE} color={color} size={56} label={name || t("tutorManage.title")} image={avatar}
+          art={initial?.art} sceneImage={hasSvgArt ? initial?.scene : undefined} />
         <label className="od-field od-fill" style={gap("var(--s-3)")}>
           <b>{t("tutorManage.name")}</b>
           <input className="input" value={name} maxLength={TUTOR_NAME_MAX} required autoFocus onChange={(e) => setName(e.target.value)} />
@@ -211,8 +233,17 @@ function TutorForm({ initial }: { initial?: db.Tutor }) {
           <button type="button" className="btn btn-ghost" onClick={() => setRows((rs) => [...rs, { id: null, goal: "" }])}>+ {t("tutorManage.addTopic")}</button>
         )}
       </div>
-      <ImageField label={t("tutorManage.avatar")} max={TUTOR_AVATAR_MAX} value={avatar} onChange={setAvatar} onProblem={(m) => setErrors((es) => [...es, m])} />
-      <ImageField label={t("tutorManage.scene")} max={TUTOR_SCENE_MAX} value={scene} onChange={setScene} onProblem={(m) => setErrors((es) => [...es, m])} />
+      {hasSvgArt ? (
+        <>
+          {initial?.art && <LockedArt label={t("tutorManage.characterArt")} />}
+          {initial?.scene && <LockedArt label={t("tutorManage.sceneArt")} />}
+        </>
+      ) : (
+        <>
+          <ImageField label={t("tutorManage.avatar")} max={TUTOR_AVATAR_MAX} value={avatar} onChange={setAvatar} onProblem={(m) => setErrors((es) => [...es, m])} />
+          <ImageField label={t("tutorManage.scene")} max={TUTOR_SCENE_MAX} value={scene} onChange={setScene} onProblem={(m) => setErrors((es) => [...es, m])} />
+        </>
+      )}
       <Errors errors={errors} />
       <button className="btn btn-primary btn-block" disabled={busy} onClick={() => save()}>{t(initial ? "tutorManage.save" : "tutorManage.create")}</button>
       <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
@@ -249,12 +280,29 @@ function DeleteTutorSheet({ tutor }: { tutor: db.Tutor }) {
 }
 
 /** A parsed package is safe to store; the learner still confirms they chose to bring this content in. */
-function ImportTutorSheet({ pkg, file }: { pkg: TutorPackage; file: string }) {
+function ImportTutorSheet({ pkg, file, assets }: {
+  pkg: TutorImport; file: string; assets?: { character?: string; scene?: string };
+}) {
   const { t } = useTranslation();
   const { profile, closeSheet, openSheet, reloadTutors, toast } = useApp();
   const [responsible, setResponsible] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const preview: CustomTutor = isTutorBundle(pkg)
+    ? {
+        id: "custom:preview", name: pkg.name, gender: pkg.gender, color: pkg.color, kokoroVoice: pkg.kokoroVoice, persona: pkg.persona,
+        topics: pkg.topics, ...(pkg.face ? { face: pkg.face } : {}), ...(pkg.story ? { story: pkg.story } : {}),
+        ...(assets?.character ? { art: assets.character } : {}), ...(assets?.scene ? { scene: assets.scene } : {}),
+      }
+    : { ...pkg, id: "custom:preview" };
+  const animated = !!assets?.character || isSvgDataUrl(assets?.scene ?? "");
+  const [demoState, setDemoState] = useState<FaceState>("idle");
+  useEffect(() => {
+    if (!animated) return;
+    let talking = false;
+    const timer = window.setInterval(() => { talking = !talking; setDemoState(talking ? "talking" : "idle"); }, 1400);
+    return () => clearInterval(timer);
+  }, [animated]);
   const run = async () => {
     if (!profile || !responsible || busy) return;
     setBusy(true);
@@ -269,12 +317,13 @@ function ImportTutorSheet({ pkg, file }: { pkg: TutorPackage; file: string }) {
       setBusy(false);
     }
   };
-  const ch = toCharacter({ ...pkg, id: "custom:preview" });
+  const ch = toCharacter(preview);
   return (
     <div className="od-stack" style={{ ...gap("var(--s-4)"), textAlign: "left" }}>
       <h3 className="od-center">{t("tutorManage.importTitle")}</h3>
       <div className="card od-row" style={gap("var(--s-4)")}>
-        <Face spec={ch.face} color={ch.color} size={48} label={pkg.name} image={pkg.avatar} sceneImage={pkg.scene} />
+        <Face spec={ch.face} color={ch.color} size={animated ? 72 : 48} label={pkg.name} image={preview.avatar} sceneImage={preview.scene}
+          art={preview.art} state={animated ? demoState : "idle"} demo={animated && demoState === "talking"} />
         <span className="od-field od-fill"><b>{pkg.name}</b><span className="muted small">{file}</span></span>
       </div>
       <p className="small" style={{ margin: 0 }}>{pkg.persona}</p>
@@ -357,11 +406,15 @@ export function TutorsSheet() {
   const { tutors, closeSheet, openSheet, toast } = useApp();
   const pick = useRef<HTMLInputElement>(null);
   const read = async (f: File) => {
-    if (f.size > IMPORT_MAX) return toast(t("tutorManage.fileTooLarge", { size: `${IMPORT_MAX / 1024 / 1024} MB` }));
+    if (f.size > TUTOR_PACKAGE_MAX) return toast(t("tutorManage.fileTooLarge", { size: `${TUTOR_PACKAGE_MAX / 1024 / 1024} MB` }));
     let json: unknown;
     try { json = JSON.parse(await f.text()); } catch { return toast(t("tutorManage.invalidJson")); }
-    const parsed = parseTutorPackage(json);
-    openSheet(parsed.ok ? <ImportTutorSheet pkg={parsed.tutor} file={f.name} /> : <ImportErrors errors={parsed.errors} />);
+    const parsed = parseTutorAny(json);
+    if (!parsed.ok) return openSheet(<ImportErrors errors={parsed.errors} />);
+    if (!isTutorBundle(parsed.tutor)) return openSheet(<ImportTutorSheet pkg={parsed.tutor} file={f.name} />);
+    const prepared = prepareTutorAssets(parsed.tutor.art);
+    if (!prepared.ok) return openSheet(<ImportErrors errors={prepared.errors} />);
+    openSheet(<ImportTutorSheet pkg={parsed.tutor} assets={prepared} file={f.name} />);
   };
   return (
     <div className="od-stack" style={{ ...gap("var(--s-4)"), textAlign: "left" }}>
@@ -370,7 +423,7 @@ export function TutorsSheet() {
       {!tutors.length && <p className="muted small" style={{ margin: 0 }}>{t("tutorManage.empty")}</p>}
       {tutors.map((tutor) => (
         <div key={tutor.id} className="card od-row" style={{ ...gap("var(--s-4)"), padding: "var(--s-3) var(--s-4)" }}>
-          <Face spec={tutor.face ?? TUTOR_FACE} color={tutor.color} size={36} label={tutor.name} image={tutor.avatar} />
+          <Face spec={tutor.face ?? TUTOR_FACE} color={tutor.color} size={36} label={tutor.name} image={tutor.avatar} art={tutor.art} />
           <span className="od-fill" title={`${tutor.name}${tutor.topics[0] ? ` · ${tutor.topics[0].goal}` : ""}`}
             style={{ minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             <b>{tutor.name}</b>
