@@ -6,8 +6,16 @@ import { onMouth } from "../tts";
 import { amplitudeToMouth, sanitizeSvg, svgContractProblem } from "../tutorArt";
 import type { FaceState } from "./Face";
 
-const SCOPED_CSS = `
-:host { display: block; width: 100%; height: 100%; }
+export const SCOPED_CSS = `
+:host {
+  display: block !important; position: relative !important; inset: auto !important; top: auto !important; right: auto !important;
+  bottom: auto !important; left: auto !important; width: 100% !important; height: 100% !important; min-width: 0 !important;
+  min-height: 0 !important; max-width: 100% !important; max-height: 100% !important; margin: 0 !important; padding: 0 !important;
+  border: 0 !important; box-sizing: border-box !important; opacity: 1 !important; visibility: visible !important;
+  z-index: auto !important; transform: none !important; rotate: none !important; scale: none !important; translate: none !important;
+  filter: none !important; pointer-events: auto !important; contain: layout paint !important; overflow: hidden !important;
+  clip-path: none !important; background: none !important;
+}
 svg { display: block; width: 100%; height: 100%; }
 [data-mouth-frame] { display: none !important; }
 :host([data-mouth="0"]) [data-mouth-frame="0"],
@@ -33,6 +41,7 @@ export function SvgTutor({ svg, state = "idle", demo = false }: { svg: string; s
     const clean = sanitizeSvg(svg, "character");
     if (!clean || svgContractProblem(clean, "character")) { root.innerHTML = ""; return; }
     root.innerHTML = clean;
+    root.querySelector("svg")?.setAttribute("preserveAspectRatio", "xMidYMid meet");
     const frames = [...root.querySelectorAll("[data-mouth-frame]")]
       .map((el) => Number(el.getAttribute("data-mouth-frame")))
       .filter((n) => Number.isInteger(n) && n >= 0 && n <= 3);
@@ -69,6 +78,7 @@ export function SvgTutor({ svg, state = "idle", demo = false }: { svg: string; s
     host.dataset.mouth = "0";
     if (state !== "talking") return;
     if (demo) {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const sequence = [0, 1, 2, 3, 2, 1];
       let i = 0;
       const t = window.setInterval(() => {

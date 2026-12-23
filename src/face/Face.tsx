@@ -65,7 +65,7 @@ export function Face({ spec, color, size, label, state = "idle", scene, image, s
   }, [state, spec.mouth, art]);
 
   return (
-    <span ref={ref} className={`face ${state}`} role="img" aria-label={label} style={{ width: size, height: size, "--c": color } as React.CSSProperties}>
+    <span ref={ref} className={`face ${state}${art ? " has-art" : ""}`} role="img" aria-label={label} style={{ width: size, height: size, "--c": color } as React.CSSProperties}>
       {sceneImage ? <SceneImage src={sceneImage} /> : scene && <Scene who={scene} />}
       {art
         ? <SvgTutor svg={art} state={state} demo={demo} />
