@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CHARACTERS } from "./characters.ts";
-import { artPathProblem, isTutorBundle, parseTutorAny, parseTutorManifest, parseTutorOrigin, parseTutorPackage, tutorFileName, tutorPackageOf, tutorSlug, TUTOR_AVATAR_MAX, TUTOR_BUNDLE_JSON_SCHEMA, TUTOR_FACE, TUTOR_JSON_SCHEMA, TUTOR_MANIFEST_JSON_SCHEMA, TUTOR_NAME_MAX, TUTOR_PERSONA_MAX, TUTOR_SCENE_MAX, TUTOR_STORY_MAX, TUTOR_STORY_TEXT_MAX, TUTOR_TOPIC_GOAL_MAX, TUTOR_ART_PATH_MAX, characterOf, goalInPrompt, inlineName, nameInPrompt, personaInPrompt, remembersLearner, sanitizeTutorText, storyInPrompt, toCharacter, tutorData, isTutorId, newTutorId, type CustomTutor } from "./tutors.ts";
+import { artPathProblem, isTutorBundle, mergedTutorOrigin, parseTutorAny, parseTutorManifest, parseTutorOrigin, parseTutorPackage, tutorFileName, tutorPackageOf, tutorSlug, TUTOR_AVATAR_MAX, TUTOR_BUNDLE_JSON_SCHEMA, TUTOR_FACE, TUTOR_JSON_SCHEMA, TUTOR_MANIFEST_JSON_SCHEMA, TUTOR_NAME_MAX, TUTOR_PERSONA_MAX, TUTOR_SCENE_MAX, TUTOR_STORY_MAX, TUTOR_STORY_TEXT_MAX, TUTOR_TOPIC_GOAL_MAX, TUTOR_ART_PATH_MAX, characterOf, goalInPrompt, inlineName, nameInPrompt, personaInPrompt, remembersLearner, sanitizeTutorText, storyInPrompt, toCharacter, tutorData, isTutorId, newTutorId, type CustomTutor } from "./tutors.ts";
 import { CHARACTER_SVG_MAX, SCENE_SVG_MAX } from "./tutorArt.ts";
 import { MAX_LEVEL } from "./relationship.ts";
 
@@ -328,6 +328,14 @@ test("origin JSON parses only recognised source metadata", () => {
   assert.equal(parseTutorOrigin(JSON.stringify({ version: "nope" })), undefined);
   assert.equal(parseTutorOrigin(JSON.stringify({ id: "Nils!" })), undefined);
   assert.equal(parseTutorOrigin(null), undefined);
+  assert.deepEqual(parseTutorOrigin(JSON.stringify({ id: "nils", version: "1.0.0", futureField: { keep: true } })),
+    { id: "nils", version: "1.0.0", futureField: { keep: true } }, "unknown origin keys pass through");
+  assert.deepEqual(mergedTutorOrigin(JSON.stringify({ id: "nils", version: "1.0.0", futureField: true }), { customized: true }),
+    { id: "nils", version: "1.0.0", futureField: true, customized: true });
+  assert.deepEqual(mergedTutorOrigin(JSON.stringify({ kind: "gitlab", owner: "o", version: "bad" }), { version: "2.0.0", customized: true }),
+    { kind: "gitlab", owner: "o", version: "2.0.0", customized: true }, "a schema-failing stored origin keeps its raw object");
+  assert.deepEqual(mergedTutorOrigin("not json", { customized: true }), { customized: true });
+  assert.equal(mergedTutorOrigin(null, {}), null);
 });
 
 test("an exported file is named from the slugified tutor name", () => {

@@ -230,7 +230,7 @@ export const tutorOriginSchema = z.object({
   url: z.string().regex(/^https:\/\//, "must be an https URL").optional(),
   version: z.string().regex(VERSION).optional(),
   customized: z.boolean().optional(),
-});
+}).loose();
 export type TutorOrigin = z.infer<typeof tutorOriginSchema>;
 
 export function parseTutorOrigin(raw: string | null | undefined): TutorOrigin | undefined {
@@ -241,6 +241,24 @@ export function parseTutorOrigin(raw: string | null | undefined): TutorOrigin | 
   } catch {
     return undefined;
   }
+}
+
+function rawOriginObject(raw: string | null | undefined): Record<string, unknown> | undefined {
+  if (!raw) return undefined;
+  try {
+    const v: unknown = JSON.parse(raw);
+    return v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Merge an edit's origin patch into what was stored. A valid origin merges as parsed; if the stored JSON fails the
+ *  schema, its raw object is kept so unknown/older metadata is not dropped. Returns null when there is nothing to store. */
+export function mergedTutorOrigin(raw: string | null | undefined, patch: Partial<TutorOrigin>): TutorOrigin | null {
+  const base: Record<string, unknown> = parseTutorOrigin(raw) ?? rawOriginObject(raw) ?? {};
+  const merged = { ...base, ...patch };
+  return Object.keys(merged).length ? merged as TutorOrigin : null;
 }
 
 /** JSON Schemas for the template repo and repo validation: v1 + v2 union (existing export) and each v2 shape. */

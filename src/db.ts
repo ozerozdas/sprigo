@@ -18,7 +18,7 @@ import { remoteDb, serveCompanion } from "./companion";
 import { evictIds, type Memory, type MemoryOps, type MemorySource } from "./memory";
 import { grade, newCard, review, strengthOf, type Grade, type WordCard } from "./srs";
 import { USAGE_SQL, type AiFeature, type UsageRow } from "./usage";
-import { newTutorId, parseTutorAny, parseTutorOrigin, type CustomTutor, type TutorImport, type TutorOrigin, type TutorProfile, type TutorSource } from "./tutors";
+import { mergedTutorOrigin, newTutorId, parseTutorAny, parseTutorOrigin, type CustomTutor, type TutorImport, type TutorOrigin, type TutorProfile, type TutorSource } from "./tutors";
 import { prepareTutorAssets } from "./tutorArt";
 import { addCharacterXp as addCharacterXpDb, listRelationships as listRelationshipsDb, markMomentsSeen as markMomentsSeenDb, relationshipFor as relationshipForDb, type AwardedXp, type CharacterRelationship } from "./relationshipStore";
 import { cleanEntry, cleanNote, isDayKey } from "./notes";
@@ -505,11 +505,10 @@ export async function createTutor(profileId: number, pkg: TutorImport, source: T
 export async function updateTutor(profileId: number, id: string, pkg: TutorImport) {
   const d = await db();
   const [row] = await d.select<{ origin: string | null }>("SELECT origin FROM tutors WHERE id = $1 AND profile_id = $2", [id, profileId]);
-  const prev = parseTutorOrigin(row?.origin);
   const { profile, avatar, scene, art, version, id: packageId } = checkedTutor(pkg);
-  const origin: TutorOrigin | null = prev
-    ? { ...prev, ...(packageId ? { id: packageId } : {}), ...(version ? { version } : {}), customized: true }
-    : version ? { ...(packageId ? { id: packageId } : {}), version, customized: true } : null;
+  const origin: TutorOrigin | null = row?.origin || version || packageId
+    ? mergedTutorOrigin(row?.origin, { ...(packageId ? { id: packageId } : {}), ...(version ? { version } : {}), customized: true })
+    : null;
   await d.execute("UPDATE tutors SET data = $1, avatar = $2, scene = $3, art = $4, origin = $5 WHERE id = $6 AND profile_id = $7",
     [JSON.stringify(profile), avatar ?? null, scene ?? null, art ?? null, origin ? JSON.stringify(origin) : null, id, profileId]);
 }
