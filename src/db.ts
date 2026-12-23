@@ -491,23 +491,30 @@ export async function listTutors(profileId: number) {
   return (await (await db()).select<Row>(`SELECT ${TUTOR_COLS} FROM tutors WHERE profile_id = $1 ORDER BY created_at, id`, [profileId]))
     .flatMap((r) => { const t = toTutor(r); return t ? [t] : []; });
 }
-/** A new `custom:<uuid>` tutor; `source` says whether it was written here or imported. */
-export async function createTutor(profileId: number, pkg: TutorImport, source: TutorSource = "local") {
+/** A new `custom:<uuid>` tutor; `source` says whether it was written here or imported. `originExtra` carries a repo
+ *  source locator (import) while the package id/version are always taken from the checked package. */
+export async function createTutor(profileId: number, pkg: TutorImport, source: TutorSource = "local", originExtra?: Partial<TutorOrigin>) {
   const id = newTutorId();
   const { profile, avatar, scene, art, version, id: packageId } = checkedTutor(pkg);
-  const origin: TutorOrigin | null = version ? { ...(packageId ? { id: packageId } : {}), version, customized: false } : null;
+  const origin: TutorOrigin | null = version || packageId || originExtra
+    ? { ...(originExtra ?? {}), ...(packageId ? { id: packageId } : {}), ...(version ? { version } : {}), customized: false }
+    : null;
   await (await db()).execute("INSERT INTO tutors(id, profile_id, data, avatar, scene, art, origin, source) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
     [id, profileId, JSON.stringify(profile), avatar ?? null, scene ?? null, art ?? null, origin ? JSON.stringify(origin) : null, source]);
   return id;
 }
 /** Replaces the whole package: leave avatar or scene out to remove it. Scoped to the profile that owns the row.
- *  Saving an edit of an imported tutor marks its origin `customized` so a repo update can warn before overwriting. */
-export async function updateTutor(profileId: number, id: string, pkg: TutorImport) {
+ *  Saving an edit of an imported tutor marks its origin `customized` so a repo update can warn before overwriting;
+ *  a repo update passes the fetched origin patch and `customized: false` instead. */
+export async function updateTutor(profileId: number, id: string, pkg: TutorImport, opts?: { origin?: Partial<TutorOrigin>; customized?: boolean }) {
   const d = await db();
   const [row] = await d.select<{ origin: string | null }>("SELECT origin FROM tutors WHERE id = $1 AND profile_id = $2", [id, profileId]);
   const { profile, avatar, scene, art, version, id: packageId } = checkedTutor(pkg);
-  const origin: TutorOrigin | null = row?.origin || version || packageId
-    ? mergedTutorOrigin(row?.origin, { ...(packageId ? { id: packageId } : {}), ...(version ? { version } : {}), customized: true })
+  const origin: TutorOrigin | null = row?.origin || version || packageId || opts?.origin
+    ? mergedTutorOrigin(row?.origin, {
+        ...(opts?.origin ?? {}), ...(packageId ? { id: packageId } : {}), ...(version ? { version } : {}),
+        customized: opts?.customized ?? true,
+      })
     : null;
   await d.execute("UPDATE tutors SET data = $1, avatar = $2, scene = $3, art = $4, origin = $5 WHERE id = $6 AND profile_id = $7",
     [JSON.stringify(profile), avatar ?? null, scene ?? null, art ?? null, origin ? JSON.stringify(origin) : null, id, profileId]);
