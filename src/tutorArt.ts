@@ -390,9 +390,9 @@ export function sanitizeCssDeclarations(css: string): string {
 const FORBID_TAGS = ["script", "foreignObject", "iframe", "object", "embed", "audio", "video", "link", "meta", "base", "form", "input", "button", "textarea", "a"];
 
 /** Sanitize SVG markup with DOMPurify's SVG profile and an explicit hook allowlist: no scripts, events, external
- *  hrefs, foreignObject, links, CSS imports or external url()/image-set/string URLs. DOMPurify's SVG allowlist removes
- *  xlink:href and src; the hook additionally refuses any href that does not point inside this document (`#id`).
- *  Returns an empty string when the input is over `max`. */
+ *  hrefs, foreignObject, links, CSS imports or external url()/image-set/string URLs. DOMPurify's SVG profile removes
+ *  `use` and does not allow `src`; the hook keeps `href`/`xlink:href` only when they start with `#` (internal id)
+ *  and refuses any non-`#` href, xlink:href or src. Returns an empty string when the input is over `max`. */
 export function sanitizeSvg(text: string, kind: SvgKind): string {
   const max = kind === "character" ? CHARACTER_SVG_MAX : SCENE_SVG_MAX;
   if (bytesOf(text) > max || !DOMPurify.isSupported) return "";

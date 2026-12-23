@@ -71,7 +71,8 @@ A repository manifest (`format: 2`):
 }
 ```
 
-Fields (`check` rules mirror `src/tutors.ts`):
+Fields (Zod rules in `src/tutors.ts`; the art file-extension rules are enforced by the repo downloader in
+`src/tutorRepoClient.ts`):
 
 | Field | Rule |
 | --- | --- |
@@ -86,7 +87,7 @@ Fields (`check` rules mirror `src/tutors.ts`):
 | `topics` | 1–6 objects `{ id, goal }`; `id` matches `^[a-z][A-Za-z0-9]{0,31}$`, is not `"free"`, unique within the tutor; `goal` trimmed, 1–200 chars |
 | `story` (optional) | ≤ 8 objects `{ level, text }`; `level` integer 1–100, unique; `text` trimmed, 1–160 chars |
 | `face` (optional) | a full `FaceSpec` object (all 12 fields below); used for the drawn bust when a tutor has no SVG character art |
-| `art` | object with optional `character` and `scene` (at least one required); values are relative paths inside the tutor folder (§5). `character` must end `.svg`; `scene` must end `.svg`, `.png` or `.webp` |
+| `art` | object with optional `character` and `scene` (at least one required); values are relative paths inside the tutor folder (§5). On repository import `character` must end `.svg`; `scene` must end `.svg`, `.png` or `.webp` (checked in `src/tutorRepoClient.ts`; the bundle schema enforces data-URL types/sizes instead) |
 
 `kokoroVoice` list (`KOKORO_VOICES`): `af_alloy`, `af_aoede`, `af_bella`, `af_heart`, `af_jessica`, `af_kore`,
 `af_nicole`, `af_nova`, `af_river`, `af_sarah`, `af_sky`, `am_adam`, `am_echo`, `am_eric`, `am_fenrir`, `am_liam`,
@@ -162,7 +163,8 @@ containing `/` are not supported in `tree/<ref>` URLs (use a tag, a commit or a 
 - **State parts (optional):** elements carry `data-when="idle"`, `"talking"`, `"thinking"` or `"listening"` and are
   shown only while that state is active. The app hides all `[data-when]` elements and shows those matching the host's
   `data-parts` attribute; `data-parts` is the current state when it is `idle` or a `data-when` part for that state
-  exists, and falls back to `idle` otherwise. Mouth frames are always present (not inside `data-when`).
+  exists, and falls back to `idle` otherwise. Author requirement (not enforced by the app): keep mouth frames outside
+  `data-when` parts — a frame placed inside a state part would be hidden whenever that part is hidden.
 - **Host attributes set by the app** (authors cannot set them, and should react to them with the descendant selector
   form below):
   - `data-state="idle|talking|thinking|listening"` — the character state. Current app screens pass `idle`, `thinking`
@@ -196,7 +198,8 @@ containing `/` are not supported in `tree/<ref>` URLs (use a tag, a commit or a 
 
 - Stateless: no mouth frames, no `data-when` (the app only draws and animates it; it does not inject state attributes
   into the scene). It must have a numeric 4-value `viewBox` (for example `viewBox="0 0 400 300"`).
-- Same size limit, sanitizer and author CSS rules as the character. Animated CSS is fine and must honour reduced motion.
+- Scene has its own 512 KB limit (character is 256 KB), with the same sanitizer and author CSS rules. Animated CSS is
+  fine and must honour reduced motion.
 - PNG/WebP scenes keep their earlier rules: `data:image/png;base64,…` or `data:image/webp;base64,…`, ≤ 2 MB, real magic
   bytes, mime match. They are not SVGs and carry no animation.
 - On every render the stored scene data URL is re-checked by `sanitizeSceneUrl`: SVG scenes are decoded, sanitized,
@@ -228,8 +231,12 @@ sanitized character SVG text is stored in `tutors.art`; the scene is stored as a
   `base`, `form`, `input`, `button`, `textarea`, `a` (DOMPurify keeps children of removed `a`).
 - Attribute hook:
   - any attribute whose name starts with `on` is removed (no event handlers);
-  - `href`, `xlink:href` and `src` are kept only when the value starts with `#` (internal reference). DOMPurify's SVG
-    allowlist already removes `xlink:href`/`src`; the hook refuses any other `href` as well;
+  - `href`, `xlink:href` and `src` are kept only when the value starts with `#` (internal reference); the hook removes
+    any other value (https, `javascript:`, protocol-relative, `data:`). Verified in Chromium with DOMPurify 3.5.2:
+    internal `href`/`xlink:href` on surviving elements (`<image>`, gradients, `<pattern>`, `<feImage>`, `<g>`) are
+    kept, external ones are stripped to a bare attribute-less element, `src` never survives on SVG elements
+    (DOMPurify's SVG allowlist does not allow it; the hook also refuses a non-`#` value), and `<use>` elements are
+    removed entirely by DOMPurify's SVG profile, even a bare `<use/>`;
   - `style` attributes are replaced by the sanitized declaration list (§7.2).
 - Element hook: `<style>` element text is replaced by the sanitized stylesheet (§7.2).
 - `sanitizeSvg` returns `""` for input over the kind's size limit or when DOMPurify is unsupported (the caller treats
@@ -351,8 +358,9 @@ embedded IPv4 address is in one of those blocked IPv4 ranges. Anything else uses
 1. **My tutors → Import a tutor** opens a sheet with two tabs: **From a file** (v1 package or format 2 bundle) and
    **From a repo** (URL input).
 2. **Find tutors** parses the URL, discovers the tutor(s), fetches each manifest and loads character SVG previews
-   (bounded concurrency 4). The list shows name, version, preview and (when available) persona. A repo with an index
-   can select several tutors; a direct URL or root manifest yields one.
+   (bounded concurrency 4). The list shows each tutor's name, version and a character preview (when one loads); the
+   batch consent sheet lists each selected tutor's persona and topics. A repo with an index can select several
+   tutors; a direct URL or root manifest yields one.
 3. Choosing **Import selected** downloads the selected manifests and art, validates + sanitizes them, and shows a batch
    consent sheet ("I am responsible for this content"). Nothing is saved until the consent box is ticked and the
    import runs. Each tutor is saved with `source: "imported"` (so it never writes learner memory), the sanitized
@@ -419,8 +427,12 @@ moments) and learner memories are keyed by that row id, so an update keeps them.
 The template repository (`sprigo-tutor-template`) contains the complete example tutor `Moss the gardener`
 (`tutors/moss-the-gardener/`), the JSON Schemas generated from the app's Zod definitions, a standalone
 `preview/index.html` that renders a manifest in a Shadow DOM with `SCOPED_CSS`, state buttons and the fake-amplitude
-mapper, and `scripts/validate.mjs` (a dependency-free pre-check run in CI). Its validator checks the essentials listed
-in §3, §5, §6 and §8; the app still performs the full XML parse, DOMPurify sanitization and contract check on import.
+mapper, and `scripts/validate.mjs` (a dependency-free pre-check run in CI). The preview does not run the app's
+sanitizer — use the validator and import the repository in Sprigo for the final check. The validator checks the
+essentials listed in §3, §5, §6 and §8 — including the `:host` selector restriction in §6.1 (bare `:host`,
+`:host(...)` without a descendant/child combinator, `:is(:host)`/`:where(:host)`, `:host-context(...)` and sibling
+combinators are reported; only leading `:host`/`:host(...)` followed by a descendant or child selector is accepted);
+the app still performs the full XML parse, DOMPurify sanitization and contract check on import.
 
 ## 12. Known limitations / out of scope
 
