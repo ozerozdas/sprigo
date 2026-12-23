@@ -7,7 +7,8 @@ export const INDEX_FILE = "sprigo-tutors.json";
 export const MANIFEST_FILE = "sprigo-tutor.json";
 export const RAW_GITHUB = "https://raw.githubusercontent.com";
 export const REPO_INDEX_MAX = 512 * 1024;
-export const REPO_TUTORS_MAX = 50;
+export const REPO_TUTORS_MAX = 20;
+export const REPO_MANIFEST_MAX = 128 * 1024;
 
 export type GithubSource = { kind: "github"; owner: string; repo: string; ref: string; path: string };
 export type UrlSource = { kind: "url"; url: string };
@@ -21,6 +22,78 @@ function decodeSegment(s: string): string | null {
   try { return decodeURIComponent(s); } catch { return null; }
 }
 
+function parseIPv4(host: string): [number, number, number, number] | null {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!m) return null;
+  const parts = m.slice(1).map(Number);
+  return parts.every((n) => Number.isInteger(n) && n >= 0 && n <= 255) ? parts as [number, number, number, number] : null;
+}
+
+function parseIPv6(raw: string): number[] | null {
+  if (!raw.includes(":")) return null;
+  const halves = raw.split("::");
+  if (halves.length > 2) return null;
+  const parsePart = (part: string): number[] | null => {
+    if (!part) return [];
+    const segs = part.split(":");
+    const out: number[] = [];
+    for (let i = 0; i < segs.length; i++) {
+      const seg = segs[i];
+      if (!seg) return null;
+      if (seg.includes(".")) {
+        if (i !== segs.length - 1) return null;
+        const v4 = parseIPv4(seg);
+        if (!v4) return null;
+        out.push((v4[0] << 8) | v4[1], (v4[2] << 8) | v4[3]);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/i.test(seg)) return null;
+        out.push(parseInt(seg, 16));
+      }
+    }
+    return out;
+  };
+  const head = parsePart(halves[0]);
+  const tail = halves.length === 2 ? parsePart(halves[1]) : [];
+  if (!head || !tail) return null;
+  if (halves.length === 1) return head.length === 8 ? head : null;
+  const missing = 8 - head.length - tail.length;
+  if (missing < 1) return null;
+  return [...head, ...Array(missing).fill(0), ...tail];
+}
+
+function blockedIPv4(o: [number, number, number, number]): boolean {
+  const [a, b] = o;
+  return a === 0 || a === 10 || a === 127
+    || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+function blockedIPv6(h: number[]): boolean {
+  if ((h[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 unique local
+  if ((h[0] & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+  const mapped = h.slice(0, 5).every((x) => x === 0) && h[5] === 0xffff;
+  const compat = h.slice(0, 6).every((x) => x === 0);
+  if (mapped || compat) {
+    const v4: [number, number, number, number] = [h[6] >> 8, h[6] & 0xff, h[7] >> 8, h[7] & 0xff];
+    if (blockedIPv4(v4)) return true;
+  }
+  return false;
+}
+
+/** Hosts a direct https manifest URL may not use: loopback, localhost, private, link-local, unspecified and
+ *  IPv4-mapped forms (defense against the desktop HTTP client reaching the local machine or LAN). */
+export function blockedHost(rawHost: string): boolean {
+  let host = rawHost.trim().toLowerCase();
+  if (host.startsWith("[") && host.endsWith("]")) host = host.slice(1, -1);
+  host = host.replace(/\.+$/, "");
+  if (!host || host.includes("%")) return true;
+  if (host === "localhost" || host.endsWith(".localhost")) return true;
+  const v4 = parseIPv4(host);
+  if (v4) return blockedIPv4(v4);
+  const v6 = parseIPv6(host);
+  if (v6) return blockedIPv6(v6);
+  return false;
+}
+
 /** `https://github.com/o/r`, `https://github.com/o/r/tree/<ref>/<path>` (or a direct https `.json` manifest URL) → source. */
 export function parseTutorRepoUrl(raw: string): RepoUrlResult {
   const unsupported: RepoUrlResult = { ok: false, error: "unsupported" };
@@ -28,9 +101,13 @@ export function parseTutorRepoUrl(raw: string): RepoUrlResult {
   if (!trimmed) return unsupported;
   // A bare GitHub link pasted without a scheme is still a GitHub link; `http://` is not rewritten and stays rejected.
   const input = /^(?:www\.)?github\.com\//i.test(trimmed) ? `https://${trimmed}` : trimmed;
-  // `new URL` resolves dot segments before we see them, so reject them on the raw path first.
+  // `new URL` resolves dot segments before we see them, so reject them (and encoded separators) on the raw path first.
   const rawPath = input.replace(/^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/]*/, "").split(/[?#]/)[0];
-  if (rawPath.split("/").some((s) => { const d = decodeSegment(s); return d === "." || d === ".."; })) return unsupported;
+  if (rawPath.includes("\\") || /%2e|%2f|%5c/i.test(rawPath)) return unsupported;
+  if (rawPath.split(/[\\/]/).some((s) => {
+    const d = decodeSegment(s);
+    return d === null || d === "." || d === ".." || d.includes("\\") || d.includes("/");
+  })) return unsupported;
   let url: URL;
   try { url = new URL(input); } catch { return unsupported; }
   if (url.protocol !== "https:" || url.username || url.password) return unsupported;
@@ -51,7 +128,7 @@ export function parseTutorRepoUrl(raw: string): RepoUrlResult {
     if (path && artPathProblem(path)) return unsupported;
     return { ok: true, source: { kind: "github", owner, repo, ref, path } };
   }
-  if (!/\.json$/i.test(url.pathname)) return unsupported;
+  if (!/\.json$/i.test(url.pathname) || blockedHost(host)) return unsupported;
   return { ok: true, source: { kind: "url", url: url.href } };
 }
 

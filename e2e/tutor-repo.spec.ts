@@ -224,10 +224,12 @@ const PNG_1X1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
 
 test("a direct https manifest URL imports with url origin, png scene and updates in place", async ({ page }) => {
   let version = "1.0.0";
+  let failNextManifest = false;
   await page.route("https://example.com/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = (value: string | Buffer) => route.fulfill({ status: 200, headers: { ...cors }, body: value });
     if (path === "/t/sprigo-tutor.json") {
+      if (failNextManifest) return route.fulfill({ status: 503, headers: cors, body: "down" });
       return route.fulfill({
         status: 200, headers: { ...cors, "content-type": "application/json" },
         body: manifest({ id: "nils", name: "Nils", version, art: { character: "character.svg", scene: "scene.png" } }),
@@ -254,8 +256,12 @@ test("a direct https manifest URL imports with url origin, png scene and updates
   expect(before.scene).toBe(`data:image/png;base64,${PNG_1X1.toString("base64")}`);
 
   version = "1.2.0";
+  failNextManifest = true;
   await list.getByRole("button", { name: "Update Nils" }).click();
   const update = page.getByRole("dialog", { name: "Update Nils?" });
+  await expect(update.getByText("Could not reach the server. Check your connection and try again.")).toBeVisible();
+  failNextManifest = false;
+  await update.getByRole("button", { name: "Try again" }).click();
   await expect(update.getByText("v1.0.0 → v1.2.0")).toBeVisible();
   await expect(update.getByText("You edited this tutor. Updating replaces your edits with the repository version.")).toHaveCount(0);
   await update.getByRole("button", { name: "Update tutor" }).click();
@@ -263,6 +269,86 @@ test("a direct https manifest URL imports with url origin, png scene and updates
   const after = (await storedTutors(page))[0];
   expect(after.id).toBe(before.id);
   expect(after.origin).toMatchObject({ kind: "url", url: "https://example.com/t/sprigo-tutor.json", id: "nils", version: "1.2.0", customized: false });
+});
+
+test("redirects to another origin are rejected without contacting the target", async ({ page }) => {
+  let targetHits = 0;
+  await page.route("https://evil.example/**", (route) => {
+    targetHits += 1;
+    return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: "{}" });
+  });
+  await page.route(`${RAW}/**`, (route) => route.fulfill({ status: 302, headers: { ...cors, location: "https://evil.example/leak" }, body: "" }));
+  const { sheet } = await openImport(page);
+  await sheet.getByLabel("GitHub repository or manifest URL").fill("https://github.com/acme/secret");
+  await sheet.getByRole("button", { name: "Find tutors" }).click();
+  await expect(sheet.getByText("Could not reach the server. Check your connection and try again.")).toBeVisible();
+  expect(targetHits).toBe(0);
+});
+
+test("a body without Content-Length is streamed and cancelled once it exceeds its limit", async ({ page }) => {
+  await page.goto("/");
+  const r = await page.evaluate(async () => {
+    const m = await import("/src/tutorRepoClient.ts");
+    let pulls = 0, cancelled = 0;
+    const big = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        if (pulls > 100) { controller.close(); return; }
+        controller.enqueue(new Uint8Array(1024));
+      },
+      cancel() { cancelled += 1; },
+    });
+    let tooLarge: string | undefined;
+    try {
+      await m.readCappedBody(new Response(big), "https://raw.githubusercontent.com/o/r/HEAD/a.svg", 4096);
+    } catch (e) {
+      tooLarge = `${(e as Error).name}:${(e as { kind?: string }).kind}`;
+    }
+    const okBytes = await m.readCappedBody(new Response(new ReadableStream<Uint8Array>({
+      start(c) { c.enqueue(new Uint8Array([1, 2, 3])); c.enqueue(new Uint8Array([4, 5])); c.close(); },
+    })), "https://raw.githubusercontent.com/o/r/HEAD/b.svg", 10);
+    const budget = { used: 4 * 1024 * 1024 - 4 };
+    let budgetLarge: string | undefined;
+    try {
+      await m.readCappedBody(new Response(new ReadableStream<Uint8Array>({
+        start(c) { c.enqueue(new Uint8Array(5)); c.close(); },
+      })), "https://raw.githubusercontent.com/o/r/HEAD/c.svg", 1000, budget);
+    } catch (e) {
+      budgetLarge = (e as { kind?: string }).kind;
+    }
+    return { tooLarge, pulls, cancelled, ok: [...okBytes], budgetLarge, budgetUsed: budget.used };
+  });
+  expect(r.tooLarge).toBe("TutorRepoError:tooLarge");
+  expect(r.cancelled).toBeGreaterThan(0);
+  expect(r.pulls).toBeLessThan(100);
+  expect(r.ok).toEqual([1, 2, 3, 4, 5]);
+  expect(r.budgetLarge).toBe("tooLarge");
+  expect(r.budgetUsed).toBe(4 * 1024 * 1024 - 4);
+});
+
+test("a batch import names the failed tutor, shows its detail and says nothing was saved", async ({ page }) => {
+  const broken = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+    <g data-mouth-frame="0"/><g data-mouth-frame="1"/>
+  </svg>`;
+  const files: Record<string, string> = {
+    "acme/tutors/HEAD/sprigo-tutors.json": JSON.stringify({ format: 2, tutors: ["tutors/nils", "tutors/ada"] }),
+    "acme/tutors/HEAD/tutors/nils/sprigo-tutor.json": manifest({ id: "nils", name: "Nils", version: "1.0.0", art: { character: "character.svg" } }),
+    "acme/tutors/HEAD/tutors/nils/character.svg": CHARACTER(),
+    "acme/tutors/HEAD/tutors/ada/sprigo-tutor.json": manifest({ id: "ada", name: "Ada", version: "2.0.0", art: { character: "character.svg" } }),
+    "acme/tutors/HEAD/tutors/ada/character.svg": broken,
+  };
+  await mockRaw(page, files);
+  const { sheet } = await openImport(page);
+  await sheet.getByLabel("GitHub repository or manifest URL").fill("https://github.com/acme/tutors");
+  await sheet.getByRole("button", { name: "Find tutors" }).click();
+  await sheet.getByRole("checkbox", { name: "Nils v1.0.0" }).check();
+  await sheet.getByRole("checkbox", { name: "Ada v2.0.0" }).check();
+  await sheet.getByRole("button", { name: "Import selected (2)" }).click();
+  await expect(sheet.getByText("Ada could not be imported:")).toBeVisible();
+  await expect(sheet.getByText("This tutor's art is not valid.")).toBeVisible();
+  await expect(sheet.getByText("art.character: is missing mouth frame 2")).toBeVisible();
+  await expect(sheet.getByText("Nothing was saved.")).toBeVisible();
+  expect(await storedTutors(page)).toHaveLength(0);
 });
 
 test("repo import shows localized errors for unsupported URLs, 404, rate limits, invalid manifests and oversized art", async ({ page }) => {

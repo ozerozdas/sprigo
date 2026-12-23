@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  INDEX_FILE, MANIFEST_FILE, RAW_GITHUB, REPO_INDEX_MAX, TutorRepoError, assetUrlFor, httpErrorKind, importOriginFor,
-  indexUrlFor, manifestUrlFor, manifestUrlOfOrigin, parseManifestJson, parseTutorIndex, parseTutorRepoUrl,
-  rawFileUrl, repoSourceOfOrigin, updateOriginPatch, versionChange,
+  INDEX_FILE, MANIFEST_FILE, RAW_GITHUB, REPO_INDEX_MAX, REPO_MANIFEST_MAX, REPO_TUTORS_MAX, TutorRepoError, assetUrlFor,
+  blockedHost, httpErrorKind, importOriginFor, indexUrlFor, manifestUrlFor, manifestUrlOfOrigin, parseManifestJson,
+  parseTutorIndex, parseTutorRepoUrl, rawFileUrl, repoSourceOfOrigin, updateOriginPatch, versionChange,
 } from "./tutorRepo.ts";
 import { TUTOR_FORMAT } from "./tutors.ts";
 
@@ -53,6 +53,11 @@ test("direct https manifest URLs parse; only https and .json are accepted", () =
     "https://github.com/acme", "https://github.com/acme/tutors/blob/main/sprigo-tutor.json",
     "https://github.com/acme/tutors/tree/main/../secret", "https://github.com/acme/tutors/tree/main/a/%2e%2e/b",
     "https://github.com/acme/tutors/tree/.", "https://github.com/../repo", "https://github.com/a%2Fb/repo",
+    "https://github.com/acme/tutors/tree/main/..\\..\\secret", "https://github.com/acme/tutors/tree/main/a\\b",
+    "https://github.com/acme/tutors/tree/main/%2E%2E/secret", "https://github.com/acme/tutors/tree/main/a%2Fb",
+    "https://github.com/acme/tutors/tree/main/a%5Cb", "https://example.com/a%2e%2e/b.json",
+    "https://example.com/a%2Fb.json", "https://example.com/a%5Cb.json", "https://example.com/..\\b.json",
+    "https://example.com/./b.json",
   ]) {
     assert.deepEqual(parseTutorRepoUrl(bad), { ok: false, error: "unsupported" }, bad);
   }
@@ -99,8 +104,11 @@ test("index parsing accepts folders and reports Zod paths for bad entries", () =
   assert.equal(parseTutorIndex({ format: 2, tutors: [] }).ok, false);
   assert.equal(parseTutorIndex({ format: 2, tutors: ["/abs"] }).ok, false);
   assert.equal(parseTutorIndex({ format: 2, tutors: ["https://x/y"] }).ok, false);
-  assert.equal(parseTutorIndex({ format: 2, tutors: Array.from({ length: 51 }, (_, i) => `t${i}`) }).ok, false);
+  assert.equal(REPO_TUTORS_MAX, 20);
+  assert.equal(parseTutorIndex({ format: 2, tutors: Array.from({ length: REPO_TUTORS_MAX }, (_, i) => `t${i}`) }).ok, true);
+  assert.equal(parseTutorIndex({ format: 2, tutors: Array.from({ length: REPO_TUTORS_MAX + 1 }, (_, i) => `t${i}`) }).ok, false);
   assert.ok(REPO_INDEX_MAX > 0);
+  assert.ok(REPO_MANIFEST_MAX > 0 && REPO_MANIFEST_MAX < REPO_INDEX_MAX);
 });
 
 test("manifest JSON parsing reports readable paths", () => {
@@ -119,6 +127,27 @@ test("manifest JSON parsing reports readable paths", () => {
   const missing = parseManifestJson(JSON.stringify({ ...manifest, persona: undefined }));
   assert.equal(missing.ok, false);
   if (!missing.ok) assert.ok(missing.errors.some((e) => e.startsWith("persona:")), missing.errors.join("\n"));
+});
+
+test("direct URLs reject local, private, link-local and IPv4-mapped hosts", () => {
+  for (const host of [
+    "localhost", "foo.localhost", "localhost.", "127.0.0.1", "127.1.2.3", "10.0.0.1", "172.16.0.1", "172.31.255.255",
+    "192.168.1.1", "169.254.169.254", "0.0.0.0", "0.1.2.3", "::1", "[::1]", "::", "fc00::1", "fd12:3456::1",
+    "fe80::1", "::ffff:127.0.0.1", "::ffff:7f00:1", "::ffff:192.168.1.1", "::127.0.0.1", "%eth0",
+  ]) assert.equal(blockedHost(host), true, host);
+  for (const host of ["example.com", "raw.githubusercontent.com", "8.8.8.8", "172.32.0.1", "11.0.0.1", "notlocalhost.com", "2606:4700::1", "[2606:4700::1]"])
+    assert.equal(blockedHost(host), false, host);
+  for (const bad of [
+    "https://localhost/sprigo-tutor.json", "https://foo.localhost/sprigo-tutor.json",
+    "https://127.0.0.1/sprigo-tutor.json", "https://2130706433/sprigo-tutor.json",
+    "https://10.0.0.1/sprigo-tutor.json", "https://172.16.0.1/sprigo-tutor.json",
+    "https://192.168.1.10/sprigo-tutor.json", "https://169.254.169.254/sprigo-tutor.json",
+    "https://0.0.0.0/sprigo-tutor.json", "https://[::1]/sprigo-tutor.json",
+    "https://[fc00::1]/sprigo-tutor.json", "https://[fe80::1]/sprigo-tutor.json",
+    "https://[::ffff:127.0.0.1]/sprigo-tutor.json", "https://[::ffff:192.168.1.1]/sprigo-tutor.json",
+  ]) assert.deepEqual(parseTutorRepoUrl(bad), { ok: false, error: "unsupported" }, bad);
+  assert.equal(parseTutorRepoUrl("https://8.8.8.8/t.json").ok, true);
+  assert.equal(parseTutorRepoUrl("https://172.32.0.1/t.json").ok, true);
 });
 
 test("origin locators resolve back to their manifest URL and reject incomplete origins", () => {

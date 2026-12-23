@@ -1294,6 +1294,10 @@
     "updateAction": "Actualizar tutor",
     "updating": "Descargando la actualización…",
     "updatedToast": "{{name}} actualizado a v{{version}}.",
+    "repoFailedFor": "No se pudo importar {{name}}:",
+    "repoNothingSaved": "No se guardó nada todavía.",
+    "repoSavedPartial": "Ya guardados: {{names}}.",
+    "repoRetry": "Reintentar",
     "add": "Añadir tutor"
   },
   "biome": {

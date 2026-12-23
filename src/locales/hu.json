@@ -1262,6 +1262,10 @@
     "updateAction": "Tutor frissítése",
     "updating": "Frissítés letöltése…",
     "updatedToast": "{{name}} frissítve erre: v{{version}}.",
+    "repoFailedFor": "{{name}} importálása nem sikerült:",
+    "repoNothingSaved": "Még semmi nem lett mentve.",
+    "repoSavedPartial": "Már mentve: {{names}}.",
+    "repoRetry": "Újrapróbálás",
     "add": "Tutor hozzáadása"
   },
   "biome": {

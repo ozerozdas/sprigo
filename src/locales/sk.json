@@ -1326,6 +1326,10 @@
     "updateAction": "Aktualizovať tutora",
     "updating": "Sťahujem aktualizáciu…",
     "updatedToast": "{{name}} aktualizovaný na v{{version}}.",
+    "repoFailedFor": "Nepodarilo sa importovať {{name}}:",
+    "repoNothingSaved": "Zatiaľ nič nebolo uložené.",
+    "repoSavedPartial": "Už uložené: {{names}}.",
+    "repoRetry": "Skúsiť znova",
     "add": "Pridať lektora"
   },
   "biome": {

@@ -16,7 +16,7 @@ import {
 import { TUTOR_PACKAGE_MAX, isSvgDataUrl, prepareTutorAssets, svgDataUrl } from "../tutorArt";
 import { TutorRepoError, versionChange, type RepoErrorKind } from "../tutorRepo";
 import {
-  checkTutorUpdate, discoverRepo, fetchTutorUpdate, importRepoTutor, loadRepoPreview,
+  checkTutorUpdate, discoverRepo, fetchTutorUpdate, importRepoTutor, loadRepoPreviews,
   type FetchedRepoTutor, type RepoDiscovery,
 } from "../tutorRepoClient";
 /** Kokoro speaks English only: the voice preview is a short English line whatever course is open. */
@@ -388,23 +388,30 @@ function RepoImportSheet({ items }: { items: FetchedRepoTutor[] }) {
   const { t } = useTranslation();
   const { profile, closeSheet, openSheet, reloadTutors, toast } = useApp();
   const [responsible, setResponsible] = useState(false);
-  const [errors, setErrors] = useState<string[]>([]);
+  const [failure, setFailure] = useState<{ name: string; error: unknown; saved: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async () => {
-    if (!profile || !responsible || busy || !items.length) return;
+    if (!profile || !responsible || busy || !items.length || failure) return;
     setBusy(true);
-    try {
-      for (const item of items) await db.createTutor(profile.id, item.pkg, "imported", item.origin);
-      await reloadTutors();
-      openSheet(<TutorsSheet />);
-      toast(items.length === 1
-        ? t("tutorManage.importedToast", { name: items[0].pkg.name })
-        : t("tutorManage.importedCountToast", { count: items.length }));
-    } catch (e) {
-      log.error("import repo tutors", "failed", e);
-      setErrors([t("tutorManage.importFailed")]);
-      setBusy(false);
+    setFailure(null);
+    const saved: string[] = [];
+    for (const item of items) {
+      try {
+        await db.createTutor(profile.id, item.pkg, "imported", item.origin);
+        saved.push(item.pkg.name);
+      } catch (e) {
+        log.error("import repo tutors", "failed", e);
+        if (saved.length) await reloadTutors();
+        setFailure({ name: item.pkg.name, error: e, saved });
+        setBusy(false);
+        return;
+      }
     }
+    await reloadTutors();
+    openSheet(<TutorsSheet />);
+    toast(items.length === 1
+      ? t("tutorManage.importedToast", { name: items[0].pkg.name })
+      : t("tutorManage.importedCountToast", { count: items.length }));
   };
   return (
     <div className="od-stack" style={{ ...gap("var(--s-4)"), textAlign: "left" }}>
@@ -434,8 +441,18 @@ function RepoImportSheet({ items }: { items: FetchedRepoTutor[] }) {
         <input type="checkbox" checked={responsible} onChange={(e) => setResponsible(e.target.checked)} style={{ marginTop: "var(--s-2)" }} />
         <span>{t("tutorManage.importConfirm")}</span>
       </label>
-      <Errors errors={errors} />
-      <button className="btn btn-primary btn-block" disabled={!responsible || busy} onClick={run}>{t("tutorManage.importAction")}</button>
+      {failure && (
+        <div className="od-stack" style={gap("var(--s-3)")}>
+          {failure.saved.length > 0 && (
+            <p className="small" style={{ margin: 0 }}>{t("tutorManage.repoSavedPartial", { names: failure.saved.join(", ") })}</p>
+          )}
+          <p className="small" style={{ margin: 0, fontWeight: 700 }}>{t("tutorManage.repoFailedFor", { name: failure.name })}</p>
+          {failure.error instanceof TutorRepoError
+            ? <RepoErrorText error={failure.error} />
+            : <Errors errors={[failure.error instanceof Error && failure.error.message ? failure.error.message : t("tutorManage.saveFailed")]} />}
+        </div>
+      )}
+      <button className="btn btn-primary btn-block" disabled={!responsible || busy || !!failure} onClick={run}>{t("tutorManage.importAction")}</button>
       <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
     </div>
   );
@@ -450,6 +467,7 @@ function UpdateTutorSheet({ tutor }: { tutor: db.Tutor }) {
   const [error, setError] = useState<unknown>(null);
   const [next, setNext] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
+  const [attempt, setAttempt] = useState(0);
   const origin = tutor.origin;
   useEffect(() => {
     let alive = true;
@@ -466,7 +484,7 @@ function UpdateTutorSheet({ tutor }: { tutor: db.Tutor }) {
       }
     })();
     return () => { alive = false; };
-  }, [origin]);
+  }, [origin, attempt]);
   const apply = async () => {
     if (!profile || phase !== "available") return;
     setPhase("updating");
@@ -511,6 +529,9 @@ function UpdateTutorSheet({ tutor }: { tutor: db.Tutor }) {
         {heading}
         <RepoErrorText error={error} />
         <Errors errors={errors} />
+        <button className="btn btn-primary btn-block" onClick={() => {
+          setPhase("checking"); setError(null); setErrors([]); setNext(""); setAttempt((n) => n + 1);
+        }}>{t("tutorManage.repoRetry")}</button>
         <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.close")}</button>
       </div>
     );
@@ -545,20 +566,19 @@ function RepoTab() {
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState<"find" | "import" | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [importError, setImportError] = useState<{ name: string; error: unknown } | null>(null);
   const [result, setResult] = useState<RepoDiscovery | null>(null);
   const [previews, setPreviews] = useState<Record<string, string | undefined>>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const find = async () => {
     if (busy || !url.trim()) return;
-    setBusy("find"); setError(null); setResult(null); setSelected(new Set()); setPreviews({});
+    setBusy("find"); setError(null); setImportError(null); setResult(null); setSelected(new Set()); setPreviews({});
     try {
       const found = await discoverRepo(url);
       setResult(found);
-      for (const c of found.tutors) {
-        void loadRepoPreview(c.manifestUrl, c.manifest).then((art) => {
-          setPreviews((p) => ({ ...p, [c.manifestUrl]: art }));
-        });
-      }
+      void loadRepoPreviews(found.tutors, (manifestUrl, art) => {
+        setPreviews((p) => ({ ...p, [manifestUrl]: art }));
+      });
     } catch (e) {
       setError(e);
     } finally {
@@ -572,13 +592,18 @@ function RepoTab() {
   });
   const importSelected = async () => {
     if (!result || busy || !selected.size) return;
-    setBusy("import"); setError(null);
+    setBusy("import"); setError(null); setImportError(null);
+    let current: { manifest: { name: string } } | null = null;
     try {
       const items: FetchedRepoTutor[] = [];
-      for (const c of result.tutors) if (selected.has(c.manifestUrl)) items.push(await importRepoTutor(result.source, c));
+      for (const c of result.tutors) {
+        if (!selected.has(c.manifestUrl)) continue;
+        current = c;
+        items.push(await importRepoTutor(result.source, c));
+      }
       openSheet(<RepoImportSheet items={items} />);
     } catch (e) {
-      setError(e);
+      setImportError({ name: current?.manifest.name ?? "", error: e });
       setBusy(null);
     }
   };
@@ -595,6 +620,13 @@ function RepoTab() {
         {busy === "find" ? t("tutorManage.repoFinding") : t("tutorManage.repoFind")}
       </button>
       {error != null && <RepoErrorText error={error} />}
+      {importError && (
+        <div className="od-stack" style={gap("var(--s-3)")}>
+          <p className="small" style={{ margin: 0, fontWeight: 700 }}>{t("tutorManage.repoFailedFor", { name: importError.name })}</p>
+          <RepoErrorText error={importError.error} />
+          <p className="muted small" style={{ margin: 0 }}>{t("tutorManage.repoNothingSaved")}</p>
+        </div>
+      )}
       {result && (result.tutors.length ? (
         <div className="od-stack" style={gap("var(--s-3)")}>
           <b>{t("tutorManage.repoFound")}</b>

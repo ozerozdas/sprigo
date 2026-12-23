@@ -1254,6 +1254,10 @@
     "updateAction": "Tutoru güncelle",
     "updating": "Güncelleme indiriliyor…",
     "updatedToast": "{{name}} v{{version}} sürümüne güncellendi.",
+    "repoFailedFor": "{{name}} içe aktarılamadı:",
+    "repoNothingSaved": "Henüz hiçbir şey kaydedilmedi.",
+    "repoSavedPartial": "Zaten kaydedildi: {{names}}.",
+    "repoRetry": "Yeniden dene",
     "add": "Tutor ekle"
   },
   "biome": {

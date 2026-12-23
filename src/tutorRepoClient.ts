@@ -4,7 +4,7 @@ import { log } from "./devlog";
 import { TUTOR_SCENE_MAX, parseTutorAny, type TutorBundle, type TutorManifest, type TutorOrigin } from "./tutors.ts";
 import { CHARACTER_SVG_MAX, SCENE_SVG_MAX, TUTOR_PACKAGE_MAX, prepareTutorAssets, sanitizeSvg, svgContractProblem, svgDataUrl } from "./tutorArt.ts";
 import {
-  MANIFEST_FILE, REPO_INDEX_MAX, TutorRepoError, assetUrlFor, httpErrorKind, importOriginFor,
+  MANIFEST_FILE, REPO_INDEX_MAX, REPO_MANIFEST_MAX, TutorRepoError, assetUrlFor, blockedHost, httpErrorKind, importOriginFor,
   indexUrlFor, manifestUrlFor, parseManifestJson, parseTutorIndex, parseTutorRepoUrl, rawFileUrl, repoSourceOfOrigin,
   updateOriginPatch, type RepoSource,
 } from "./tutorRepo.ts";
@@ -13,21 +13,77 @@ const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in 
 const decoder = new TextDecoder();
 const textOf = (bytes: Uint8Array) => decoder.decode(bytes);
 
-/** Tauri's HTTP client (bypasses CORS, as src/feedback.ts does); the web edition uses fetch. */
+/** Tauri's HTTP client (bypasses CORS, as src/feedback.ts does); the web edition uses fetch. Redirects are never
+ *  followed (browser `redirect: "manual"`, Tauri `maxRedirections: 0`), and the answer must come from the same origin. */
 async function get(url: string): Promise<Response> {
+  let target: URL;
+  try { target = new URL(url); } catch { throw new TutorRepoError("unsupported"); }
+  if (target.protocol !== "https:" || blockedHost(target.hostname)) throw new TutorRepoError("unsupported");
+  let r: Response;
   try {
-    const r = isTauri()
-      ? await (await import("@tauri-apps/plugin-http")).fetch(url, { method: "GET" })
-      : await fetch(url, { method: "GET" });
-    return r as unknown as Response;
+    r = isTauri()
+      ? await (await import("@tauri-apps/plugin-http")).fetch(url, { method: "GET", maxRedirections: 0 }) as unknown as Response
+      : await fetch(url, { method: "GET", redirect: "manual" });
   } catch {
     throw new TutorRepoError("network", `GET ${url} failed`);
   }
+  if (String(r.type) === "opaqueredirect" || (r.status >= 300 && r.status < 400)) {
+    throw new TutorRepoError("network", `GET ${url} redirected`);
+  }
+  if (r.url) {
+    let actual: URL;
+    try { actual = new URL(r.url); } catch { throw new TutorRepoError("network", `GET ${url} returned an invalid URL`); }
+    if (actual.origin !== target.origin) throw new TutorRepoError("network", `GET ${url} answered from another origin`);
+  }
+  return r;
 }
 
-type Budget = { used: number };
+export type Budget = { used: number };
 
-/** One file download: status → network/not-found/rate-limit errors, Content-Length and actual bytes against the
+/** Read a response body with a hard byte cap (and optional shared package budget), cancelling the stream as soon as
+ *  it goes over. Used for responses with or without Content-Length. */
+export async function readCappedBody(r: Response, url: string, max: number, budget?: Budget): Promise<Uint8Array> {
+  const room = () => (budget ? Math.min(max, TUTOR_PACKAGE_MAX - budget.used) : max);
+  const tooLarge = () => new TutorRepoError("tooLarge", `${url} is larger than allowed`, { details: [url] });
+  if (!r.body) {
+    let bytes: Uint8Array;
+    try {
+      bytes = new Uint8Array(await r.arrayBuffer());
+    } catch {
+      throw new TutorRepoError("network", `reading ${url} failed`);
+    }
+    if (bytes.byteLength > room()) throw tooLarge();
+    if (budget) budget.used += bytes.byteLength;
+    return bytes;
+  }
+  const reader = r.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value?.byteLength) continue;
+      total += value.byteLength;
+      if (total > room()) {
+        await reader.cancel().catch(() => {});
+        throw tooLarge();
+      }
+      chunks.push(value);
+    }
+  } catch (e) {
+    if (e instanceof TutorRepoError) throw e;
+    await reader.cancel().catch(() => {});
+    throw new TutorRepoError("network", `reading ${url} failed`);
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { out.set(chunk, offset); offset += chunk.byteLength; }
+  if (budget) budget.used += total;
+  return out;
+}
+
+/** One file download: status → network/not-found/rate-limit errors, Content-Length and streamed bytes against the
  *  per-file cap and the shared package budget. */
 async function download(url: string, max: number, budget?: Budget): Promise<Uint8Array> {
   const r = await get(url);
@@ -35,18 +91,11 @@ async function download(url: string, max: number, budget?: Budget): Promise<Uint
   const header = r.headers.get("content-length");
   const declared = header !== null && /^\d+$/.test(header.trim()) ? Number(header.trim()) : null;
   const room = budget ? Math.min(max, TUTOR_PACKAGE_MAX - budget.used) : max;
-  if (declared !== null && declared > room) throw new TutorRepoError("tooLarge", `${url} is larger than allowed`, { details: [url] });
-  let bytes: Uint8Array;
-  try {
-    bytes = new Uint8Array(await r.arrayBuffer());
-  } catch {
-    throw new TutorRepoError("network", `reading ${url} failed`);
-  }
-  if (bytes.byteLength > max || (budget && budget.used + bytes.byteLength > TUTOR_PACKAGE_MAX)) {
+  if (declared !== null && declared > room) {
+    if (r.body) await r.body.cancel().catch(() => {});
     throw new TutorRepoError("tooLarge", `${url} is larger than allowed`, { details: [url] });
   }
-  if (budget) budget.used += bytes.byteLength;
-  return bytes;
+  return readCappedBody(r, url, max, budget);
 }
 
 function base64Of(bytes: Uint8Array): string {
@@ -67,7 +116,7 @@ function manifestOf(bytes: Uint8Array, url: string): TutorManifest {
 }
 
 async function fetchManifest(url: string, budget?: Budget): Promise<TutorManifest> {
-  return manifestOf(await download(url, TUTOR_PACKAGE_MAX, budget), url);
+  return manifestOf(await download(url, REPO_MANIFEST_MAX, budget), url);
 }
 
 export type RepoTutor = { folder: string; manifestUrl: string; manifest: TutorManifest };
@@ -114,6 +163,22 @@ export async function discoverRepo(input: string): Promise<RepoDiscovery> {
   }
   if (!tutors.length) throw firstError instanceof TutorRepoError ? firstError : new TutorRepoError("notFound");
   return { source, tutors };
+}
+
+/** Load previews with bounded concurrency (4 at a time), calling `onPreview` as each finishes. */
+export async function loadRepoPreviews(
+  tutors: readonly { manifestUrl: string; manifest: TutorManifest }[],
+  onPreview: (manifestUrl: string, art: string | undefined) => void,
+  concurrency = 4,
+): Promise<void> {
+  let next = 0;
+  const worker = async () => {
+    while (next < tutors.length) {
+      const item = tutors[next++];
+      onPreview(item.manifestUrl, await loadRepoPreview(item.manifestUrl, item.manifest));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, tutors.length) }, () => worker()));
 }
 
 /** Sanitized, contract-checked character SVG for a list preview; undefined when the tutor has none or it fails. */

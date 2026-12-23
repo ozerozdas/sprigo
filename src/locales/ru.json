@@ -1326,6 +1326,10 @@
     "updateAction": "Обновить тьютора",
     "updating": "Загрузка обновления…",
     "updatedToast": "{{name}} обновлён до v{{version}}.",
+    "repoFailedFor": "Не удалось импортировать {{name}}:",
+    "repoNothingSaved": "Пока ничего не сохранено.",
+    "repoSavedPartial": "Уже сохранены: {{names}}.",
+    "repoRetry": "Повторить",
     "add": "Добавить тьютора"
   },
   "biome": {
