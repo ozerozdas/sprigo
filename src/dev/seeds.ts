@@ -15,7 +15,7 @@ export const OPENAI_NO_KEY = { provider: "openai", model: "gpt-4o-mini" } as con
 const BASE_PROFILE = { name: "Dev", color: "#467e39", uiLang: "en", nativeLang: "en", theme: "system" };
 
 const PROGRESS_IDS: ScenarioId[] = ["progress-new", "progress-streak", "progress-level", "progress-achievements", "progress-roll"];
-const DROPS_IDS: ScenarioId[] = ["drops-empty", "drops-off", "drops-rich"];
+const DROPS_IDS: ScenarioId[] = ["drops-empty", "drops-off", "drops-rich", "game-off"];
 const COURSE_IDS: ScenarioId[] = ["course-none", "course-picker", "course-midlesson"];
 const AI_IDS: ScenarioId[] = ["ai-none", "ai-ok", "ai-error", "ai-slow", "ai-nokey"];
 const TTS_IDS: ScenarioId[] = ["tts-nokey", "tts-slow"];
@@ -32,7 +32,7 @@ export async function setSetting(sql: SqlDb, key: string, value: string | null) 
   await sql.execute("INSERT INTO device_settings(key, value) VALUES ($1, $2) ON CONFLICT(key) DO UPDATE SET value = $2", [key, value]);
 }
 
-const baseStats = (patch: Partial<Stats> = {}): Stats => ({ ...NEW_STATS, day: today(), hearts: 5, ...patch });
+const baseStats = (patch: Partial<Stats> = {}): Stats => ({ ...NEW_STATS, gameAsked: true, day: today(), hearts: 5, ...patch });
 
 export async function createProfile(
   sql: SqlDb,
@@ -197,6 +197,10 @@ export async function seedDrops(sql: SqlDb, courses: Course[], id: ScenarioId) {
   }
   if (id === "drops-rich") {
     await baseProfile(sql, courses, { gems: 1000, chests: 3, legendTickets: 2, hearts: 5 });
+    return;
+  }
+  if (id === "game-off") {
+    await baseProfile(sql, courses, { gameOn: false, gameAsked: true, streak: 12, bestStreak: 20, gems: 250, chests: 2, hearts: 5 });
     return;
   }
   throw new Error(`dev seed: unknown drops scenario ${id}`);

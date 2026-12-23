@@ -35,6 +35,83 @@ test("onboarding creates a profile and sets up local AI", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
+test.describe("game elements", () => {
+  test.use({ autoChoice: false });
+
+  test("choosing Plain turns game elements off, keeps progress and is asked once", async ({ page }) => {
+    await onboard(page);
+    const choice = page.getByRole("dialog", { name: "Choose your learning style" });
+    await expect(choice).toBeVisible();
+    await expect(choice.getByRole("radio", { name: /^Playful/ })).toBeChecked();
+    await expect(choice.getByText("You can change this anytime in Settings.")).toBeVisible();
+    await choice.getByRole("radio", { name: /^Plain/ }).click();
+    await expect(choice.getByRole("radio", { name: /^Plain/ })).toBeChecked();
+    await choice.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Learn" }).click();
+    const strip = page.locator(".rail-card .stat-strip");
+    await expect(strip.getByRole("button", { name: /Open your garden/ })).toBeVisible();
+    await expect(strip.getByRole("img", { name: /coins?$/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Leagues" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Shop", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Daily Quests" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /League/ })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Profile", exact: true }).click();
+    await expect(page.getByText("Days of roots", { exact: true })).toBeVisible();
+    await expect(page.getByText("Total XP", { exact: true })).toBeVisible();
+    await expect(page.getByText("Current league", { exact: true })).toHaveCount(0);
+
+    await page.reload(); // not asked for the style again
+    await expect(page.getByRole("dialog", { name: "Choose your learning style" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Shop", exact: true })).toHaveCount(0);
+    await page.locator(".profile-switch").click();
+    await page.getByRole("menuitem", { name: "Settings" }).click();
+    await page.getByRole("tab", { name: "Preferences" }).click();
+    const game = page.getByRole("switch", { name: "Game elements" });
+    const drops = page.getByRole("switch", { name: "Drops" });
+    await expect(game).toHaveAttribute("aria-checked", "false");
+    await expect(drops).toBeDisabled();
+    await game.click();
+    await expect(game).toHaveAttribute("aria-checked", "true");
+    await expect(drops).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Leagues" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Shop", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Learn" }).click();
+    await expect(page.locator(".rail-card .stat-strip").getByRole("img", { name: /coins?$/ })).toBeVisible();
+  });
+
+  test("closing the game style choice keeps the preselected style and asks only once", async ({ page }) => {
+    await onboard(page);
+    const choice = page.getByRole("dialog", { name: "Choose your learning style" });
+    await expect(choice).toBeVisible();
+    await expect(choice.getByRole("radio", { name: /^Playful/ })).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(choice).toBeHidden();
+    await page.reload();
+    await expect(page.getByRole("dialog", { name: "Choose your learning style" })).toBeHidden();
+    await page.getByRole("tab", { name: "Preferences" }).click();
+    await expect(page.getByRole("switch", { name: "Game elements" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("switch", { name: "Drops" })).toBeEnabled();
+  });
+});
+
+test("the drops sheet turns all game elements off", async ({ page }) => {
+  await onboard(page);
+  await page.getByRole("button", { name: "Learn" }).click();
+  await page.locator(".rail-card .stat-strip").getByRole("button", { name: /About drops/ }).click();
+  const sheet = page.locator(".sheet");
+  await sheet.getByRole("button", { name: "Turn off all game elements" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("button", { name: "Leagues" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Shop", exact: true })).toHaveCount(0);
+  await expect(page.locator(".rail-card .stat-strip").getByRole("img", { name: /coins?$/ })).toHaveCount(0);
+  await page.locator(".profile-switch").click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Preferences" }).click();
+  await expect(page.getByRole("switch", { name: "Game elements" })).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("switch", { name: "Drops" })).toBeDisabled();
+});
+
 test("the model picker shows measured guidance", async ({ page }) => {
   await onboard(page);
   await page.getByRole("tab", { name: "AI & voice" }).click();

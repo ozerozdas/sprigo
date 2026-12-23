@@ -1,6 +1,6 @@
 // #225: the character relationship on the roleplay screen — XP ring, level-up toast and the story list.
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/test";
 import { mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => {

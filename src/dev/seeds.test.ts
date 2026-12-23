@@ -38,7 +38,7 @@ const doneIds = async (db: Db, enrollmentId: number) =>
 
 const M2_IDS: ScenarioId[] = [
   "progress-new", "progress-streak", "progress-level", "progress-achievements", "progress-roll",
-  "drops-empty", "drops-off", "drops-rich", "course-none", "course-picker", "course-midlesson",
+  "drops-empty", "drops-off", "drops-rich", "game-off", "course-none", "course-picker", "course-midlesson",
 ];
 const M3_SEED_IDS: ScenarioId[] = [
   "ai-none", "ai-ok", "ai-error", "ai-slow", "ai-nokey", "tts-nokey", "tts-slow", "net-offline", "net-online",
@@ -85,6 +85,8 @@ test("progress-new: fresh profile with no done steps", async () => {
   assert.equal(s.hearts, 5);
   assert.equal(s.streak, 0);
   assert.equal(s.gems, 0);
+  assert.equal(s.gameOn, true);
+  assert.equal(s.gameAsked, true, "dev scenarios skip the one-time game style sheet");
   assert.equal((await doneIds(db, 1)).length, 0);
   assert.equal((await rows(db, "SELECT 1 FROM words")).length, 0);
 });
@@ -178,6 +180,16 @@ test("drops presets", async () => {
   assert.equal(s.chests, 3);
   assert.equal(s.legendTickets, 2);
   assert.equal(s.hearts, 5);
+
+  db = await fresh();
+  await applyScenario(db, [es], "game-off");
+  s = await statsOf(db);
+  assert.equal(s.gameOn, false);
+  assert.equal(s.gameAsked, true);
+  assert.equal(s.heartsOn, true);
+  assert.equal(s.streak, 12);
+  assert.equal(s.chests, 2);
+  assert.equal(s.gems, 250);
 });
 
 test("course presets: no course, picker, mid-lesson", async () => {
