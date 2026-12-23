@@ -68,7 +68,7 @@ Model sizes, hardware and the cloud options are explained in [AI Model Setup](ht
 ## Documentation
 
 - **[Wiki](https://github.com/ozerozdas/sprigo/wiki):** [installation](https://github.com/ozerozdas/sprigo/wiki/Installation), [AI model setup](https://github.com/ozerozdas/sprigo/wiki/AI-Model-Setup), [voice and microphone](https://github.com/ozerozdas/sprigo/wiki/Voice-and-Microphone), [FAQ](https://github.com/ozerozdas/sprigo/wiki/FAQ) and [troubleshooting](https://github.com/ozerozdas/sprigo/wiki/Troubleshooting).
-- **For developers:** [features](docs/FEATURES.md), [architecture](docs/ARCHITECTURE.md), [design decisions](docs/DECISIONS.md), [phone companion](docs/MOBILE.md), [release flow](docs/RELEASE.md) and [browser dev states](docs/DEV_STATES.md).
+- **For developers:** [features](docs/FEATURES.md), [architecture](docs/ARCHITECTURE.md), [design decisions](docs/DECISIONS.md), [phone companion](docs/MOBILE.md), [release flow](docs/RELEASE.md), [browser dev states](docs/DEV_STATES.md) and the [animated tutor format](docs/TUTOR_SPEC.md).
 
 ## Community
 
