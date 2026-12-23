@@ -111,9 +111,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const sheetClose = useRef<(() => void) | null>(null);
   const openSheet = useCallback((n: ReactNode, onClose?: () => void) => {
     const prev = sheetClose.current;
+    sheetClose.current = null;
+    prev?.();
     sheetClose.current = onClose ?? null;
     setSheet(n);
-    if (prev && prev !== onClose) prev();
   }, []);
   const closeSheet = useCallback(() => {
     const cb = sheetClose.current;

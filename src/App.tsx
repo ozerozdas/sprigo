@@ -255,7 +255,7 @@ export default function App() {
   const launchCheck = useRef<Promise<void>>(Promise.resolve());
   const launchSettled = useRef(true);
   const sheetOpen = useRef(false);
-  sheetOpen.current = !!sheet;
+  useEffect(() => { sheetOpen.current = !!sheet; }, [sheet]);
   const activeProfile = useRef(profile?.id); // async work checks this before writing to the profile
   useEffect(() => { activeProfile.current = profile?.id; }, [profile?.id]);
   useEffect(() => {
