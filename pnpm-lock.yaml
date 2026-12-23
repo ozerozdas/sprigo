@@ -71,6 +71,9 @@ importers:
       ai:
         specifier: ^7.1.0
         version: 7.1.1(zod@4.6.7)
+      dompurify:
+        specifier: ^3.5.2
+        version: 3.5.2
       i18next:
         specifier: ^27.2.11
         version: 27.2.11(typescript@6.0.3)
@@ -640,6 +643,9 @@ packages:
   '@types/sql.js@1.16.1':
     resolution: {integrity: sha512-HiSyYuJLkt+CINX+0wSLVgmwhLfwJQY8h9sxwJjb42E9/Vj1ssrdmn4BZRIqJEZPXWizy3YtUoiNsZysduBlzA==}
 
+  '@types/trusted-types@2.0.7':
+    resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
+
   '@vercel/oidc@3.2.0':
     resolution: {integrity: sha512-UycprH3T6n3jH0k44NHMa7pnFHGu/N05MjojYr+Mc6I7obkoLIJujSWwin1pCvdy/eOxrI/l3uDLQsmcrOb4ug==}
     engines: {node: '>= 20'}
@@ -694,6 +700,9 @@ packages:
 
   detect-node@2.1.0:
     resolution: {integrity: sha512-T0NIuQpnTvFDATNuHN5roPwSBG83rFsuO+MXXH9/3N1eFbn4wcPjttvjMLEPWJ0RGUYgQE7cGgS3tNxbqCGM7g==}
+
+  dompurify@3.5.2:
+    resolution: {integrity: sha512-RvrJuC66vrhoj+qX7KJCM8b4831WYkav0NakRZhnAT283CIBYTfl87wAkqO6r9OPKJDoaNcMexNQRIDW94azOg==}
 
   es-define-property@1.0.1:
     resolution: {integrity: sha512-e3nRfgfUZ4rNGL232gUgX06QNyyez04KdjFrF+LTRoOXmrOgFKDg4BCdsjW8EnT69eqdYGmRpJwiPVYNrCaW3g==}
@@ -1447,6 +1456,9 @@ snapshots:
       '@types/emscripten': 1.41.6
       '@types/node': 26.6.3
 
+  '@types/trusted-types@2.0.7':
+    optional: true
+
   '@vercel/oidc@3.2.0': {}
 
   '@vitejs/plugin-react@6.3.1(vite@8.4.1(@types/node@26.6.3)(yaml@2.9.1))':
@@ -1484,6 +1496,10 @@ snapshots:
   detect-libc@2.1.2: {}
 
   detect-node@2.1.0: {}
+
+  dompurify@3.5.2:
+    optionalDependencies:
+      '@types/trusted-types': 2.0.7
 
   es-define-property@1.0.1: {}
 
