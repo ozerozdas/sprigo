@@ -444,7 +444,12 @@ the app still performs the full XML parse, DOMPurify sanitization and contract c
   CDN, wasm allowed (`'wasm-unsafe-eval'`), bundled ORT/sql.js binaries, inline styles for React and SVG art
   (`dangerousDisableAssetCspModification: ["style-src"]` keeps Tauri's nonce from voiding `'unsafe-inline'`), and
   `connect-src` limited to the app, Tauri IPC and Hugging Face model/voice hosts (`huggingface.co`,
-  `*.huggingface.co`, `*.hf.co`). Dev via the Vite `devUrl` has no CSP (Tauri injects it only into built assets and
+  `*.huggingface.co`, `*.hf.co`). The `*.hf.co` wildcard stays because model and voice file downloads redirect to
+  region- and backend-variable Hugging Face CDN hosts: a current HEAD of the Kokoro model and the Piper voices
+  redirects `huggingface.co` to `us.aws.cdn.hf.co`, while Hub's documented endpoint list also includes
+  `cdn-lfs-us-1.hf.co`, `cdn-lfs-eu-1.hf.co`, `us.gcp.cdn.hf.co`, `transfer.xethub.hf.co` and EU Xet hosts
+  (`huggingface.co/.well-known/meta.json`); pinning only the observed host would break in other regions or after
+  backend changes. Dev via the Vite `devUrl` has no CSP (Tauri injects it only into built assets and
   dev needs inline scripts/HMR); `e2e/csp.spec.ts` covers the production policy. SVG sanitization, the Shadow DOM and
   the locked host box remain the renderer boundary.
 - Private repositories, tokens, git scanning/submodules, redirects and cross-origin asset hosts are intentionally not
