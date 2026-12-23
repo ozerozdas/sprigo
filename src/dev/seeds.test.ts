@@ -180,10 +180,12 @@ test("drops presets", async () => {
   assert.equal(s.chests, 3);
   assert.equal(s.legendTickets, 2);
   assert.equal(s.hearts, 5);
+});
 
-  db = await fresh();
+test("game presets", async () => {
+  const db = await fresh();
   await applyScenario(db, [es], "game-off");
-  s = await statsOf(db);
+  const s = await statsOf(db);
   assert.equal(s.gameOn, false);
   assert.equal(s.gameAsked, true);
   assert.equal(s.heartsOn, true);

@@ -135,7 +135,7 @@ Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - All · everything but hearts (a penalty may make little sense in a local app) · XP + streak only
 - Decision: XP + streak + daily goal; hearts as an optional setting
 - **1.21:** game elements are optional and hidden, not deleted: the master switch hides coins, drops, baskets, leagues, the shop and Mastery; shop effects (freeze, double XP) are disabled when off; XP, streak and daily quests stay. Drops keep their own sub-switch under it, disabled while game elements are off.
-- **1.21 details:** the Year in Review keeps league rows as a past recap even while game elements are off; the Double XP timer keeps running while off and is not extended (it is simply ignored); the streak freeze is kept but not consumed while off, so the streak breaks normally.
+- **1.21 details:** the Year in Review keeps league rows as a past recap even while game elements are off; the Double XP timer keeps running while off and is not extended (it is simply ignored); the streak freeze is kept but not consumed while off, so the streak breaks normally. The one-time style choice opens once per profile; dismissing it without confirming keeps the current selection (the preselected style if the learner changed nothing, otherwise what they picked).
 
 **E3. Locking**
 - Sequential (the next step opens when the previous one is done) · free · sequential + a skip test
