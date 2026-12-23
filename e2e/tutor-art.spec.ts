@@ -53,6 +53,8 @@ test("sanitizeSvg strips scripts, events, foreignObject, external refs and CSS i
     expect(out.cleanEvil).not.toMatch(bad);
   }
   expect(out.cleanEvil).toContain("<svg");
+  expect(out.cleanEvil).not.toMatch(/<a[\s>]/i);
+  expect(out.cleanEvil).toContain("<rect");
 
   expect(out.assets.ok).toBe(true);
   if (out.assets.ok) {
@@ -85,4 +87,76 @@ test("svgContractProblem enforces the character and scene contract", async ({ pa
   expect(r.xml).toMatch(/valid SVG XML/);
   expect(r.sceneOk).toBeNull();
   expect(r.sceneNoBox).toMatch(/viewBox/);
+});
+
+test("malicious SVG CSS cannot fetch, hide imports or restyle the host in a Shadow DOM", async ({ page }) => {
+  const external: string[] = [];
+  await page.route("**/*", (route) => {
+    const url = route.request().url();
+    if (/^(http:\/\/127\.0\.0\.1:1420|http:\/\/localhost:1420|data:|blob:|about:)/.test(url)) return route.continue();
+    external.push(url);
+    return route.abort();
+  });
+  await page.goto("/");
+  const r = await page.evaluate(async () => {
+    const m = await import("/src/tutorArt.ts");
+    const { SCOPED_CSS } = await import("/src/face/SvgTutor.tsx");
+    const bs = String.fromCharCode(92);
+    const evil = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+      <style>
+        @${bs}69 mport "https://evil.example/a.css";
+        @im${bs}70 ort url("https://evil.example/b.css");
+        @${bs}000069mport "https://evil.example/c.css";
+        @font-face { font-family: X; src: url("https://evil.example/f.woff2"); }
+        .a { background-image: image-set("https://evil.example/i.png" 1x); }
+        .b { background: -webkit-image-set("//evil.example/j.png" 1x); }
+        .c { fill: red; }
+        :host { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 9999 !important; opacity: 0 !important; visibility: hidden !important; transform: scale(2) !important; }
+        :host([data-state="talking"]) { position: fixed !important; }
+        :host([data-state="talking"]) .face { fill: red; }
+      </style>
+      <g data-mouth-frame="0"/><g data-mouth-frame="1"/><g data-mouth-frame="2"/>
+      <g data-when="talking" class="face"><circle cx="100" cy="100" r="50"/></g>
+    </svg>`;
+    const clean = m.sanitizeSvg(evil, "character");
+    const wrapper = document.createElement("div");
+    wrapper.style.cssText = "width: 100px; height: 100px; position: relative;";
+    const host = document.createElement("span");
+    host.className = "face-svg";
+    wrapper.appendChild(host);
+    document.body.appendChild(wrapper);
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = clean;
+    const style = document.createElement("style");
+    style.textContent = SCOPED_CSS;
+    root.appendChild(style);
+    host.setAttribute("data-state", "talking");
+    const cs = getComputedStyle(host);
+    const out = {
+      clean,
+      position: cs.position, width: cs.width, height: cs.height, zIndex: cs.zIndex, opacity: cs.opacity,
+      visibility: cs.visibility, transform: cs.transform, overflow: cs.overflow, marginTop: cs.marginTop,
+      childFill: getComputedStyle(root.querySelector(".face")!).fill,
+    };
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    wrapper.remove();
+    return out;
+  });
+  await page.waitForTimeout(200);
+  expect(external, "no external CSS or image request is made").toEqual([]);
+  expect(r.clean).not.toMatch(/evil\.example|image-set|font-face|position\s*:\s*fixed/i);
+  expect(r.clean).not.toContain("\\");
+  expect(r.clean).toContain(':host([data-state="talking"]) .face{fill: red}');
+  expect(r.clean).not.toMatch(/:host\s*\{|:host\([^)]*\)\s*\{/);
+  expect(r.position).toBe("relative");
+  expect(r.width).toBe("100px");
+  expect(r.height).toBe("100px");
+  expect(r.zIndex).toBe("auto");
+  expect(r.opacity).toBe("1");
+  expect(r.visibility).toBe("visible");
+  expect(r.transform).toBe("none");
+  expect(r.overflow).toBe("hidden");
+  expect(r.marginTop).toBe("0px");
+  // The allowed descendant selector still applies inside the shadow root.
+  expect(r.childFill).toBe("rgb(255, 0, 0)");
 });

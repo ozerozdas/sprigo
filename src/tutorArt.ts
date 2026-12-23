@@ -62,22 +62,330 @@ export function amplitudeToMouth(open: number, maxFrame: MouthFrame = 3): MouthF
   return Math.min(frame, maxFrame) as MouthFrame;
 }
 
-/** Drop external CSS references: `@import` rules, any `url()` that is not a same-document `#id`, and script bindings. */
-export function sanitizeCss(css: string): string {
-  return css
-    .replace(/@import\b[^;]*(?:;|$)/gi, "")
-    .replace(/expression\s*\([^)]*\)/gi, "none")
-    .replace(/(?:behavior|-moz-binding)\s*:[^;}]*(?:;|(?=}))?/gi, "")
-    .replace(/url\(\s*([^)]*)\)/gi, (match, inner: string) => {
-      const value = inner.trim().replace(/^(['"])(.*)\1$/, "$2");
-      return value.startsWith("#") ? match : "none";
-    });
+// ---- CSS sanitizer: parse the normalized CSS the browser will see, not the escaped text an author wrote ----
+
+const isCssHex = (ch: string | undefined) => !!ch && /[0-9a-f]/i.test(ch);
+
+/** Remove CSS comments outside strings, so an `@import` split by a comment is still seen as one at-rule. */
+function stripCssComments(css: string): string {
+  let out = "", i = 0;
+  while (i < css.length) {
+    const ch = css[i];
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      out += ch; i++;
+      while (i < css.length) {
+        const c = css[i];
+        out += c; i++;
+        if (c === "\\" && i < css.length) { out += css[i]; i++; continue; }
+        if (c === quote || c === "\n" || c === "\r") break;
+      }
+      continue;
+    }
+    if (ch === "/" && css[i + 1] === "*") {
+      const end = css.indexOf("*/", i + 2);
+      i = end < 0 ? css.length : end + 2;
+      out += " ";
+      continue;
+    }
+    out += ch; i++;
+  }
+  return out;
 }
 
-const FORBID_TAGS = ["script", "foreignObject", "iframe", "object", "embed", "audio", "video", "link", "meta", "base", "form", "input", "button", "textarea"];
+/** Decode CSS escapes (hex `\XXXXXX ` and single-char `\c`); quotes/backslashes/control chars decoded outside
+ *  strings become spaces, so normalized output carries no backslash escapes and cannot break its own strings. */
+function decodeCssEscapes(css: string): string {
+  let out = "";
+  for (let i = 0; i < css.length; i++) {
+    const ch = css[i];
+    if (ch !== "\\") { out += ch; continue; }
+    const next = css[i + 1];
+    if (next === undefined) break;
+    if (next === "\n" || next === "\f") { i++; continue; }
+    if (next === "\r") { i++; if (css[i + 1] === "\n") i++; continue; }
+    let j = i + 1, cp: number;
+    if (isCssHex(css[j])) {
+      let hex = "";
+      while (hex.length < 6 && j < css.length && isCssHex(css[j])) { hex += css[j]; j++; }
+      cp = parseInt(hex, 16);
+      if (j < css.length && /[ \t\r\n\f]/.test(css[j])) {
+        if (css[j] === "\r" && css[j + 1] === "\n") j += 2; else j++;
+      }
+    } else {
+      cp = css.charCodeAt(j);
+      j++;
+    }
+    i = j - 1;
+    if (cp === 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) cp = 0xfffd;
+    const decoded = String.fromCodePoint(cp);
+    out += /["'\\\u0000-\u001f\u007f]/.test(decoded) ? " " : decoded;
+  }
+  return out;
+}
+
+function skipCssString(css: string, i: number): number {
+  const quote = css[i];
+  i++;
+  while (i < css.length) {
+    if (css[i] === quote) return i + 1;
+    if (css[i] === "\n" || css[i] === "\r") return i;
+    i++;
+  }
+  return i;
+}
+
+function findMatchingBrace(css: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < css.length; i++) {
+    const ch = css[i];
+    if (ch === '"' || ch === "'") { i = skipCssString(css, i) - 1; continue; }
+    if (ch === "{") depth++;
+    else if (ch === "}") { depth--; if (depth === 0) return i; }
+  }
+  return css.length;
+}
+
+function findRuleBoundary(css: string, from: number): { at: number; ch: "{" | ";" | "" } {
+  let paren = 0, bracket = 0;
+  for (let i = from; i < css.length; i++) {
+    const ch = css[i];
+    if (ch === '"' || ch === "'") { i = skipCssString(css, i) - 1; continue; }
+    if (ch === "(") paren++;
+    else if (ch === ")") paren = Math.max(0, paren - 1);
+    else if (ch === "[") bracket++;
+    else if (ch === "]") bracket = Math.max(0, bracket - 1);
+    else if (paren === 0 && bracket === 0) {
+      if (ch === "{") return { at: i, ch: "{" };
+      if (ch === ";") return { at: i, ch: ";" };
+      if (ch === "}") return { at: i, ch: "" };
+    }
+  }
+  return { at: css.length, ch: "" };
+}
+
+function splitTopLevel(s: string, delim: string): string[] {
+  const out: string[] = [];
+  let start = 0, paren = 0, bracket = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '"' || ch === "'") { i = skipCssString(s, i) - 1; continue; }
+    if (ch === "(") paren++;
+    else if (ch === ")") paren = Math.max(0, paren - 1);
+    else if (ch === "[") bracket++;
+    else if (ch === "]") bracket = Math.max(0, bracket - 1);
+    else if (ch === delim && paren === 0 && bracket === 0) { out.push(s.slice(start, i)); start = i + 1; }
+  }
+  out.push(s.slice(start));
+  return out;
+}
+
+function splitDeclaration(decl: string): [string, string] | null {
+  let paren = 0, bracket = 0;
+  for (let i = 0; i < decl.length; i++) {
+    const ch = decl[i];
+    if (ch === '"' || ch === "'") { i = skipCssString(decl, i) - 1; continue; }
+    if (ch === "(") paren++;
+    else if (ch === ")") paren = Math.max(0, paren - 1);
+    else if (ch === "[") bracket++;
+    else if (ch === "]") bracket = Math.max(0, bracket - 1);
+    else if (ch === ":" && paren === 0 && bracket === 0) return [decl.slice(0, i).trim(), decl.slice(i + 1).trim()];
+  }
+  return null;
+}
+
+function stringLiterals(value: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    if (ch !== '"' && ch !== "'") continue;
+    const end = skipCssString(value, i);
+    const closed = end > i + 1 && value[end - 1] === ch;
+    out.push(value.slice(i + 1, closed ? end - 1 : end));
+    i = end - 1;
+  }
+  return out;
+}
+
+/** Quoted strings that look like a URL, scheme or `url()` call (a bare string can hide a fetch in image-set etc.). */
+function externalString(s: string): boolean {
+  const t = s.trim();
+  if (!t) return false;
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(t) || t.includes("://")) return true;
+  return /(?:url|image-set|cross-fade|image|src)\s*\(/i.test(t);
+}
+
+function urlsAreInternal(value: string): boolean {
+  const re = /url\s*\(/gi;
+  for (let m; (m = re.exec(value)); ) {
+    let i = m.index + m[0].length;
+    while (i < value.length && /\s/.test(value[i])) i++;
+    const quote = value[i] === '"' || value[i] === "'" ? value[i] : "";
+    if (quote) i++;
+    let inner = "";
+    if (quote) {
+      while (i < value.length && value[i] !== quote) { inner += value[i]; i++; }
+      if (value[i] !== quote) return false;
+      i++;
+      while (i < value.length && /\s/.test(value[i])) i++;
+      if (value[i] !== ")") return false;
+    } else {
+      while (i < value.length && value[i] !== ")") { inner += value[i]; i++; }
+      if (i >= value.length) return false;
+    }
+    if (!/^#[A-Za-z0-9_-]+$/.test(inner.trim())) return false;
+    re.lastIndex = i + 1;
+  }
+  return true;
+}
+
+/** One declaration with comments/escapes already normalized: drop anything that can fetch, bind script or escape. */
+function sanitizeDeclaration(raw: string): string | null {
+  const decl = raw.trim();
+  if (!decl || /[{}]/.test(decl)) return null;
+  const kv = splitDeclaration(decl);
+  if (!kv) return null;
+  const [prop, value] = kv;
+  if (!prop || !value) return null;
+  if (!/^(?:--[A-Za-z0-9_-]+|-{0,2}[A-Za-z_][A-Za-z0-9_-]*)$/.test(prop)) return null;
+  const name = prop.toLowerCase();
+  if (name === "behavior" || name === "-moz-binding") return null;
+  if (/\bexpression\s*\(/i.test(value)) return null;
+  if (/(?:image-set|image|src|cross-fade)\s*\(/i.test(value)) return null;
+  if (!urlsAreInternal(value)) return null;
+  if (stringLiterals(value).some(externalString)) return null;
+  return `${prop}: ${value}`;
+}
+
+function sanitizeDeclarationList(block: string): string {
+  return splitTopLevel(block, ";")
+    .map(sanitizeDeclaration)
+    .filter((d): d is string => !!d)
+    .join("; ");
+}
+
+function preludeHasExternal(prelude: string): boolean {
+  return /(?:url|image-set|image|src|cross-fade)\s*\(/i.test(prelude) || stringLiterals(prelude).some(externalString);
+}
+
+/** Only descendant selectors may target the host (`:host([data-state=talking]) .x`); a bare `:host`/`:host(...)`
+ *  would restyle the app's host element, so such a rule is dropped. */
+function hostSelectorAllowed(selector: string): boolean {
+  const s = selector.trim();
+  const host = /^:host(?:-context)?(?![\w-])/i.exec(s);
+  if (!host) return true;
+  let i = host[0].length;
+  if (s[i] === "(") {
+    let depth = 0;
+    for (; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === '"' || ch === "'") { i = skipCssString(s, i) - 1; continue; }
+      if (ch === "(") depth++;
+      else if (ch === ")") { depth--; if (depth === 0) { i++; break; } }
+    }
+  }
+  const rest = s.slice(i).trimStart();
+  if (!rest) return false;
+  if (/^[>+~]/.test(rest)) return true;
+  return /\s/.test(s[i] ?? ""); // a descendant combinator (whitespace) before the next compound selector
+}
+
+function sanitizeSelector(prelude: string): string | null {
+  const selectors = splitTopLevel(prelude, ",").map((s) => s.trim());
+  if (!selectors.length || selectors.some((s) => !s || !hostSelectorAllowed(s))) return null;
+  if (selectors.some((s) => preludeHasExternal(s))) return null;
+  return selectors.join(", ");
+}
+
+const ALLOWED_KEYFRAMES = /^(?:from|to|\d+(?:\.\d+)?%)$/i;
+const ALLOWED_AT_RULES = new Set(["media", "supports", "keyframes", "-webkit-keyframes"]);
+
+function sanitizeKeyframes(block: string): string {
+  let out = "", i = 0;
+  while (i < block.length) {
+    while (i < block.length && /\s/.test(block[i])) i++;
+    if (i >= block.length) break;
+    const boundary = findRuleBoundary(block, i);
+    if (boundary.ch !== "{") { i = boundary.at + 1; continue; }
+    const selectors = splitTopLevel(block.slice(i, boundary.at), ",").map((s) => s.trim());
+    const close = findMatchingBrace(block, boundary.at);
+    const body = block.slice(boundary.at + 1, close);
+    i = close >= block.length ? block.length : close + 1;
+    if (!selectors.length || selectors.some((s) => !ALLOWED_KEYFRAMES.test(s)) || /[{}]/.test(body)) continue;
+    const decls = sanitizeDeclarationList(body);
+    if (decls) out += `${selectors.join(", ")}{${decls}}`;
+  }
+  return out;
+}
+
+function sanitizeSheet(css: string): string {
+  let out = "", i = 0;
+  while (i < css.length) {
+    while (i < css.length && /\s/.test(css[i])) i++;
+    if (i >= css.length) break;
+    if (css[i] === ";" || css[i] === "}") { i++; continue; }
+    if (css[i] === "@") {
+      const nameMatch = /^@([A-Za-z-]+)/.exec(css.slice(i));
+      const boundary = findRuleBoundary(css, i + 1);
+      if (!nameMatch) {
+        i = boundary.ch === "{" ? findMatchingBrace(css, boundary.at) + 1 : boundary.at + 1;
+        continue;
+      }
+      const name = nameMatch[1].toLowerCase();
+      if (!ALLOWED_AT_RULES.has(name)) {
+        if (boundary.ch === "{") {
+          const close = findMatchingBrace(css, boundary.at);
+          i = close >= css.length ? css.length : close + 1;
+        } else i = boundary.ch === ";" ? boundary.at + 1 : css.length;
+        continue;
+      }
+      if (boundary.ch !== "{") { i = boundary.ch === ";" ? boundary.at + 1 : css.length; continue; }
+      const prelude = css.slice(i + nameMatch[0].length, boundary.at).trim();
+      const close = findMatchingBrace(css, boundary.at);
+      const block = css.slice(boundary.at + 1, close);
+      i = close >= css.length ? css.length : close + 1;
+      if (preludeHasExternal(prelude)) continue;
+      if (name === "keyframes" || name === "-webkit-keyframes") {
+        const body = sanitizeKeyframes(block);
+        if (body) out += `@${name} ${prelude}{${body}}`;
+      } else {
+        const body = sanitizeSheet(block);
+        if (body) out += `@${name} ${prelude}{${body}}`;
+      }
+      continue;
+    }
+    const boundary = findRuleBoundary(css, i);
+    if (boundary.ch !== "{") { i = boundary.at + 1; continue; }
+    const selector = sanitizeSelector(css.slice(i, boundary.at));
+    const close = findMatchingBrace(css, boundary.at);
+    const body = css.slice(boundary.at + 1, close);
+    i = close >= css.length ? css.length : close + 1;
+    if (!selector || /[{}]/.test(body)) continue;
+    const decls = sanitizeDeclarationList(body);
+    if (decls) out += `${selector}{${decls}}`;
+  }
+  return out;
+}
+
+/** Sanitize a stylesheet (the text of an SVG `<style>`): comments stripped, CSS escapes decoded, then only rules
+ *  with allowed at-rules, safe selectors and declarations without external references survive; no backslashes remain. */
+export function sanitizeCss(css: string): string {
+  return sanitizeSheet(decodeCssEscapes(stripCssComments(css)));
+}
+
+/** Sanitize a `style` attribute's declaration list with the same normalization and allowlist as stylesheet bodies. */
+export function sanitizeCssDeclarations(css: string): string {
+  const normalized = decodeCssEscapes(stripCssComments(css));
+  if (/[{}]/.test(normalized)) return "";
+  return sanitizeDeclarationList(normalized);
+}
+
+const FORBID_TAGS = ["script", "foreignObject", "iframe", "object", "embed", "audio", "video", "link", "meta", "base", "form", "input", "button", "textarea", "a"];
 
 /** Sanitize SVG markup with DOMPurify's SVG profile and an explicit hook allowlist: no scripts, events, external
- *  hrefs, foreignObject, CSS imports or external url(). Returns an empty string when the input is over `max`. */
+ *  hrefs, foreignObject, links, CSS imports or external url()/image-set/string URLs. DOMPurify's SVG allowlist removes
+ *  xlink:href and src; the hook additionally refuses any href that does not point inside this document (`#id`).
+ *  Returns an empty string when the input is over `max`. */
 export function sanitizeSvg(text: string, kind: SvgKind): string {
   const max = kind === "character" ? CHARACTER_SVG_MAX : SCENE_SVG_MAX;
   if (bytesOf(text) > max || !DOMPurify.isSupported) return "";
@@ -88,7 +396,7 @@ export function sanitizeSvg(text: string, kind: SvgKind): string {
       if (!data.attrValue.trim().startsWith("#")) data.keepAttr = false;
       return;
     }
-    if (name === "style") data.attrValue = sanitizeCss(data.attrValue);
+    if (name === "style") data.attrValue = sanitizeCssDeclarations(data.attrValue);
   };
   const elementHook = (node: Node) => {
     if (node.nodeName.toLowerCase() === "style" && node.textContent) node.textContent = sanitizeCss(node.textContent);

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHARACTER_SVG_MAX, SCENE_SVG_MAX, amplitudeToMouth, decodeSvgDataUrl, isSvgDataUrl, sanitizeCss, svgDataUrl, svgDataUrlProblem } from "./tutorArt.ts";
+import { CHARACTER_SVG_MAX, SCENE_SVG_MAX, amplitudeToMouth, decodeSvgDataUrl, isSvgDataUrl, sanitizeCss, sanitizeCssDeclarations, svgDataUrl, svgDataUrlProblem } from "./tutorArt.ts";
 
 test("mouth amplitude maps to frames 0..3 and clamps to the frames the SVG has", () => {
   assert.equal(amplitudeToMouth(0), 0);
@@ -37,7 +37,7 @@ test("a format 2 SVG data URL is checked by mime, base64 and decoded size", () =
   assert.match(svgDataUrlProblem(svgDataUrl(`<svg>${"x".repeat(SCENE_SVG_MAX)}</svg>`), SCENE_SVG_MAX)!, /is larger than 512 KB/);
 });
 
-test("CSS sanitizer keeps internal #id references and drops imports and external urls", () => {
+test("CSS sanitizer keeps internal #id references and drops external urls and script bindings", () => {
   const css = `@import url("https://evil.example/a.css");
 .face { fill: url(#grad); background: url(https://evil.example/bg.png); }
 .mask { mask: url('#mask'); clip: url("#clip"); }
@@ -47,8 +47,80 @@ test("CSS sanitizer keeps internal #id references and drops imports and external
   assert.ok(!/https?:/i.test(clean), clean);
   assert.ok(!/expression\s*\(/i.test(clean), clean);
   assert.ok(!/behavior\s*:/i.test(clean), clean);
+  assert.ok(!/background/.test(clean), "a declaration with an external url() is dropped whole");
   assert.ok(clean.includes("url(#grad)"), clean);
   assert.ok(clean.includes("url('#mask')"), clean);
   assert.ok(clean.includes('url("#clip")'), clean);
-  assert.ok(clean.includes("none"), "external url() is replaced with none");
+});
+
+test("CSS escapes and comments cannot hide @import or at-rules; only media, supports and keyframes survive", () => {
+  const css = `/* leading */
+  @\\69 mport "https://evil.example/a.css";
+  @im\\70 ort url("https://evil.example/b.css");
+  @\\000069mport "https://evil.example/c.css";
+  @\\69mport "https://evil.example/d.css";
+  @im/* x */port "https://evil.example/e.css";
+  @namespace svg url(http://www.w3.org/2000/svg);
+  @font-face { font-family: "Evil"; src: url("https://evil.example/f.woff2"); }
+  @charset "utf-8";
+  @media (prefers-reduced-motion: reduce) { .a { fill: url(#grad); } }
+  @supports (display: grid) { .b { fill: red; } }
+  @keyframes spin { from { opacity: 0; } to { opacity: 1; } }
+  @-webkit-keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+  @container (min-width: 1px) { .c { fill: blue; } }`;
+  const clean = sanitizeCss(css);
+  assert.ok(!/\\/.test(clean), `no backslash escapes remain: ${clean}`);
+  assert.ok(!/import|namespace|font-face|charset|container|evil\.example|https?:/i.test(clean), clean);
+  assert.ok(clean.includes("@media (prefers-reduced-motion: reduce){.a{fill: url(#grad)}}"), clean);
+  assert.ok(clean.includes("@supports (display: grid){.b{fill: red}}"), clean);
+  assert.ok(clean.includes("@keyframes spin{from{opacity: 0}to{opacity: 1}}"), clean);
+  assert.ok(clean.includes("@-webkit-keyframes pulse{0%, 100%{opacity: 1}50%{opacity: .5}}"), clean);
+  assert.ok(clean.includes(".a{fill: url(#grad)}"), clean);
+});
+
+test("bare :host rules are dropped; descendant :host(state) rules stay", () => {
+  const css = `:host { position: fixed !important; inset: 0; width: 100vw; height: 100vh; z-index: 9999; }
+  :host([data-state="talking"]) { position: fixed !important; }
+  :host(.x):hover { opacity: 0; }
+  :host([data-state="talking"]) .face { fill: red; }
+  :host([data-mouth="0"]) [data-mouth-frame="0"] { opacity: 1; }
+  .plain { fill: blue; }`;
+  const clean = sanitizeCss(css);
+  assert.ok(!/position\s*:\s*fixed/i.test(clean), clean);
+  assert.ok(!/:host\s*\{/.test(clean), clean);
+  assert.ok(!/:host\([^)]*\)\s*(?::[^{]*)?\{/.test(clean), clean);
+  assert.ok(clean.includes(':host([data-state="talking"]) .face{fill: red}'), clean);
+  assert.ok(clean.includes(':host([data-mouth="0"]) [data-mouth-frame="0"]{opacity: 1}'), clean);
+  assert.ok(clean.includes(".plain{fill: blue}"), clean);
+});
+
+test("bare-string, image-set, cross-fade, image, src and quoted URL declarations are dropped", () => {
+  const css = `.a { background-image: image-set("https://evil.example/a.png" 1x); fill: url(#grad); }
+  .b { background-image: -webkit-image-set("//evil.example/b.png" 1x); }
+  .c { background: cross-fade(url(https://evil.example/c.png), url(#grad)); }
+  .d { background: image("https://evil.example/d.png"); }
+  .e { src("https://evil.example/e.png"); }
+  .f { background: url(//evil.example/f.png); }
+  .g { content: "https://evil.example/g"; }
+  .h { content: "//evil.example/h"; }
+  .i { content: "url(https://evil.example/i.png)"; }
+  .j { fill: red; --safe: url(#grad); }
+  .k { fill: red; background: linear-gradient(red, blue); }`;
+  const clean = sanitizeCss(css);
+  for (const bad of ["evil.example", "image-set", "cross-fade", "image(", "src(", "//"]) assert.ok(!clean.includes(bad), `${bad}: ${clean}`);
+  assert.ok(clean.includes(".a{fill: url(#grad)}"), clean);
+  assert.ok(clean.includes(".j{fill: red; --safe: url(#grad)}"), clean);
+  assert.ok(clean.includes(".k{fill: red; background: linear-gradient(red, blue)}"), clean);
+});
+
+test("sanitizeCssDeclarations sanitizes a style attribute with the same allowlist", () => {
+  const clean = sanitizeCssDeclarations(`fill: red; background: image-set("https://evil.example/a.png" 1x); mask: url(#m); content: "//evil"; stroke: url('#s')`);
+  assert.equal(clean, "fill: red; mask: url(#m); stroke: url('#s')");
+  assert.equal(sanitizeCssDeclarations("fill: expression(alert(1)); color: red"), "color: red");
+  assert.equal(sanitizeCssDeclarations("color: red; } body { display: none"), "");
+});
+
+test("decoded CSS escapes normalize identifiers instead of leaving backslashes", () => {
+  const clean = sanitizeCss(`.f\\69 ll { fill: url(#grad); }`);
+  assert.equal(clean, ".fill{fill: url(#grad)}");
 });
