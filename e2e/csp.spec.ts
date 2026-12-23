@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./fixtures/test";
 import { mockOllama } from "./mockAi";
 
-type Conf = { app: { security: { csp: string; devCsp?: string } } };
+type Conf = { app: { security: { csp: string } } };
 const { csp } = (JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8")) as Conf).app.security;
 
 /** Parses `directive sources; …` into a map, so the test can extend a directive without string surgery. */
@@ -32,7 +32,7 @@ function devPolicy(html: string): string {
   return serialize(map);
 }
 
-type Violation = { directive: string; blocked: string };
+type Violation = { directive: string; blocked: string; source: string; sample: string };
 const violations = (page: Page) => page.evaluate(() => (window as unknown as { __cspViolations: Violation[] }).__cspViolations);
 
 test.beforeEach(async ({ page }) => {
@@ -41,7 +41,7 @@ test.beforeEach(async ({ page }) => {
     const list: Violation[] = [];
     (window as unknown as { __cspViolations: Violation[] }).__cspViolations = list;
     document.addEventListener("securitypolicyviolation", (e) => {
-      list.push({ directive: e.violatedDirective, blocked: e.blockedURI });
+      list.push({ directive: e.violatedDirective, blocked: e.blockedURI, source: e.sourceFile, sample: e.sample });
     });
   });
 });
@@ -61,6 +61,12 @@ test("the app boots under the desktop CSP; disallowed connections and scripts ar
 
   // The policy is on the page; an inline script is still blocked (no unsafe-inline in production).
   expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').count()).toBe(1);
+  const boot = await violations(page);
+  // Only zod 4's allowsEval() probe (`new Function("")` in a try/catch, source in Vite deps) may fire on boot.
+  const zodProbe = (v: Violation) => v.blocked === "eval" && /\/node_modules\/\.vite\/deps\/schemas-[^/]+\.js$/.test(v.source);
+  expect(boot.filter((v) => !zodProbe(v))).toEqual([]);
+  const before = boot.length;
+
   expect(await page.evaluate(() => new Promise((resolve) => {
     const s = document.createElement("script");
     s.textContent = "window.__cspInline = 1";
@@ -73,14 +79,26 @@ test("the app boots under the desktop CSP; disallowed connections and scripts ar
     w.onerror = () => resolve("error");
   }))).toBe("ok");
 
-  // Same-origin fetch works; an unlisted host is rejected before any request leaves the page.
+  // Same-origin fetch works; an unlisted host is rejected before any request leaves the page. A cross-origin
+  // script is blocked too (script-src-elem).
   expect(await page.evaluate(async () => (await fetch("/")).ok)).toBe(true);
   expect(await page.evaluate(async () => {
     try { await fetch("https://evil.example/csp-probe"); return "allowed"; } catch { return "blocked"; }
   })).toBe("blocked");
-  await expect.poll(async () => (await violations(page)).some((v) => v.blocked.includes("evil.example"))).toBe(true);
-  const list = await violations(page);
-  // The app and its wasm (sql.js on open) must not have tripped anything else. The `eval` entry is zod's
-  // allowsEval() probe (`new Function("")` in a try/catch), and `inline` is this test's own blocked script.
-  expect(list.filter((v) => !v.blocked.includes("evil.example") && !["eval", "inline"].includes(v.blocked))).toEqual([]);
+  expect(await page.evaluate(() => new Promise((resolve) => {
+    const s = document.createElement("script");
+    s.src = "https://evil.example/x.js";
+    s.onload = () => resolve("loaded");
+    s.onerror = () => resolve("blocked");
+    document.head.appendChild(s);
+    setTimeout(() => resolve("timeout"), 1000);
+  }))).toBe("blocked");
+  await expect.poll(async () => (await violations(page)).filter((v) => v.blocked.includes("evil.example")).length).toBe(2);
+
+  // Only this test's probes fired after boot: the inline script, the evil fetch and the evil script.
+  const probes = (await violations(page)).slice(before);
+  expect(probes.filter((v) => v.directive === "script-src-elem" && v.blocked === "inline")).toHaveLength(1);
+  expect(probes.filter((v) => v.directive === "connect-src" && v.blocked.includes("evil.example"))).toHaveLength(1);
+  expect(probes.filter((v) => v.directive === "script-src-elem" && v.blocked.includes("evil.example"))).toHaveLength(1);
+  expect(probes).toHaveLength(3);
 });

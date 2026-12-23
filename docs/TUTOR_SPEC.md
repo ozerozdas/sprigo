@@ -440,10 +440,13 @@ the app still performs the full XML parse, DOMPurify sanitization and contract c
   transitions driven by host attributes.
 - The `listening` state is supported by the renderer contract and the template preview, but current app screens only
   drive `idle`, `talking` and `thinking`.
-- The desktop shell enforces a global Content-Security-Policy (`src-tauri/tauri.conf.json`): no CDN, wasm allowed
-  (`'wasm-unsafe-eval'`), bundled ORT/sql.js binaries, inline styles for React and SVG art, and `connect-src` limited
-  to the app, Tauri IPC and Hugging Face model/voice hosts (`huggingface.co`, `*.huggingface.co`, `*.hf.co`).
-  SVG sanitization, the Shadow DOM and the locked host box remain the renderer boundary.
+- The desktop shell enforces a global Content-Security-Policy in production builds (`src-tauri/tauri.conf.json`): no
+  CDN, wasm allowed (`'wasm-unsafe-eval'`), bundled ORT/sql.js binaries, inline styles for React and SVG art
+  (`dangerousDisableAssetCspModification: ["style-src"]` keeps Tauri's nonce from voiding `'unsafe-inline'`), and
+  `connect-src` limited to the app, Tauri IPC and Hugging Face model/voice hosts (`huggingface.co`,
+  `*.huggingface.co`, `*.hf.co`). Dev via the Vite `devUrl` has no CSP (Tauri injects it only into built assets and
+  dev needs inline scripts/HMR); `e2e/csp.spec.ts` covers the production policy. SVG sanitization, the Shadow DOM and
+  the locked host box remain the renderer boundary.
 - Private repositories, tokens, git scanning/submodules, redirects and cross-origin asset hosts are intentionally not
   supported.
 - Branch names containing `/` cannot be expressed in `tree/<ref>/<folder>` URLs; use a tag, commit or direct manifest
