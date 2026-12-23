@@ -23,6 +23,7 @@ import { Icon, type IconName } from "../icons";
 import { HelpButton, HelpSheet, openLink } from "../Help";
 import { SURVEYS_CHECK, surveyCheckOn } from "../feedback";
 import { FeedbackSheet, forgetSurvey } from "../FeedbackUi";
+import { DropsSheet } from "../Drops";
 
 const TEXT_SIZES = [1, 1.15, 1.3];
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
@@ -42,7 +43,9 @@ export function Switch({ checked, onChange, labelledBy, disabled }: {
   );
 }
 
-export function ToggleRow({ k, initial, onChange }: { k: string; initial: boolean; onChange?: (on: boolean) => void }) {
+export function ToggleRow({ k, initial, onChange, disabled, action }: {
+  k: string; initial: boolean; onChange?: (on: boolean) => void; disabled?: boolean; action?: React.ReactNode;
+}) {
   const { t } = useTranslation();
   const id = useId();
   // ponytail: rows without onChange are visual only, as in the design; wired when each feature lands.
@@ -53,7 +56,8 @@ export function ToggleRow({ k, initial, onChange }: { k: string; initial: boolea
     <div className="od-row" style={gap("var(--s-4)")}>
       <b className="od-fill" id={id}>{t(`settings.${k}`)}</b>
       <InfoTip label={t("voice.about", { name: t(`settings.${k}`) })}>{t(`settings.${k}Desc`)}</InfoTip>
-      <Switch checked={on} onChange={setOn} labelledBy={id} />
+      {action}
+      <Switch checked={on} onChange={setOn} labelledBy={id} disabled={disabled} />
     </div>
   );
 }
@@ -638,7 +642,12 @@ export function Settings() {
 
         {tab === "prefs" && <>
           <Group>
-            <ToggleRow k="hearts" initial={s.heartsOn} onChange={(heartsOn) => setS((s) => ({ ...s, heartsOn }))} />
+            <ToggleRow k="gameElements" initial={s.gameOn} onChange={(gameOn) => setS((s) => ({ ...s, gameOn }))}
+              action={s.gameOn ? (
+                <button type="button" className="icon-btn" aria-label={t("ai.configure", { name: t("settings.hearts") })} onClick={() => openSheet(<DropsSheet />)}>
+                  <Icon name="gear" />
+                </button>
+              ) : null} />
             <ToggleRow k="sound" initial={s.soundOn} onChange={(soundOn) => setS((s) => ({ ...s, soundOn }))} />
             <ToggleRow k="speaking" initial={s.speakOn} onChange={(speakOn) => setS((s) => ({ ...s, speakOn }))} />
             <ToggleRow k="bargeIn" initial={s.bargeIn} onChange={(bargeIn) => setS((s) => ({ ...s, bargeIn }))} />

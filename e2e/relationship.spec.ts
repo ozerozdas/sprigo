@@ -1,6 +1,6 @@
 // #225: the character relationship on the roleplay screen — XP ring, level-up toast and the story list.
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/test";
 import { mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => {
@@ -30,7 +30,7 @@ async function onboard(page: Page) {
 async function startChat(page: Page) {
   await onboard(page);
   await page.getByRole("button", { name: "Roleplay", exact: true }).click();
-  await page.locator(".rp-card", { hasText: "Mia" }).getByRole("button", { name: "Chat" }).click();
+  await page.locator(".rp-row", { hasText: "Mia" }).getByRole("button", { name: "Chat" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Check in" }).click();
   const chat = page.getByRole("dialog", { name: "Mia" });
   await expect(chat.locator("button.bubble", { hasText: "ok" })).toBeVisible();
@@ -39,7 +39,7 @@ async function startChat(page: Page) {
 
 test("a finished chat raises the character's XP, toasts the level and lists the unlocked moment", async ({ page }) => {
   const chat = await startChat(page);
-  const card = page.locator(".rp-card", { hasText: "Mia" });
+  const card = page.locator(".rp-row", { hasText: "Mia" });
   await expect(card.getByRole("progressbar")).toHaveCount(0); // no ring before the first finished talk
 
   // The mock never reaches the goal, so the chat ends at its turn limit: 12 learner messages, all corrected by
@@ -61,13 +61,13 @@ test("a finished chat raises the character's XP, toasts the level and lists the 
   expect(now).toBeLessThan(100);
 
   // The level unlocked a moment: the card says it is new, and the story list shows it without clearing that mark.
-  await expect(card.getByText("New", { exact: true })).toBeVisible();
+  await expect(card.locator(".rp-dot")).toBeVisible();
   await card.getByRole("button", { name: "Your story with Mia" }).click();
   const story = page.getByRole("dialog");
   await expect(story.getByText("Mia mentions that the hotel cat, Biscuit, sleeps behind the front desk every afternoon.")).toBeVisible();
   await expect(story.getByText("New", { exact: true })).toBeVisible();
   await story.getByRole("button", { name: "Close" }).click();
-  await expect(card.getByText("New", { exact: true })).toBeVisible(); // the list only displays; a talk shares it
+  await expect(card.locator(".rp-dot")).toBeVisible(); // the list only displays; a talk shares it
 
   // A second talk starts at level 1, so the moment goes into its prompt; finishing that talk marks it seen.
   await card.getByRole("button", { name: "Chat" }).click();
@@ -79,7 +79,7 @@ test("a finished chat raises the character's XP, toasts the level and lists the 
   await expect(again.locator("button.bubble")).toHaveCount(2);
   await again.getByRole("button", { name: "Finish" }).click();
   await again.getByRole("button", { name: "Done" }).click();
-  await expect(card.getByText("New", { exact: true })).toHaveCount(0);
+  await expect(card.locator(".rp-dot")).toHaveCount(0);
 });
 
 test("editing a tutor keeps the story moments it was imported with", async ({ page }) => {
@@ -87,7 +87,7 @@ test("editing a tutor keeps the story moments it was imported with", async ({ pa
   await page.getByRole("button", { name: "Roleplay", exact: true }).click();
   await page.getByRole("button", { name: /Add a tutor/ }).click();
   const list = page.getByRole("dialog", { name: "My tutors" });
-  await list.getByRole("button", { name: "Import a tutor" }).click();
+  await list.getByRole("button", { name: "Import", exact: true }).click();
   await page.getByRole("dialog").locator('input[type="file"]').setInputFiles("e2e/fixtures/story-tutor.json");
   const imported = page.getByRole("dialog", { name: "Import a tutor" });
   await imported.getByLabel("I am responsible for this content").check();

@@ -1,7 +1,8 @@
 // #233: feedback and surveys in the dev build, with the Castra API mocked. The real Worker is not deployed yet, so
 // these tests pin the client side of the contract documented in src/feedback.ts.
 import { expect, test, type Page } from "./fixtures/test";
-import { mockOllama } from "./mockAi";
+import { ANSWER, BANK, PAIRS, mockOllama } from "./mockAi";
+import initSqlJs from "sql.js";
 
 const API = "https://sprigo.mehmetozer.dev";
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, POST" };
@@ -49,6 +50,59 @@ async function onboard(page: Page) {
   await expect(sheet.getByLabel(/Model/)).toHaveValue("mock:latest");
   await sheet.getByRole("button", { name: "Save", exact: true }).click();
   await sheet.getByRole("button", { name: "Cancel" }).click();
+}
+
+/** Appends `activity` rows to the browser-preview sql.js database (saved in localStorage), then the test reloads. */
+async function addActivity(page: Page, rows: { stepId: string | null; xp?: number }[]) {
+  const raw = await page.evaluate(() => localStorage.getItem("sprigo.devdb"));
+  expect(raw).toBeTruthy();
+  const SQL = await initSqlJs();
+  const db = new SQL.Database(Buffer.from(raw!, "base64"));
+  try {
+    const [row] = db.exec("SELECT id, active_enrollment_id FROM profiles")[0]!.values;
+    const [profileId, enrollmentId] = row!;
+    for (const r of rows) {
+      db.run("INSERT INTO activity(profile_id, enrollment_id, step_id, xp) VALUES (?, ?, ?, ?)",
+        [Number(profileId), enrollmentId == null ? null : Number(enrollmentId), r.stepId, r.xp ?? 10]);
+    }
+    const next = Buffer.from(db.export()).toString("base64");
+    await page.evaluate((b64) => localStorage.setItem("sprigo.devdb", b64), next);
+  } finally { db.close(); }
+}
+
+const THREE_LESSONS = [{ stepId: "basic-greetings" }, { stepId: "introduce-yourself" }, { stepId: "how-are-you" }];
+
+/** Answers whatever exercise is on screen with the mock's right answer; false once the lesson is over. */
+async function answer(lesson: ReturnType<Page["getByRole"]>) {
+  const button = (name: string) => lesson.getByRole("button", { name, exact: true });
+  const opt = (text: string) => lesson.locator(".opt", { hasText: new RegExp(`^\\d?${text}$`) });
+  await expect(lesson.locator('.result-wrap[role="status"]')).toBeHidden({ timeout: 15_000 });
+  if (await lesson.locator(".result-wrap").isVisible()) return false;
+  for (const name of ["Continue", "Finish", "Can't speak now"]) if (await button(name).isVisible()) return button(name).click().then(() => true);
+  if (await lesson.getByRole("heading", { name: "Match the pairs" }).isVisible()) {
+    for (const [a, b] of PAIRS) { await opt(a).click(); await opt(b).click(); }
+  } else if (await lesson.getByLabel("Your answer").isVisible()) {
+    await lesson.getByLabel("Your answer").fill(ANSWER);
+    await button("Check").click();
+  } else if (await lesson.locator(".bank").isVisible()) {
+    for (const w of BANK) await lesson.locator(".bank .tok", { hasText: w }).click();
+    await button("Check").click();
+  } else {
+    await opt(ANSWER).click();
+    await button("Check").click();
+  }
+  await expect(lesson.getByText("Correct!")).toBeVisible();
+  return true;
+}
+
+async function runLesson(page: Page, step: RegExp) {
+  await page.getByRole("button", { name: step }).click();
+  const lesson = page.getByRole("dialog", { name: "Lesson" });
+  await expect(lesson.getByRole("heading", { name: "New phrase" })).toBeVisible();
+  for (let i = 0; await answer(lesson); i++) expect(i).toBeLessThan(30);
+  await expect(lesson.getByText("100%")).toBeVisible();
+  await lesson.getByRole("button", { name: "Done" }).click();
+  await expect(lesson).toBeHidden();
 }
 
 test("Send posts the feedback once and shows the thank-you state", async ({ page }) => {
@@ -249,4 +303,144 @@ test("with the survey check off, the cached survey is dropped and a later sessio
   await expect(page.getByRole("region", { name: "A quick question" })).toHaveCount(0);
   await page.waitForTimeout(300); // the check, if it were made, would already be on the wire
   expect(api.checks()).toBe(before);
+});
+
+test("the feedback nudge appears after three lessons, yields to sheets, opens feedback and never returns", async ({ page }) => {
+  await mockFeedback(page);
+  await onboard(page);
+  await page.getByRole("button", { name: "Learn" }).click();
+  await expect(page.getByText("Greetings & Introductions")).toBeVisible();
+  const nudge = page.getByTestId("feedback-nudge");
+  await expect(nudge).toHaveCount(0);
+
+  // Two lessons are not enough.
+  await runLesson(page, /Basic Greetings/);
+  await expect(page.getByText("Greetings & Introductions")).toBeVisible();
+  await expect(nudge).toHaveCount(0);
+  await runLesson(page, /Introduce Yourself/);
+  await expect(page.getByText("Greetings & Introductions")).toBeVisible();
+  await expect(nudge).toHaveCount(0);
+
+  await runLesson(page, /How Are You\?/);
+  await expect(page.getByText("Greetings & Introductions")).toBeVisible();
+  await expect(nudge).toBeVisible();
+  await expect(nudge.getByText("Would you like to share feedback?")).toBeVisible();
+
+  // On wide screens it sits in the rail's flow under the cards, never covering them.
+  await expect(nudge).not.toHaveCSS("position", "fixed");
+  const box = (await nudge.boundingBox())!, railBox = (await page.locator("aside.rail").boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(railBox.x);
+  expect(box.x + box.width).toBeLessThanOrEqual(railBox.x + railBox.width + 1);
+  const cards = await page.locator("aside.rail > .rail-card:not(.feedback-nudge)").evaluateAll((es) =>
+    es.map((e) => e.getBoundingClientRect().bottom));
+  expect(cards.length).toBeGreaterThan(0);
+  for (const bottom of cards) expect(box.y).toBeGreaterThanOrEqual(bottom - 1);
+
+  // A sheet takes the slot; closing it brings the nudge back until an action is taken.
+  await page.getByRole("button", { name: /A1 · Beginner/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(nudge).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(nudge).toBeVisible();
+
+  // Give feedback opens the existing sheet, and the device remembers it.
+  await nudge.getByRole("button", { name: "Give feedback" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("heading", { name: "Send feedback" })).toBeVisible();
+  await expect(nudge).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await page.reload();
+  await expect(page.getByText("Greetings & Introductions")).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId("feedback-nudge")).toHaveCount(0);
+});
+
+test("Not now remembers the device, and only distinct lesson steps count", async ({ page }) => {
+  await mockFeedback(page);
+  await onboard(page);
+  await addActivity(page, [
+    { stepId: "basic-greetings" }, { stepId: "introduce-yourself" }, { stepId: "basic-greetings" },
+    { stepId: "greetings:chest" }, { stepId: "A1:checkpoint" }, { stepId: "story:A1:greetings" },
+    { stepId: "write:A1:greetings" }, { stepId: null },
+  ]);
+  await page.reload();
+  await page.getByRole("button", { name: "Learn" }).click();
+  await expect(page.getByText("Greetings & Introductions")).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId("feedback-nudge")).toHaveCount(0); // two distinct lessons, plus non-lesson rows
+
+  await addActivity(page, [{ stepId: "how-are-you" }]);
+  await page.reload();
+  await expect(page.getByText("Greetings & Introductions")).toBeVisible();
+  const nudge = page.getByTestId("feedback-nudge");
+  await expect(nudge).toBeVisible();
+  await nudge.getByRole("button", { name: "Not now" }).click();
+  await expect(nudge).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("Greetings & Introductions")).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId("feedback-nudge")).toHaveCount(0);
+});
+
+test("the nudge stays away for a session with a survey, and comes on the next one", async ({ page }) => {
+  const api = await mockFeedback(page, { survey: SURVEY });
+  await onboard(page);
+  await addActivity(page, THREE_LESSONS);
+  await page.reload();
+  await page.getByRole("button", { name: "Learn" }).click();
+  const survey = page.getByRole("region", { name: "A quick question" });
+  await expect(survey).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId("feedback-nudge")).toHaveCount(0);
+
+  // Skipping moves past the survey, but the nudge still sits this session out.
+  await survey.getByRole("button", { name: "Skip" }).click();
+  await expect(survey).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId("feedback-nudge")).toHaveCount(0);
+  expect(api.checks()).toBeGreaterThan(0);
+
+  await page.reload();
+  await expect(page.getByText("Greetings & Introductions")).toBeVisible();
+  await expect(page.getByTestId("feedback-nudge")).toBeVisible();
+});
+
+test("with the survey check off in Settings, the nudge stays away too", async ({ page }) => {
+  await mockFeedback(page);
+  await onboard(page);
+  await page.getByRole("tab", { name: "Privacy & data" }).click();
+  const check = page.getByRole("switch", { name: "Check for surveys" });
+  await expect(check).toHaveAttribute("aria-checked", "true");
+  await check.click();
+  await expect(check).toHaveAttribute("aria-checked", "false");
+  await page.waitForTimeout(150);
+  await addActivity(page, THREE_LESSONS);
+  await page.reload();
+  await page.getByRole("button", { name: "Learn" }).click();
+  await expect(page.getByText("Greetings & Introductions")).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId("feedback-nudge")).toHaveCount(0);
+});
+
+test("on a phone the nudge sits above the bottom nav, and Close ends it", async ({ page }) => {
+  await mockFeedback(page);
+  await onboard(page);
+  await addActivity(page, THREE_LESSONS);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.getByRole("button", { name: "Learn" }).click();
+  const nudge = page.getByTestId("feedback-nudge");
+  await expect(nudge).toBeVisible();
+  const box = (await nudge.boundingBox())!, nav = (await page.locator(".bottom-nav").boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(nav.y); // clear of the nav
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  await nudge.getByRole("button", { name: "Close" }).click();
+  await expect(nudge).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("Greetings & Introductions")).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId("feedback-nudge")).toHaveCount(0);
 });

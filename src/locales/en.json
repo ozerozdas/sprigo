@@ -712,7 +712,9 @@
     "surveys": "Check for surveys",
     "surveysDesc": "When you open the Learn screen, Sprigo asks for at most one short question and shows it there. Turn off to never make that request.",
     "sendFeedback": "Feedback",
-    "sendFeedbackDesc": "An idea, a bug, something missing. It is anonymous and only sent when you press Send."
+    "sendFeedbackDesc": "An idea, a bug, something missing. It is anonymous and only sent when you press Send.",
+    "gameElements": "Game elements",
+    "gameElementsDesc": "Coins, drops, harvest baskets, leagues, Mastery and the shop. Off hides them and pauses greenhouse items and XP boosts; XP, roots and daily progress stay."
   },
   "devLogs": {
     "title": "Logs",
@@ -770,7 +772,8 @@
     "quitDesc": "You'll lose your progress in this lesson.",
     "quit": "Quit",
     "keepGoing": "Keep learning",
-    "close": "Close"
+    "close": "Close",
+    "gameOffAll": "Turn off all game elements"
   },
   "lesson": {
     "dialog": "Lesson",
@@ -1189,6 +1192,9 @@
     "removeTopic": "Remove topic {{n}}",
     "avatar": "Avatar (PNG or WebP)",
     "scene": "Scene (PNG or WebP)",
+    "characterArt": "Character art (SVG)",
+    "sceneArt": "Scene art",
+    "artLocked": "Locked: this tutor's art comes from its package.",
     "chooseImage": "Choose image",
     "changeImage": "Change image",
     "clearImage": "Remove {{label}}",
@@ -1208,7 +1214,8 @@
     "more": "Options for {{name}}",
     "exported": "{{name}} exported.",
     "exportFailed": "The tutor could not be exported.",
-    "import": "Import a tutor",
+    "import": "Import",
+    "discover": "Discover",
     "importFile": "Tutor file",
     "importTitle": "Import a tutor",
     "importConfirm": "I am responsible for this content",
@@ -1221,6 +1228,45 @@
     "fileTooLarge": "This file is larger than {{size}}.",
     "imageFailed": "The image could not be read.",
     "errors": "Please fix these first:",
+    "importTabFile": "From a file",
+    "importTabRepo": "From a repo",
+    "importChooseFile": "Choose file",
+    "importFileHint": "Pick a tutor file (.json). Both the current and older formats work.",
+    "repoUrl": "GitHub repository or manifest URL",
+    "repoUrlPlaceholder": "https://github.com/owner/repo or https://…/sprigo-tutor.json",
+    "repoPublic": "Public repositories only. No sign-in or tokens are used.",
+    "repoFind": "Find tutors",
+    "repoFinding": "Reading the repository…",
+    "repoFound": "Pick the tutors to import:",
+    "repoVersion": "v{{version}}",
+    "repoImportSelected": "Import selected ({{count}})",
+    "repoImporting": "Downloading tutors…",
+    "repoNoTutors": "No tutors found.",
+    "repoErrUnsupported": "Use a public GitHub repository link, a folder link inside it, or an https link to a sprigo-tutor.json file.",
+    "repoErrNotFound": "No tutor was found at this address (404).",
+    "repoErrRateLimit": "GitHub is limiting requests right now. Wait a few minutes and try again.",
+    "repoErrTooLarge": "This tutor or one of its files is too large to import.",
+    "repoErrNetwork": "Could not reach the server. Check your connection and try again.",
+    "repoErrInvalidIndex": "This tutor index is not valid.",
+    "repoErrInvalidManifest": "This tutor manifest is not valid.",
+    "repoErrInvalidArt": "This tutor's art is not valid.",
+    "repoErrNoSource": "This tutor does not record where it came from.",
+    "importedCountToast": "{{count}} tutors imported.",
+    "update": "Update",
+    "updateName": "Update {{name}}",
+    "updateTitle": "Update {{name}}?",
+    "updateChecking": "Checking for updates…",
+    "updateUpToDate": "Already up to date (v{{version}}).",
+    "updateVersion": "v{{from}} → v{{to}}",
+    "updateDesc": "The latest version replaces the tutor's details and art. Your chats and what this tutor remembers stay.",
+    "updateCustomizedWarn": "You edited this tutor. Updating replaces your edits with the repository version.",
+    "updateAction": "Update tutor",
+    "updating": "Downloading the update…",
+    "updatedToast": "{{name}} updated to v{{version}}.",
+    "repoFailedFor": "{{name}} could not be imported:",
+    "repoNothingSaved": "Nothing was saved.",
+    "repoSavedPartial": "Already saved: {{names}}.",
+    "repoRetry": "Try again",
     "add": "Add a tutor"
   },
   "biome": {
@@ -1506,7 +1552,13 @@
       "comment": "Anything to add? (Optional)",
       "rejected": "The server didn't accept this answer. Try again later."
     },
-    "rejected": "The server didn't accept this message. Shorten it, or open an issue on GitHub."
+    "rejected": "The server didn't accept this message. Shorten it, or open an issue on GitHub.",
+    "nudge": {
+      "title": "Would you like to share feedback?",
+      "give": "Give feedback",
+      "later": "Not now",
+      "close": "Close"
+    }
   },
   "episode": {
     "title": "Listening episode",
@@ -1547,5 +1599,14 @@
     "questionN": "Question {{n}} of {{total}}",
     "transcript": "Transcript",
     "done": "Listening complete!"
+  },
+  "game": {
+    "title": "Choose your learning style",
+    "playful": "Playful",
+    "playfulDesc": "Coins, drops, harvest baskets, leagues, Mastery and the shop.",
+    "plain": "Plain",
+    "plainDesc": "Just lessons, XP, roots and your daily progress.",
+    "note": "You can change this anytime in Settings.",
+    "confirm": "Continue"
   }
 }

@@ -628,7 +628,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
           onTopic={(tp) => void chooseTopic(tp)} onAnswer={submit} onNext={advance} onHint={() => fire({ kind: "practice_stuck" })}
           onRetry={retryTopic} onClose={practiceClose} />}
         <section className="call-pane tutor" aria-label={ch.name}>
-          <Face spec={ch.face} color={ch.color} label={ch.name} state={faceState} scene={who} image={ch.avatar} sceneImage={ch.scene} />
+          <Face spec={ch.face} color={ch.color} label={ch.name} state={faceState} scene={who} image={ch.avatar} sceneImage={ch.scene} art={ch.art} />
           <b className="call-name">{ch.name}</b>
           {talking && engine && <small className="muted small" role="status">{t("ai.speakingWith", { engine: t(`voice.engine.${engine}`) })}</small>}
           {last?.correction.trim() && <p className="call-fix small" dir={nativeDir(profile?.native_lang)}><Icon name="spark" /> {last.correction}</p>}

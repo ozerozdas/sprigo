@@ -92,13 +92,14 @@ export function Failed({ msg, retry, quit }: { msg: string; retry: () => void; q
 
 export function Done({ title, r }: { title: string; r: Result }) {
   const { t } = useTranslation();
+  const { s } = useApp();
   return (
     <div className="result-wrap">
       <div className="result-badge" style={{ color: "var(--on-gold)" }}><Icon name="trophy" /></div>
       <h2 style={{ fontSize: "var(--fs-24)", fontWeight: 900 }}>{title}</h2>
       <div className="result-stats">
         <span className="result-stat gold"><span className="rs-k">{t("lesson.totalXp")}</span><span className="rs-v">+{r.xp}</span></span>
-        <span className="result-stat blue"><span className="rs-k">{t("lesson.gems")}</span><span className="rs-v">+{r.gems}</span></span>
+        {s.gameOn && <span className="result-stat blue"><span className="rs-k">{t("lesson.gems")}</span><span className="rs-v">+{r.gems}</span></span>}
       </div>
     </div>
   );
@@ -554,12 +555,12 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
     body = <>
       {voice ? (
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--s-3)", marginBottom: "var(--s-5)", textAlign: "center" }}>
-          <Face spec={ch.face} color={ch.color} size={220} label={name} state={faceState} scene={rehearse ? undefined : who} image={ch.avatar} sceneImage={rehearse ? undefined : ch.scene} />
+          <Face spec={ch.face} color={ch.color} size={220} label={name} state={faceState} scene={rehearse ? undefined : who} image={ch.avatar} sceneImage={rehearse ? undefined : ch.scene} art={ch.art} />
           <b>{rehearse ? t("roleplay.rehearseWith", { who: name }) : name}</b><span className="muted small">{topicLabel}</span>
         </div>
       ) : (
         <div className="od-row" style={{ ...gap("var(--s-4)"), marginBottom: "var(--s-5)" }}>
-          <Face spec={ch.face} color={ch.color} size={96} label={name} state={faceState} image={ch.avatar} />
+          <Face spec={ch.face} color={ch.color} size={96} label={name} state={faceState} image={ch.avatar} art={ch.art} />
           <span className="od-field od-fill"><b>{rehearse ? t("roleplay.rehearseWith", { who: name }) : name}</b><span className="muted small">{topicLabel}</span></span>
         </div>
       )}

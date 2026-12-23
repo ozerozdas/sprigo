@@ -5,6 +5,7 @@ import type { Goals } from "./goals.ts"; // type-only: goals.ts reads this modul
 export type Quest = { id: "q1" | "q2" | "q3"; icon: "bolt" | "book" | "dumbbell" | "list-check"; cur: number; goal: number };
 export type Stats = {
   hearts: number; maxHearts: number; heartsOn: boolean; soundOn: boolean; reduceMotion: boolean;
+  gameOn: boolean; gameAsked: boolean; // 1.21: "Game elements" master toggle, asked once per profile
   readableFont: boolean; textSize: number; highContrast: boolean; // #34: Atkinson Hyperlegible, zoom factor (1 = 100%), high-contrast colours
   streak: number; bestStreak: number; streakFreeze: number;
   gems: number; todayXp: number; bestDayXp: number; chests: number;
@@ -39,16 +40,21 @@ const QUESTS: Quest[] = [
   { id: "q3", icon: "dumbbell", cur: 0, goal: 1 },
 ];
 export const NEW_STATS: Stats = {
-  hearts: 5, maxHearts: 5, heartsOn: true, soundOn: true, reduceMotion: false, readableFont: false, textSize: 1, highContrast: false, streak: 0, bestStreak: 0, streakFreeze: 0,
+  hearts: 5, maxHearts: 5, heartsOn: true, soundOn: true, reduceMotion: false, gameOn: true, gameAsked: false, readableFont: false, textSize: 1, highContrast: false, streak: 0, bestStreak: 0, streakFreeze: 0,
   gems: 0, todayXp: 0, bestDayXp: 0, chests: 0, day: "", lastActive: null, quests: QUESTS,
   doubleXpUntil: 0, legendTickets: 0, madnessBest: 0, league: null, weekXp: 0,
   reminderOn: false, reminded: "", speakOn: true, bargeIn: true, memoryOn: true, speechOn: true, scoreOn: true, xpDays: {}, accuracy: {},
   goals: { week: { ...DEFAULT_GOALS.week }, month: { ...DEFAULT_GOALS.month } }, reportedWeek: "", wrappedShown: "", wrappedRewarded: "",
 };
 
-/** Shop "Double XP": 15 minutes of ×2 on everything earned. */
+/** 1.21: "Game elements" off hides the game layer; accrual keeps running, shop effects stop. */
+export const gameOff = (s: Stats) => !s.gameOn;
+/** Drops are active only while both the master switch and their own switch are on. */
+export const dropsActive = (s: Stats) => s.gameOn && s.heartsOn;
+
+/** Shop "Double XP": 15 minutes of ×2 on everything earned (ignored while game elements are off). */
 export const DOUBLE_XP_MS = 15 * 60_000;
-export const xpMult = (s: Stats, now = Date.now()) => (s.doubleXpUntil > now ? 2 : 1);
+export const xpMult = (s: Stats, now = Date.now()) => (s.gameOn && s.doubleXpUntil > now ? 2 : 1);
 
 export const today = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -62,7 +68,7 @@ export function rollDay(s: Stats, day: string, who?: Who): Stats {
   let { streak, streakFreeze, lastActive } = s;
   if (lastActive && lastActive < day) {
     const missed = daysBetween(lastActive, day) - 1;
-    if (missed > 0 && streakFreeze >= missed) { streakFreeze -= missed; lastActive = addDays(day, -1); }
+    if (missed > 0 && s.gameOn && streakFreeze >= missed) { streakFreeze -= missed; lastActive = addDays(day, -1); }
     else if (missed > 0) streak = 0;
   }
   // ponytail: hearts refill once a day instead of a timer.

@@ -261,7 +261,7 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
       // The first slide shared each year pays SHARE_GEMS; sharing is taken on trust, a save or copy counts.
       if (!rewarded) {
         setS((p) => (p.wrappedRewarded === String(year) ? p : { ...p, gems: p.gems + SHARE_GEMS, wrappedRewarded: String(year) }));
-        toast(`${done} · ${t("sheet.chestGems", { count: SHARE_GEMS })}`);
+        toast(s.gameOn ? `${done} · ${t("sheet.chestGems", { count: SHARE_GEMS })}` : done);
       } else toast(done);
     } catch (e) {
       log.error("wrapped export", "failed", e);
@@ -343,7 +343,7 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
                   <path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
                 </svg>
                 {t("wrapped.share")}
-                {!rewarded && <span className="wrapped-reward"><Icon name="gem" />+{SHARE_GEMS}</span>}
+                {!rewarded && s.gameOn && <span className="wrapped-reward"><Icon name="gem" />+{SHARE_GEMS}</span>}
               </button>
             </span>
           </div>

@@ -712,7 +712,9 @@
     "surveys": "Nach Umfragen sehen",
     "surveysDesc": "Wenn du den Lernbildschirm öffnest, fragt Sprigo nach höchstens einer kurzen Frage und zeigt sie dort. Ausschalten, damit diese Anfrage nie rausgeht.",
     "sendFeedback": "Feedback",
-    "sendFeedbackDesc": "Eine Idee, ein Fehler, etwas Fehlendes. Anonym, und nur gesendet, wenn du auf Senden drückst."
+    "sendFeedbackDesc": "Eine Idee, ein Fehler, etwas Fehlendes. Anonym, und nur gesendet, wenn du auf Senden drückst.",
+    "gameElements": "Spielelemente",
+    "gameElementsDesc": "Münzen, Tropfen, Erntekörbe, Ligen, Meisterschaft und der Shop. Ausgeblendet pausieren Gewächshausartikel und XP-Boosts; XP, Wurzeln und dein täglicher Fortschritt bleiben."
   },
   "devLogs": {
     "title": "Logs",
@@ -770,7 +772,8 @@
     "quitDesc": "Dein Fortschritt in dieser Lektion geht verloren.",
     "quit": "Beenden",
     "keepGoing": "Weiterlernen",
-    "close": "Schließen"
+    "close": "Schließen",
+    "gameOffAll": "Alle Spielelemente ausschalten"
   },
   "lesson": {
     "dialog": "Lektion",
@@ -1189,6 +1192,9 @@
     "removeTopic": "Thema {{n}} entfernen",
     "avatar": "Avatar (PNG oder WebP)",
     "scene": "Szene (PNG oder WebP)",
+    "characterArt": "Charaktergrafik (SVG)",
+    "sceneArt": "Szenengrafik",
+    "artLocked": "Gesperrt: Die Grafik dieses Tutors stammt aus seinem Paket.",
     "chooseImage": "Bild wählen",
     "changeImage": "Bild ändern",
     "clearImage": "{{label}} entfernen",
@@ -1208,7 +1214,8 @@
     "more": "Optionen für {{name}}",
     "exported": "{{name}} exportiert.",
     "exportFailed": "Der Tutor konnte nicht exportiert werden.",
-    "import": "Tutor importieren",
+    "import": "Importieren",
+    "discover": "Entdecken",
     "importFile": "Tutor-Datei",
     "importTitle": "Tutor importieren",
     "importConfirm": "Ich übernehme die Verantwortung für diesen Inhalt",
@@ -1221,6 +1228,45 @@
     "fileTooLarge": "Diese Datei ist größer als {{size}}.",
     "imageFailed": "Das Bild konnte nicht gelesen werden.",
     "errors": "Bitte zuerst das hier beheben:",
+    "importTabFile": "Aus Datei",
+    "importTabRepo": "Aus Repository",
+    "importChooseFile": "Datei wählen",
+    "importFileHint": "Wähle eine Tutor-Datei (.json). Aktuelles und älteres Format funktionieren.",
+    "repoUrl": "GitHub-Repository oder Manifest-URL",
+    "repoUrlPlaceholder": "https://github.com/owner/repo or https://…/sprigo-tutor.json",
+    "repoPublic": "Nur öffentliche Repositories. Anmeldung und Tokens werden nicht verwendet.",
+    "repoFind": "Tutoren suchen",
+    "repoFinding": "Repository wird gelesen…",
+    "repoFound": "Wähle die Tutoren zum Importieren:",
+    "repoVersion": "v{{version}}",
+    "repoImportSelected": "Auswahl importieren ({{count}})",
+    "repoImporting": "Tutoren werden geladen…",
+    "repoNoTutors": "Keine Tutoren gefunden.",
+    "repoErrUnsupported": "Nutze einen Link zu einem öffentlichen GitHub-Repository, einem Ordner darin oder eine https-Adresse einer sprigo-tutor.json-Datei.",
+    "repoErrNotFound": "Unter dieser Adresse wurde kein Tutor gefunden (404).",
+    "repoErrRateLimit": "GitHub begrenzt Anfragen gerade. Warte ein paar Minuten und versuche es erneut.",
+    "repoErrTooLarge": "Dieser Tutor oder eine seiner Dateien ist zu groß für den Import.",
+    "repoErrNetwork": "Der Server war nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+    "repoErrInvalidIndex": "Dieser Tutor-Index ist ungültig.",
+    "repoErrInvalidManifest": "Dieses Tutor-Manifest ist ungültig.",
+    "repoErrInvalidArt": "Die Bilder dieses Tutors sind ungültig.",
+    "repoErrNoSource": "Bei diesem Tutor ist nicht vermerkt, woher er stammt.",
+    "importedCountToast": "{{count}} Tutoren importiert.",
+    "update": "Aktualisieren",
+    "updateName": "{{name}} aktualisieren",
+    "updateTitle": "{{name}} aktualisieren?",
+    "updateChecking": "Suche nach Updates…",
+    "updateUpToDate": "Bereits aktuell (v{{version}}).",
+    "updateVersion": "v{{from}} → v{{to}}",
+    "updateDesc": "Die neueste Version ersetzt die Angaben und Bilder des Tutors. Deine Chats und was dieser Tutor sich merkt bleiben erhalten.",
+    "updateCustomizedWarn": "Du hast diesen Tutor bearbeitet. Die Aktualisierung ersetzt deine Änderungen durch die Version aus dem Repository.",
+    "updateAction": "Tutor aktualisieren",
+    "updating": "Update wird geladen…",
+    "updatedToast": "{{name}} auf v{{version}} aktualisiert.",
+    "repoFailedFor": "{{name}} konnte nicht importiert werden:",
+    "repoNothingSaved": "Es wurde noch nichts gespeichert.",
+    "repoSavedPartial": "Bereits gespeichert: {{names}}.",
+    "repoRetry": "Erneut versuchen",
     "add": "Tutor hinzufügen"
   },
   "biome": {
@@ -1506,7 +1552,13 @@
       "comment": "Noch etwas ergänzen? (Optional)",
       "rejected": "Der Server hat diese Antwort nicht angenommen. Versuch es später erneut."
     },
-    "rejected": "Der Server hat diese Nachricht nicht angenommen. Kürze sie, oder eröffne ein Issue auf GitHub."
+    "rejected": "Der Server hat diese Nachricht nicht angenommen. Kürze sie, oder eröffne ein Issue auf GitHub.",
+    "nudge": {
+      "title": "Möchtest du Feedback teilen?",
+      "give": "Feedback geben",
+      "later": "Jetzt nicht",
+      "close": "Schließen"
+    }
   },
   "episode": {
     "title": "Hörepisode",
@@ -1547,5 +1599,14 @@
     "questionN": "Frage {{n}} von {{total}}",
     "transcript": "Transkript",
     "done": "Hören abgeschlossen!"
+  },
+  "game": {
+    "title": "Wähle deinen Lernstil",
+    "playful": "Verspielt",
+    "playfulDesc": "Münzen, Tropfen, Erntekörbe, Ligen, Meisterschaft und der Shop.",
+    "plain": "Schlicht",
+    "plainDesc": "Nur Lektionen, XP, Wurzeln und dein täglicher Fortschritt.",
+    "note": "Du kannst das jederzeit in den Einstellungen ändern.",
+    "confirm": "Weiter"
   }
 }

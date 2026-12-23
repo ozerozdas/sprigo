@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CHARACTERS } from "./characters.ts";
-import { isTutorId, newTutorId, parseTutorPackage, tutorFileName, tutorPackageOf, TUTOR_AVATAR_MAX, TUTOR_FACE, TUTOR_JSON_SCHEMA, TUTOR_NAME_MAX, TUTOR_PERSONA_MAX, TUTOR_SCENE_MAX, TUTOR_STORY_MAX, TUTOR_STORY_TEXT_MAX, TUTOR_TOPIC_GOAL_MAX, characterOf, goalInPrompt, inlineName, nameInPrompt, personaInPrompt, remembersLearner, sanitizeTutorText, storyInPrompt, toCharacter, tutorData, type CustomTutor } from "./tutors.ts";
+import { artPathProblem, isTutorBundle, mergedTutorOrigin, parseTutorAny, parseTutorManifest, parseTutorOrigin, parseTutorPackage, tutorFileName, tutorPackageOf, tutorSlug, TUTOR_AVATAR_MAX, TUTOR_BUNDLE_JSON_SCHEMA, TUTOR_FACE, TUTOR_JSON_SCHEMA, TUTOR_MANIFEST_JSON_SCHEMA, TUTOR_NAME_MAX, TUTOR_PERSONA_MAX, TUTOR_SCENE_MAX, TUTOR_STORY_MAX, TUTOR_STORY_TEXT_MAX, TUTOR_TOPIC_GOAL_MAX, TUTOR_ART_PATH_MAX, characterOf, goalInPrompt, inlineName, nameInPrompt, personaInPrompt, remembersLearner, sanitizeTutorText, storyInPrompt, toCharacter, tutorData, isTutorId, newTutorId, type CustomTutor } from "./tutors.ts";
+import { CHARACTER_SVG_MAX, SCENE_SVG_MAX } from "./tutorArt.ts";
 import { MAX_LEVEL } from "./relationship.ts";
 
 const b64 = (bytes: number[]) => Buffer.from(bytes).toString("base64");
@@ -211,12 +212,130 @@ test("built-in cast members enter a prompt byte for byte as before", () => {
 });
 
 test("a stored row exports as a package that parses again, without row-only fields", () => {
-  const row = { ...valid, id: "custom:7f1c", profile_id: 3, source: "imported", created_at: "2026-01-02T03:04:05Z", avatar: png(), scene: webp() };
+  const row = { ...valid, id: "custom:7f1c", profile_id: 7, source: "imported", created_at: "2026-01-02T03:04:05Z", avatar: png(), scene: webp() };
   const pkg = tutorPackageOf(row);
   assert.deepEqual(pkg, { ...valid, avatar: png(), scene: webp() });
   const r = parseTutorPackage(pkg);
   assert.ok(r.ok, "the exported file is a package the import flow takes");
   assert.deepEqual(r.tutor, pkg);
+});
+
+// ---- Format 2: animated SVG tutors ----
+
+const svgUrl = (svg: string, mime = "image/svg+xml") => `data:${mime};base64,${Buffer.from(svg).toString("base64")}`;
+const characterSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><g data-mouth-frame="0"/><g data-mouth-frame="1"/><g data-mouth-frame="2"/></svg>`;
+const sceneSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300"/></svg>`;
+const v2 = {
+  format: 2, id: "ada-teacher", version: "1.2.0",
+  ...valid,
+  art: { character: svgUrl(characterSvg), scene: svgUrl(sceneSvg) },
+};
+
+test("format 2 bundle parses; a v1 file without format still takes the v1 path unchanged", () => {
+  const v1 = parseTutorAny(valid);
+  assert.ok(v1.ok);
+  const direct = parseTutorPackage(valid);
+  assert.ok(direct.ok);
+  assert.deepEqual(v1.tutor, direct.tutor);
+  const r = parseTutorAny(v2);
+  assert.ok(r.ok);
+  if (!r.ok) return;
+  assert.equal(isTutorBundle(r.tutor), true);
+  assert.deepEqual(r.tutor, v2);
+  assert.equal(r.tutor.topics[0].id, "intro");
+  assert.equal(r.tutor.kokoroVoice, "af_bella");
+  for (const format of [1, 3, "2", null]) {
+    const bad = parseTutorAny({ ...v2, format });
+    assert.equal(bad.ok, false, String(format));
+    if (!bad.ok) assert.match(bad.errors[0], /^format: /);
+  }
+});
+
+test("format 2 requires a slug id, a semver version and at least one art piece", () => {
+  const errors2 = (input: unknown) => { const r = parseTutorAny(input); assert.equal(r.ok, false); return r.ok ? [] : r.errors; };
+  assert.match(errors2({ ...v2, id: "Ada Teacher" })[0], /^id: /);
+  assert.match(errors2({ ...v2, version: "1.0" })[0], /^version: /);
+  assert.match(errors2({ ...v2, art: {} })[0], /^art: /);
+  assert.match(errors2({ ...v2, format: 2, kokoroVoice: "am_puck" })[0], /^kokoroVoice: /);
+  assert.ok(parseTutorAny({ ...v2, art: { character: svgUrl(characterSvg) } }).ok, "a character alone is enough");
+  assert.ok(parseTutorAny({ ...v2, art: { scene: svgUrl(sceneSvg) } }).ok, "a scene alone is enough");
+});
+
+test("format 2 art data URLs keep the character SVG-only and allow PNG/WebP for the scene", () => {
+  const errors2 = (input: unknown) => { const r = parseTutorAny(input); assert.equal(r.ok, false); return r.ok ? [] : r.errors; };
+  assert.match(errors2({ ...v2, art: { character: png() } })[0], /^art\.character: .*SVG/);
+  assert.match(errors2({ ...v2, art: { character: "character.svg" } })[0], /^art\.character: .*SVG/);
+  assert.match(errors2({ ...v2, art: { character: `data:image/svg+xml,${characterSvg}` } })[0], /^art\.character: /);
+  assert.match(errors2({ ...v2, art: { scene: "scene.svg" } })[0], /^art\.scene: /);
+  assert.ok(parseTutorAny({ ...v2, art: { character: svgUrl(characterSvg), scene: png() } }).ok, "a PNG scene is allowed");
+  assert.ok(parseTutorAny({ ...v2, art: { character: svgUrl(characterSvg), scene: webp() } }).ok, "a WebP scene is allowed");
+  assert.match(errors2({ ...v2, art: { character: svgUrl(`<svg>${"x".repeat(CHARACTER_SVG_MAX)}</svg>`) } })[0], /^art\.character: .*larger than 256 KB/);
+  assert.match(errors2({ ...v2, art: { scene: svgUrl(`<svg>${"x".repeat(SCENE_SVG_MAX)}</svg>`) } })[0], /^art\.scene: .*larger than 512 KB/);
+});
+
+test("repo manifest art paths are relative, stay inside the folder and reject URLs/absolute/traversal", () => {
+  for (const ok of ["character.svg", "art/character.svg", "tutor-1/scene.webp", "a/b/c.svg"]) assert.equal(artPathProblem(ok), null, ok);
+  for (const bad of ["", "/character.svg", "\\character.svg", "C:\\character.svg", "https://example.com/character.svg", "data:image/svg+xml;base64,AA==",
+    "../character.svg", "art/../character.svg", "art//character.svg", "./character.svg", "art/scene.svg?x=1", "art/scene.svg#x", "art\\scene.svg", "%2e%2e/character.svg"])
+    assert.ok(artPathProblem(bad), bad);
+  assert.ok(artPathProblem("a".repeat(TUTOR_ART_PATH_MAX + 1)));
+  const manifest = { ...v2, art: { character: "art/character.svg", scene: "art/scene.svg" } };
+  const r = parseTutorManifest(manifest);
+  assert.ok(r.ok);
+  assert.equal(parseTutorManifest({ ...manifest, art: { character: "../character.svg" } }).ok, false);
+  assert.equal(parseTutorManifest({ ...manifest, art: { character: v2.art.character } }).ok, false, "manifest paths, not data URLs");
+  assert.equal(parseTutorManifest({ ...manifest, art: {} }).ok, false);
+});
+
+test("a tutor with SVG art exports as a format 2 bundle; v1 export stays v1", () => {
+  const row = { ...valid, id: "custom:ada", source: "imported" as const, art: characterSvg, origin: { id: "ada-teacher", version: "2.1.0", customized: false } };
+  const pkg = tutorPackageOf(row);
+  assert.ok("format" in pkg && pkg.format === 2);
+  if (!("format" in pkg)) return;
+  assert.equal(pkg.id, "ada-teacher", "the stored package id wins over the name slug");
+  const noId = tutorPackageOf({ ...row, origin: { version: "2.1.0", customized: false } });
+  assert.ok("format" in noId && noId.format === 2);
+  if ("format" in noId) assert.equal(noId.id, "ada", "an older origin without id falls back to the name slug");
+  assert.equal(pkg.version, "2.1.0");
+  assert.equal(pkg.art.character, svgUrl(characterSvg));
+  assert.equal(pkg.art.scene, undefined);
+  const parsed = parseTutorAny(pkg);
+  assert.ok(parsed.ok, "the exported format 2 bundle parses again");
+  assert.equal(tutorSlug("Ada Lovelace"), "ada-lovelace");
+  const svgSceneRow = { ...valid, id: "custom:ada", scene: svgUrl(sceneSvg) };
+  const scenePkg = tutorPackageOf(svgSceneRow);
+  assert.ok("format" in scenePkg && scenePkg.format === 2);
+  if ("format" in scenePkg) assert.equal(scenePkg.art.scene, svgUrl(sceneSvg));
+  const v1 = tutorPackageOf({ ...valid, id: "custom:ada" });
+  assert.equal("format" in v1, false, "no SVG art keeps the v1 package");
+  assert.deepEqual(tutorPackageOf({ ...valid, id: "custom:ada", avatar: png(), scene: webp() }), { ...valid, avatar: png(), scene: webp() });
+});
+
+test("format 2 JSON Schemas include the new fields alongside the v1 package", () => {
+  for (const key of ["format", "id", "version", "art", "avatar", "scene"]) assert.ok(JSON.stringify(TUTOR_JSON_SCHEMA).includes(`"${key}"`), key);
+  for (const schema of [TUTOR_MANIFEST_JSON_SCHEMA, TUTOR_BUNDLE_JSON_SCHEMA]) {
+    const text = JSON.stringify(schema);
+    for (const key of ["format", "id", "version", "art", "character", "scene", "topics"]) assert.ok(text.includes(`"${key}"`), key);
+  }
+});
+
+test("origin JSON parses only recognised source metadata", () => {
+  assert.deepEqual(parseTutorOrigin(JSON.stringify({ kind: "github", owner: "o", repo: "r", ref: "HEAD", path: "tutors/nils", id: "nils-the-baker", version: "1.0.0", customized: true })),
+    { kind: "github", owner: "o", repo: "r", ref: "HEAD", path: "tutors/nils", id: "nils-the-baker", version: "1.0.0", customized: true });
+  assert.deepEqual(parseTutorOrigin(JSON.stringify({ id: "nils-the-baker", version: "1.0.0", customized: false })), { id: "nils-the-baker", version: "1.0.0", customized: false });
+  assert.deepEqual(parseTutorOrigin(JSON.stringify({ version: "1.0.0", customized: false })), { version: "1.0.0", customized: false });
+  assert.equal(parseTutorOrigin("{"), undefined);
+  assert.equal(parseTutorOrigin(JSON.stringify({ version: "nope" })), undefined);
+  assert.equal(parseTutorOrigin(JSON.stringify({ id: "Nils!" })), undefined);
+  assert.equal(parseTutorOrigin(null), undefined);
+  assert.deepEqual(parseTutorOrigin(JSON.stringify({ id: "nils", version: "1.0.0", futureField: { keep: true } })),
+    { id: "nils", version: "1.0.0", futureField: { keep: true } }, "unknown origin keys pass through");
+  assert.deepEqual(mergedTutorOrigin(JSON.stringify({ id: "nils", version: "1.0.0", futureField: true }), { customized: true }),
+    { id: "nils", version: "1.0.0", futureField: true, customized: true });
+  assert.deepEqual(mergedTutorOrigin(JSON.stringify({ kind: "gitlab", owner: "o", version: "bad" }), { version: "2.0.0", customized: true }),
+    { kind: "gitlab", owner: "o", version: "2.0.0", customized: true }, "a schema-failing stored origin keeps its raw object");
+  assert.deepEqual(mergedTutorOrigin("not json", { customized: true }), { customized: true });
+  assert.equal(mergedTutorOrigin(null, {}), null);
 });
 
 test("an exported file is named from the slugified tutor name", () => {

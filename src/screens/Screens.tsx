@@ -73,7 +73,7 @@ export function TutorSheet() {
       <h3 style={{ textAlign: "center" }}>{t("tutor.pick")}</h3>
       {castOf(tutors).map(({ id, ch }) => (
         <button key={id} className="tutor-pick" onClick={() => { closeSheet(); start(`tutor:${id}`); }}>
-          <Face spec={ch.face} color={ch.color} label={ch.name} scene={id} image={ch.avatar} sceneImage={ch.scene} />
+          <Face spec={ch.face} color={ch.color} label={ch.name} scene={id} image={ch.avatar} sceneImage={ch.scene} art={ch.art} />
           <b className="call-name">{ch.name}</b>
         </button>
       ))}
@@ -426,7 +426,7 @@ export function Shop() {
       {item("refill", "drop", "var(--sky)", "var(--blue-dark)", 350)}
       {item("doubleXp", "clock", "var(--sky)", "var(--blue-dark)", 120)}
       {item("legendary", "spark", "var(--purple-tint)", "var(--purple-dark)", LEGEND_PRICE)}
-      {s.legendTickets > 0 && <p className="muted small">{t("learn.legendTicket", { count: s.legendTickets })}</p>}
+      {s.gameOn && s.legendTickets > 0 && <p className="muted small">{t("learn.legendTicket", { count: s.legendTickets })}</p>}
     </>
   );
 }
@@ -521,8 +521,8 @@ export function Profile() {
       <div className="od-grid profile-stats" style={{ "--od-gap": "var(--s-3)", marginTop: "var(--s-5)" } as React.CSSProperties}>
         {stat(t("profile.streakDays", { count: s.streak }), t("profile.streak"), "var(--green)", () => go("garden"))}
         {stat(xp, t("profile.totalXp"), "var(--gold-dark)")}
-        {stat(league.name, t("profile.currentLeague"), "var(--blue)")}
-        {stat(t("profile.top3"), t("profile.bestLeague"), "var(--green-dark)")}
+        {s.gameOn && stat(league.name, t("profile.currentLeague"), "var(--blue)")}
+        {s.gameOn && stat(t("profile.top3"), t("profile.bestLeague"), "var(--green-dark)")}
       </div>
       <h2 className="section-title">{t("goals.title")}</h2>
       <GoalsCard goals={goalsOf(s)} day={today()} xpDays={{ [s.day]: s.todayXp, ...s.xpDays }} wordDays={profileWords} speechMs={speechMs}
@@ -630,7 +630,7 @@ function CastPicker({ value, onChange }: { value: CharacterId; onChange: (c: Cha
         {castOf(tutors).map(({ id, ch }) => (
           <button key={id} role="radio" aria-checked={value === id} aria-label={ch.name} title={ch.name} className={`btn ${value === id ? "btn-blue" : "btn-ghost"}`}
             style={{ padding: "var(--s-2)" }} onClick={() => onChange(id)}>
-            <Face spec={ch.face} color={ch.color} size={44} label={ch.name} image={ch.avatar} />
+            <Face spec={ch.face} color={ch.color} size={44} label={ch.name} image={ch.avatar} art={ch.art} />
           </button>
         ))}
       </div>
@@ -852,41 +852,43 @@ export function Roleplay() {
   const { t } = useTranslation();
   const { toast, openSheet, tutors, relationships } = useApp();
   const speakBlock = useSpeakBlock();
+  const start = useStartLesson();
   return (
     <>
       <h1 className="section-title">{t("roleplay.title")}</h1>
       <p className="muted" style={{ marginBottom: "var(--s-5)" }}>{t("roleplay.subtitle")}</p>
-      <button className="card row-item" style={{ marginBottom: "var(--s-5)", width: "100%" }} onClick={() => openSheet(<RehearseSheet />)}>
-        <span style={iconBox("var(--sky)", "var(--blue)")}><Icon name="users" /></span>
-        <span className="od-field od-fill"><b>{t("roleplay.rehearse")}</b><span className="muted small">{t("roleplay.rehearseDesc")}</span></span>
-        <span className="btn btn-blue pe-none">{t("roleplay.start")}</span>
-      </button>
-      <div className="rp-grid">
+      <div className="rp-list">
         {castOf(tutors).map(({ id, ch, tutor }) => {
           const rel = relationships[id];
           const fresh = rel && nextMoment(levelOf(rel.xp), rel.seen, ch.story);
+          const story = t("roleplay.storyTitle", { name: ch.name });
           return (
-            <div className="card rp-card" key={id}>
+            <div className="card rp-row" key={id}>
               <div className="rp-face">
-                <Face spec={ch.face} color={ch.color} label={ch.name} scene={id} image={ch.avatar} sceneImage={ch.scene} />
+                <Face spec={ch.face} color={ch.color} label={ch.name} scene={id} image={ch.avatar} sceneImage={ch.scene} art={ch.art} />
                 <LevelRing rel={rel} color={ch.color} name={ch.name} />
               </div>
-              <span className="od-field"><b>{ch.name}</b><span className="muted">{tutor ? ch.topics[0]?.goal : t(`roleplay.roles.${id}`)}</span></span>
+              <span className="od-field od-fill rp-info">
+                <span className="rp-sub">
+                  <b>{ch.name}</b>
+                  <button className="rp-icon-btn" aria-label={story} title={story} onClick={() => openSheet(<StoryList id={id} ch={ch} />)}>
+                    <Icon name="info" />{fresh && <span className="rp-dot" />}
+                  </button>
+                </span>
+                <span className="muted small rp-desc">{tutor ? ch.topics[0]?.goal : t(`roleplay.roles.${id}`)}</span>
+              </span>
               <span className="rp-actions">
-                <button className="btn btn-ghost" onClick={() => openSheet(<TopicSheet who={id} voice={false} />)}>{t("roleplay.chat")}</button>
-                <button className="btn btn-blue" onClick={() => speakBlock ? toast(t(speakBlock)) : openSheet(<TopicSheet who={id} voice />)}><Icon name="video" /> {t("roleplay.call")}</button>
-                <button className="btn btn-ghost rp-story" onClick={() => openSheet(<StoryList id={id} ch={ch} />)}>
-                  <Icon name="story" /> {t("roleplay.storyTitle", { name: ch.name })}
-                  {fresh && <span className="rp-story-new">{t("roleplay.storyNew")}</span>}
-                </button>
+                <button className="btn btn-blue" onClick={() => speakBlock ? toast(t(speakBlock)) : start(`tutor:${id}`)}><Icon name="video" /> {t("nav.live")}</button>
+                <button className="btn btn-ghost rp-icon" aria-label={t("roleplay.chat")} title={t("roleplay.chat")} onClick={() => openSheet(<TopicSheet who={id} voice={false} />)}><Icon name="chat" /></button>
+                <button className="btn btn-ghost rp-icon" aria-label={t("roleplay.call")} title={t("roleplay.call")} onClick={() => speakBlock ? toast(t(speakBlock)) : openSheet(<TopicSheet who={id} voice />)}><Icon name="phone" /></button>
               </span>
             </div>
           );
         })}
         {/* Add / manage tutors lives at the end of the cast, opening the same sheet the old "Manage" card did. */}
-        <button className="card rp-card rp-add" onClick={() => openSheet(<TutorsSheet />)}>
-          <span className="rp-face rp-add-face"><Icon name="user" /><b>+</b></span>
-          <span className="od-field"><b>{t("tutorManage.add")}</b><span className="muted">{t("tutorManage.cardDesc")}</span></span>
+        <button className="card rp-row rp-add" onClick={() => openSheet(<TutorsSheet />)}>
+          <span className="rp-face rp-add-face"><Icon name="user" /></span>
+          <span className="od-field od-fill"><b>{t("tutorManage.add")}</b><span className="muted small">{t("tutorManage.cardDesc")}</span></span>
         </button>
       </div>
     </>
@@ -937,11 +939,11 @@ export function Notifications() {
     s.lastActive === today()
       ? { icon: "roots", title: t("notifications.streakSafe"), desc: t("notifications.streakSafeDesc", { count: s.streak }) }
       : { icon: "roots", title: t(s.streak ? "notifications.streakRisk" : "notifications.streakStart"), desc: t(s.streak ? "notifications.streakRiskDesc" : "notifications.streakStartDesc", { count: s.streak }) },
-    { icon: "trophy", title: t("notifications.league", { rank, name }), desc: !zones(s.league?.tier ?? 0).up ? t("notifications.leagueTop", { count: DEMOTE }) : t(rank <= PROMOTE ? "notifications.leagueUp" : "notifications.leagueChase", { count: PROMOTE }) },
   ];
-  if (last && last !== "stay") items.push({ icon: "trophy", title: t(last === "up" ? "league.promoted" : "league.demoted", { name }), desc: "" });
+  if (s.gameOn) items.push({ icon: "trophy", title: t("notifications.league", { rank, name }), desc: !zones(s.league?.tier ?? 0).up ? t("notifications.leagueTop", { count: DEMOTE }) : t(rank <= PROMOTE ? "notifications.leagueUp" : "notifications.leagueChase", { count: PROMOTE }) });
+  if (s.gameOn && last && last !== "stay") items.push({ icon: "trophy", title: t(last === "up" ? "league.promoted" : "league.demoted", { name }), desc: "" });
   if (ahead) items.push({ icon: "users", title: t("notifications.passed", { name: ahead.name }), desc: t("notifications.passedDesc", { name: ahead.name }) });
-  if (s.chests) items.push({ icon: "basket", title: t("notifications.chest"), desc: t("notifications.chestDesc") });
+  if (s.gameOn && s.chests) items.push({ icon: "basket", title: t("notifications.chest"), desc: t("notifications.chestDesc") });
   return (
     <>
       <h1 className="section-title" style={{ marginTop: "var(--s-6)" }}>{t("notifications.title")}</h1>

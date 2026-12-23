@@ -16,11 +16,12 @@ const BASE_PROFILE = { name: "Dev", color: "#467e39", uiLang: "en", nativeLang: 
 
 const PROGRESS_IDS: ScenarioId[] = ["progress-new", "progress-streak", "progress-level", "progress-achievements", "progress-roll"];
 const DROPS_IDS: ScenarioId[] = ["drops-empty", "drops-off", "drops-rich"];
+const GAME_IDS: ScenarioId[] = ["game-off"];
 const COURSE_IDS: ScenarioId[] = ["course-none", "course-picker", "course-midlesson"];
 const AI_IDS: ScenarioId[] = ["ai-none", "ai-ok", "ai-error", "ai-slow", "ai-nokey"];
 const TTS_IDS: ScenarioId[] = ["tts-nokey", "tts-slow"];
 const NET_IDS: ScenarioId[] = ["net-offline", "net-online"];
-const SEEDED = new Set<ScenarioId>([...PROGRESS_IDS, ...DROPS_IDS, ...COURSE_IDS, ...AI_IDS, ...TTS_IDS, ...NET_IDS]);
+const SEEDED = new Set<ScenarioId>([...PROGRESS_IDS, ...DROPS_IDS, ...GAME_IDS, ...COURSE_IDS, ...AI_IDS, ...TTS_IDS, ...NET_IDS]);
 
 /** True when the scenario DB has no profiles yet (the seed-on-empty guard). */
 export async function isDevDbEmpty(sql: SqlDb): Promise<boolean> {
@@ -32,7 +33,7 @@ export async function setSetting(sql: SqlDb, key: string, value: string | null) 
   await sql.execute("INSERT INTO device_settings(key, value) VALUES ($1, $2) ON CONFLICT(key) DO UPDATE SET value = $2", [key, value]);
 }
 
-const baseStats = (patch: Partial<Stats> = {}): Stats => ({ ...NEW_STATS, day: today(), hearts: 5, ...patch });
+const baseStats = (patch: Partial<Stats> = {}): Stats => ({ ...NEW_STATS, gameAsked: true, day: today(), hearts: 5, ...patch });
 
 export async function createProfile(
   sql: SqlDb,
@@ -202,6 +203,14 @@ export async function seedDrops(sql: SqlDb, courses: Course[], id: ScenarioId) {
   throw new Error(`dev seed: unknown drops scenario ${id}`);
 }
 
+export async function seedGame(sql: SqlDb, courses: Course[], id: ScenarioId) {
+  if (id === "game-off") {
+    await baseProfile(sql, courses, { gameOn: false, gameAsked: true, streak: 12, bestStreak: 20, gems: 250, chests: 2, hearts: 5 });
+    return;
+  }
+  throw new Error(`dev seed: unknown game scenario ${id}`);
+}
+
 export async function seedCourse(sql: SqlDb, courses: Course[], id: ScenarioId) {
   if (id === "course-none") {
     await baseProfile(sql, courses, {}, { courseIso: null });
@@ -269,6 +278,7 @@ export async function applyScenario(sql: SqlDb, courses: Course[], id: ScenarioI
   if (!(await isDevDbEmpty(sql))) return false;
   if (PROGRESS_IDS.includes(id)) await seedProgress(sql, courses, id);
   else if (DROPS_IDS.includes(id)) await seedDrops(sql, courses, id);
+  else if (GAME_IDS.includes(id)) await seedGame(sql, courses, id);
   else if (COURSE_IDS.includes(id)) await seedCourse(sql, courses, id);
   else if (AI_IDS.includes(id)) await seedAi(sql, courses, id);
   else if (TTS_IDS.includes(id)) await seedTts(sql, courses, id);

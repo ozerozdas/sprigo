@@ -164,6 +164,12 @@ svg{display:block}
 .stat-chip{display:flex;align-items:center;gap:var(--s-3);font-weight:800;font-size:var(--fs-15)}
 .stat-chip svg{width:24px;height:24px}
 .stat-chip svg.tree{width:32px;height:32px;margin:-6px -2px}
+/* Game elements off: the two remaining items share the strip equally, each with its label; long names truncate.
+   The course flag keeps the same box as its game-on chip, with the name as plain text beside it. */
+.stat-strip-plain .stat-chip{flex:1 1 0;min-width:0;justify-content:flex-start;text-align:left}
+.stat-strip-plain .stat-chip > svg{flex:none}
+.stat-strip-plain .stat-course > .course-chip{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.stat-strip-plain .stat-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-15);font-weight:800}
 
 /* ===== chunky buttons ===== */
 .btn{
@@ -307,7 +313,7 @@ html[data-theme="dark"] .node-label{background:var(--btd,var(--bg))}
 .course-badge.accuracy{border-color:var(--border);background:var(--surface);color:var(--text-muted)}
 /* Onboarding language picker: native radios (one tab stop, arrow keys) styled as the course sheet's card rows. */
 .course-picker{max-height:min(320px,45vh);overflow-y:auto;overscroll-behavior-y:auto;padding:var(--s-1)}
-.course-option{position:relative;text-align:left;padding:var(--s-3) var(--s-4);cursor:pointer}
+.course-option{position:relative;flex:none;text-align:left;padding:var(--s-3) var(--s-4);cursor:pointer}
 .course-option:has(.course-radio:checked){border-color:var(--green);background:var(--green-tint)}
 .course-option:has(.course-radio:focus-visible){outline:3px solid var(--blue);outline-offset:2px}
 .course-radio{position:absolute;inset-block-start:0;inset-inline-start:0;width:1px;height:1px;margin:0;opacity:0}
@@ -508,6 +514,7 @@ button[aria-busy="true"]{cursor:progress}
 .sheet p{color:var(--text-muted);margin-bottom:var(--s-6)}
 .sheet .btn{margin:var(--s-2) 0}
 .sheet .btn + .btn{margin-top:var(--s-4)}
+.sheet .rp-actions .btn{margin:0} /* side-by-side buttons share one baseline */
 /* Segmented choices in a sheet: no stacked-button margins, so the row lines up, and equal widths. */
 .sheet .seg .btn{margin:0;flex:1 1 0;min-width:max-content}
 .sheet-balance{justify-content:center;margin:calc(-1 * var(--s-3)) 0 var(--s-5)}
@@ -649,6 +656,22 @@ button[aria-busy="true"]{cursor:progress}
 :root[data-motion="reduce"] .survey-rail{transition:none}
 :root[data-motion="reduce"] .survey-card{transition:none}
 
+/* One-time feedback nudge (1.21): a small bottom-right card, above the phone bottom nav. */
+.feedback-nudge{
+  position:fixed;right:max(var(--s-5),env(safe-area-inset-right));bottom:calc(var(--s-6) + env(safe-area-inset-bottom));
+  z-index:40;display:flex;flex-direction:column;gap:var(--s-3);width:min(340px,calc(100vw - 2*var(--s-5)));
+  padding:var(--s-3) var(--s-4);border:2px solid var(--border);border-radius:var(--r-card);background:var(--card);
+  box-shadow:var(--elev);overflow-wrap:anywhere;
+}
+.feedback-nudge-head{display:flex;align-items:flex-start;gap:var(--s-2)}
+.feedback-nudge-head p{flex:1;margin:0;font-weight:800;font-size:var(--fs-13);line-height:1.35}
+.feedback-nudge-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--s-2)}
+.feedback-nudge .btn{min-height:36px;padding:var(--s-2) var(--s-4);font-size:var(--fs-13)}
+.feedback-nudge.rail-card{position:static;width:auto;margin-bottom:0;box-shadow:none} /* wide screens: in the rail flow, clear of its cards */
+@media (max-width:767px){
+  .feedback-nudge{right:max(var(--s-3),env(safe-area-inset-right));bottom:calc(88px + env(safe-area-inset-bottom));width:min(340px,calc(100vw - 2*var(--s-3)))}
+}
+
 /* Stories and roleplay chat (Faz 4; not in the design) */
 .chat{display:flex;flex-direction:column;gap:var(--s-3)}
 .bubble{align-self:flex-start;max-width:85%;display:flex;flex-direction:column;gap:var(--s-2);text-align:start;font:inherit;font-weight:700;font-size:var(--fs-17);color:var(--text);
@@ -686,6 +709,7 @@ button.bubble:hover{border-color:var(--blue)}
 /* Guidebook sheet (DECISIONS B8; not in the design) */
 .sheet:has(.guide){max-width:620px;text-align:left}
 .sheet:has(.sheet-wide){max-width:560px;text-align:left}
+.sheet:has(> .tutor-form){max-width:680px} /* tutor editor: room for the long persona and topic fields */
 .mem-list{list-style:disc;padding-left:var(--s-6);margin:var(--s-2) 0 0}
 .mem-list li::marker{color:var(--text-faint)}
 .mem-item{display:flex;align-items:flex-start;gap:var(--s-2)}
@@ -753,7 +777,9 @@ button.bubble:hover{border-color:var(--blue)}
 /* Character faces: parts in src/face/parts.tsx, variables set by src/face/Face.tsx */
 .face{--blink:0;--look-x:0px;--look-y:0px;--brow:0px;--raise:0px;display:block;flex:none;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--c) 30%,var(--surface))}
 .face{position:relative}
+.face.has-art{border-radius:0}
 .face svg{position:relative;display:block;width:100%;height:100%}
+.face .face-svg{position:relative;display:block;width:100%;height:100%}
 .face .scene{position:absolute;inset:0}
 .face .scene-img,.face .face-img{width:100%;height:100%;object-fit:cover}
 .face .face-img{position:absolute;inset:0}
@@ -794,6 +820,23 @@ html[data-theme="dark"]:not([data-contrast="high"]) .rp-story-new{color:var(--go
 .rp-add-face{display:flex;align-items:center;justify-content:center;gap:var(--s-2);background:var(--purple-tint);color:var(--purple-dark);font-size:var(--fs-34)}
 .rp-add-face svg{width:48px;height:48px}
 @media (max-width:560px){.rp-grid{grid-template-columns:1fr}}
+/* Roleplay list: one compact row per tutor */
+.rp-list{display:flex;flex-direction:column;gap:var(--s-3)}
+.rp-row{display:flex;align-items:center;gap:var(--s-4);padding:var(--s-3) var(--s-4);width:100%}
+.rp-row .rp-face{flex:none;width:64px;height:64px;aspect-ratio:auto;border-radius:50%}
+.rp-row .rp-ring{top:auto;right:-2px;bottom:-2px;width:24px;height:24px;padding:1px}
+.rp-row .rp-ring-num{font-size:18px}
+.rp-info{min-width:0}
+.rp-sub{display:flex;align-items:center;gap:var(--s-2);min-width:0}
+.rp-desc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-icon-btn{position:relative;flex:none;display:inline-flex;padding:2px;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:50%}
+.rp-icon-btn:hover{color:var(--blue)}
+.rp-icon-btn svg{width:18px;height:18px}
+.rp-dot{position:absolute;top:0;right:0;width:8px;height:8px;border-radius:50%;background:var(--gold)}
+.rp-row .rp-actions{display:flex;flex:none;align-items:center;gap:var(--s-2)}
+.rp-row .rp-icon{padding-left:0;padding-right:0;width:44px;justify-content:center}
+.rp-row.rp-add .rp-add-face svg{width:28px;height:28px}
+@media (max-width:560px){.rp-row{flex-wrap:wrap}.rp-row .rp-actions{width:100%}.rp-row .rp-actions .btn-blue{flex:1}}
 /* Tutor picker: one wide scene per tutor, name as a badge */
 .tutor-pick{position:relative;display:block;width:100%;aspect-ratio:2/1;padding:0;border:0;border-radius:var(--r);overflow:hidden;cursor:pointer;transition:transform .12s}
 .tutor-pick:hover{transform:scale(1.015)}

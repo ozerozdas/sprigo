@@ -708,7 +708,9 @@
     "surveys": "Anketleri denetle",
     "surveysDesc": "Öğren ekranını açtığında Sprigo en fazla bir kısa soru ister ve orada gösterir. Bu isteğin hiç yapılmaması için kapat.",
     "sendFeedback": "Geri bildirim",
-    "sendFeedbackDesc": "Bir fikir, bir hata, eksik bir şey. Anonimdir ve yalnızca Gönder'e bastığında iletilir."
+    "sendFeedbackDesc": "Bir fikir, bir hata, eksik bir şey. Anonimdir ve yalnızca Gönder'e bastığında iletilir.",
+    "gameElements": "Oyun öğeleri",
+    "gameElementsDesc": "Jetonlar, damlalar, hasat sepetleri, ligler, Ustalık ve mağaza. Kapalıyken bunlar gizlenir; sera öğeleri ve XP artırıcıları duraklar, XP, kökler ve günlük ilerlemen kalır."
   },
   "devLogs": {
     "title": "Günlükler",
@@ -762,7 +764,8 @@
     "quitDesc": "Bu dersteki ilerlemen kaybolacak.",
     "quit": "Bırak",
     "keepGoing": "Devam et",
-    "close": "Kapat"
+    "close": "Kapat",
+    "gameOffAll": "Tüm oyun öğelerini kapat"
   },
   "lesson": {
     "dialog": "Ders",
@@ -1181,6 +1184,9 @@
     "removeTopic": "{{n}}. konuyu kaldır",
     "avatar": "Avatar (PNG veya WebP)",
     "scene": "Sahne (PNG veya WebP)",
+    "characterArt": "Karakter görseli (SVG)",
+    "sceneArt": "Sahne görseli",
+    "artLocked": "Kilitli: bu öğretmenin görselleri paketinden gelir.",
     "chooseImage": "Görsel seç",
     "changeImage": "Görseli değiştir",
     "clearImage": "{{label}} kaldır",
@@ -1200,7 +1206,8 @@
     "more": "{{name}} için seçenekler",
     "exported": "{{name}} dışa aktarıldı.",
     "exportFailed": "Tutor dışa aktarılamadı.",
-    "import": "Tutor içe aktar",
+    "import": "İçe aktar",
+    "discover": "Keşfet",
     "importFile": "Tutor dosyası",
     "importTitle": "Tutor içe aktar",
     "importConfirm": "Bu içeriğin sorumluluğunu alıyorum",
@@ -1213,6 +1220,45 @@
     "fileTooLarge": "Bu dosya {{size}} sınırından büyük.",
     "imageFailed": "Görsel okunamadı.",
     "errors": "Önce şunları düzeltin:",
+    "importTabFile": "Dosyadan",
+    "importTabRepo": "Depodan",
+    "importChooseFile": "Dosya seç",
+    "importFileHint": "Bir tutor dosyası seçin (.json). Hem güncel hem eski biçim çalışır.",
+    "repoUrl": "GitHub deposu veya manifest bağlantısı",
+    "repoUrlPlaceholder": "https://github.com/owner/repo or https://…/sprigo-tutor.json",
+    "repoPublic": "Yalnızca herkese açık depolar. Oturum açma veya belirteç kullanılmaz.",
+    "repoFind": "Tutorları bul",
+    "repoFinding": "Depo okunuyor…",
+    "repoFound": "İçe aktarılacak tutorları seçin:",
+    "repoVersion": "v{{version}}",
+    "repoImportSelected": "Seçilenleri içe aktar ({{count}})",
+    "repoImporting": "Tutorlar indiriliyor…",
+    "repoNoTutors": "Tutor bulunamadı.",
+    "repoErrUnsupported": "Herkese açık bir GitHub depo bağlantısı, içindeki bir klasör bağlantısı veya bir sprigo-tutor.json dosyasına https bağlantısı kullanın.",
+    "repoErrNotFound": "Bu adreste tutor bulunamadı (404).",
+    "repoErrRateLimit": "GitHub şu anda istekleri sınırlıyor. Birkaç dakika bekleyip yeniden deneyin.",
+    "repoErrTooLarge": "Bu tutor veya dosyalarından biri içe aktarmak için çok büyük.",
+    "repoErrNetwork": "Sunucuya ulaşılamadı. Bağlantınızı denetleyip yeniden deneyin.",
+    "repoErrInvalidIndex": "Bu tutor dizini geçerli değil.",
+    "repoErrInvalidManifest": "Bu tutor manifesti geçerli değil.",
+    "repoErrInvalidArt": "Bu tutorun görselleri geçerli değil.",
+    "repoErrNoSource": "Bu tutor nereden geldiğini kaydetmiyor.",
+    "importedCountToast": "{{count}} tutor içe aktarıldı.",
+    "update": "Güncelle",
+    "updateName": "{{name}} güncelle",
+    "updateTitle": "{{name}} güncellensin mi?",
+    "updateChecking": "Güncellemeler denetleniyor…",
+    "updateUpToDate": "Zaten güncel (v{{version}}).",
+    "updateVersion": "v{{from}} → v{{to}}",
+    "updateDesc": "En son sürüm tutorun bilgilerini ve görsellerini değiştirir. Sohbetleriniz ve bu tutorun anımsadıkları kalır.",
+    "updateCustomizedWarn": "Bu tutorda düzenleme yaptınız. Güncelleme, düzenlemelerinizin yerine depodaki sürümü koyar.",
+    "updateAction": "Tutoru güncelle",
+    "updating": "Güncelleme indiriliyor…",
+    "updatedToast": "{{name}} v{{version}} sürümüne güncellendi.",
+    "repoFailedFor": "{{name}} içe aktarılamadı:",
+    "repoNothingSaved": "Henüz hiçbir şey kaydedilmedi.",
+    "repoSavedPartial": "Zaten kaydedildi: {{names}}.",
+    "repoRetry": "Yeniden dene",
     "add": "Tutor ekle"
   },
   "biome": {
@@ -1498,7 +1544,13 @@
       "comment": "Eklemek istediğin bir şey? (İsteğe bağlı)",
       "rejected": "Sunucu bu yanıtı kabul etmedi. Sonra yeniden dene."
     },
-    "rejected": "Sunucu bu iletiyi kabul etmedi. Kısalt ya da GitHub'da bir sorun aç."
+    "rejected": "Sunucu bu iletiyi kabul etmedi. Kısalt ya da GitHub'da bir sorun aç.",
+    "nudge": {
+      "title": "Geri bildirim paylaşmak ister misin?",
+      "give": "Geri bildirim ver",
+      "later": "Şimdi değil",
+      "close": "Kapat"
+    }
   },
   "episode": {
     "title": "Dinleme bölümü",
@@ -1539,5 +1591,14 @@
     "questionN": "Soru {{n}} / {{total}}",
     "transcript": "Metin",
     "done": "Dinleme tamamlandı!"
+  },
+  "game": {
+    "title": "Öğrenme tarzını seç",
+    "playful": "Oyunlu",
+    "playfulDesc": "Jetonlar, damlalar, hasat sepetleri, ligler, Ustalık ve mağaza.",
+    "plain": "Sade",
+    "plainDesc": "Yalnızca dersler, XP, kökler ve günlük ilerlemen.",
+    "note": "Bunu istediğin zaman Ayarlar'dan değiştirebilirsin.",
+    "confirm": "Devam et"
   }
 }

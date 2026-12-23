@@ -32,6 +32,11 @@ export const BODY_MAX = 2000;
 export const COMMENT_MAX = 1000;
 /** Device setting: `"0"` turns the launch survey check off. Absent means on, as chosen for #233. */
 export const SURVEYS_CHECK = "surveys.check";
+/** Device setting: set to `"done"` once the one-time feedback nudge has been answered or dismissed. */
+export const FEEDBACK_NUDGE = "feedback.nudge";
+export const NUDGE_DONE = "done";
+/** Completed lessons (bare lesson step ids in `activity`) before the nudge is offered. */
+export const NUDGE_LESSONS = 3;
 /** Survey ids answered or dismissed on this device, so nothing is asked twice. */
 export const SURVEYS_DONE = "sprigo.surveys.done";
 const DONE_MAX = 50;
@@ -65,6 +70,23 @@ export const cleanBody = (body: string) => body.trim();
 
 /** The survey toggle is on unless the device stored the opt-out. */
 export const surveyCheckOn = (value: string | null) => value !== "0";
+
+export type NudgeState = {
+  /** `device_settings["feedback.nudge"]`: null until one of the nudge's actions is taken. */
+  flag: string | null;
+  /** Distinct completed lesson steps on the current profile, from `activity`. */
+  lessons: number;
+  /** A survey card is active or was shown this session. */
+  surveyActive: boolean;
+  route: string;
+  /** `surveys.check` is still on: turning surveys off silences the nudge too. */
+  surveysOn: boolean;
+};
+
+/** The one-time feedback nudge shows on the Learn screen, once this device is past three lessons and has no survey. */
+export function nudgeEligible({ flag, lessons, surveyActive, route, surveysOn }: NudgeState): boolean {
+  return flag === null && surveysOn && lessons >= NUDGE_LESSONS && !surveyActive && route === "learn";
+}
 
 /** Ids already answered or dismissed; a damaged or missing value simply asks again. */
 export function doneIds(raw: string | null): string[] {

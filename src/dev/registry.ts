@@ -1,10 +1,10 @@
 // Dev-only scenario catalogue (browser preview). Pure data: no app imports, so tests and the panel can both use it.
-export type ScenarioGroup = "boot" | "progress" | "drops" | "ai" | "tts" | "course" | "net";
+export type ScenarioGroup = "boot" | "progress" | "drops" | "game" | "ai" | "tts" | "course" | "net";
 
 export type ScenarioId =
   | "boot-future" | "boot-corrupt" | "boot-locked" | "boot-unreachable"
   | "progress-new" | "progress-streak" | "progress-level" | "progress-achievements" | "progress-roll"
-  | "drops-empty" | "drops-off" | "drops-rich"
+  | "drops-empty" | "drops-off" | "drops-rich" | "game-off"
   | "ai-none" | "ai-ok" | "ai-error" | "ai-slow" | "ai-nokey"
   | "tts-nokey" | "tts-slow"
   | "course-none" | "course-picker" | "course-midlesson"
@@ -16,6 +16,7 @@ export const GROUPS: { id: ScenarioGroup; label: string }[] = [
   { id: "boot", label: "Boot / error" },
   { id: "progress", label: "Progress" },
   { id: "drops", label: "Drops / economy" },
+  { id: "game", label: "Game elements" },
   { id: "ai", label: "AI" },
   { id: "tts", label: "Speech (TTS)" },
   { id: "course", label: "Course / content" },
@@ -37,6 +38,7 @@ export const SCENARIOS: ScenarioDef[] = [
   { id: "drops-empty", group: "drops", label: "Out of drops", hint: "hearts 0, drops on, gems 0" },
   { id: "drops-off", group: "drops", label: "Drops off", hint: "heartsOn false" },
   { id: "drops-rich", group: "drops", label: "Drops rich", hint: "1000 gems, 3 chests, 2 legend tickets, 5 hearts" },
+  { id: "game-off", group: "game", label: "Game elements off", hint: "gameOn false; XP, roots and quests kept" },
 
   { id: "ai-none", group: "ai", label: "No AI setup", hint: "No ai setting → first-run setup flow" },
   { id: "ai-ok", group: "ai", label: "AI ok", hint: "Mock Ollama config, shim answers ok" },

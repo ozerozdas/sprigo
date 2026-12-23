@@ -768,7 +768,9 @@
     "surveys": "Vyhľadávať ankety",
     "surveysDesc": "Pri otvorení obrazovky Učenie si Sprigo vyžiada najviac jednu krátku otázku a zobrazí ju tam. Vypnutím zastavíš tieto požiadavky.",
     "sendFeedback": "Spätná väzba",
-    "sendFeedbackDesc": "Napíš nápad, nahlás chybu alebo povedz, čo ti chýba. Správa je anonymná a odošle sa až po kliknutí na Odoslať."
+    "sendFeedbackDesc": "Napíš nápad, nahlás chybu alebo povedz, čo ti chýba. Správa je anonymná a odošle sa až po kliknutí na Odoslať.",
+    "gameElements": "Herné prvky",
+    "gameElementsDesc": "Mince, kvapky, košíky s úrodou, ligy, Majstrovská výzva a obchod. Po vypnutí sa skryjú a pozastavia sa skleníkové predmety a posilnenia XP; XP, korene a denný pokrok zostanú."
   },
   "devLogs": {
     "title": "Denníky",
@@ -834,7 +836,8 @@
     "quitDesc": "Prídeš o pokrok v tejto lekcii.",
     "quit": "Ukončiť",
     "keepGoing": "Pokračovať v učení",
-    "close": "Zavrieť"
+    "close": "Zavrieť",
+    "gameOffAll": "Vypnúť všetky herné prvky"
   },
   "lesson": {
     "dialog": "Lekcia",
@@ -1253,6 +1256,9 @@
     "removeTopic": "Odstrániť tému {{n}}",
     "avatar": "Avatar (PNG alebo WebP)",
     "scene": "Scéna (PNG alebo WebP)",
+    "characterArt": "Grafika postavy (SVG)",
+    "sceneArt": "Grafika scény",
+    "artLocked": "Uzamknuté: grafika tohto tútora pochádza z jeho balíka.",
     "chooseImage": "Vybrať obrázok",
     "changeImage": "Zmeniť obrázok",
     "clearImage": "Odstrániť: {{label}}",
@@ -1272,7 +1278,8 @@
     "more": "Možnosti: {{name}}",
     "exported": "Postava {{name}} bola exportovaná.",
     "exportFailed": "Lektora sa nepodarilo exportovať.",
-    "import": "Importovať lektora",
+    "import": "Importovať",
+    "discover": "Objaviť",
     "importFile": "Súbor lektora",
     "importTitle": "Importovať lektora",
     "importConfirm": "Za tento obsah zodpovedám ja",
@@ -1285,6 +1292,45 @@
     "fileTooLarge": "Tento súbor je väčší ako {{size}}.",
     "imageFailed": "Obrázok sa nepodarilo načítať.",
     "errors": "Najprv oprav tieto chyby:",
+    "importTabFile": "Zo súboru",
+    "importTabRepo": "Z repozitára",
+    "importChooseFile": "Vybrať súbor",
+    "importFileHint": "Vyberte súbor tutora (.json). Funguje aktuálny aj starší formát.",
+    "repoUrl": "Repozitár GitHub alebo URL manifestu",
+    "repoUrlPlaceholder": "https://github.com/owner/repo or https://…/sprigo-tutor.json",
+    "repoPublic": "Iba verejné repozitáre. Nepoužíva sa prihlásenie ani tokeny.",
+    "repoFind": "Nájsť tutorov",
+    "repoFinding": "Načítavam repozitár…",
+    "repoFound": "Vyberte tutory na import:",
+    "repoVersion": "v{{version}}",
+    "repoImportSelected": "Importovať vybrané ({{count}})",
+    "repoImporting": "Sťahujem tutory…",
+    "repoNoTutors": "Nenašli sa žiadne tutory.",
+    "repoErrUnsupported": "Použite odkaz na verejný repozitár GitHub, na priečinok v ňom alebo https odkaz na súbor sprigo-tutor.json.",
+    "repoErrNotFound": "Na tejto adrese sa nenašiel žiadny tutor (404).",
+    "repoErrRateLimit": "GitHub momentálne obmedzuje požiadavky. Počkajte niekoľko minút a skúste to znova.",
+    "repoErrTooLarge": "Tento tutor alebo jeden z jeho súborov je na import príliš veľký.",
+    "repoErrNetwork": "Nepodarilo sa spojiť so serverom. Skontrolujte pripojenie a skúste to znova.",
+    "repoErrInvalidIndex": "Tento index tutorov nie je platný.",
+    "repoErrInvalidManifest": "Tento manifest tutora nie je platný.",
+    "repoErrInvalidArt": "Obrázky tohto tutora nie sú platné.",
+    "repoErrNoSource": "Tento tutor neuvádza, odkiaľ pochádza.",
+    "importedCountToast": "Importované tutory: {{count}}.",
+    "update": "Aktualizovať",
+    "updateName": "Aktualizovať {{name}}",
+    "updateTitle": "Aktualizovať {{name}}?",
+    "updateChecking": "Hľadám aktualizácie…",
+    "updateUpToDate": "Už je aktuálny (v{{version}}).",
+    "updateVersion": "v{{from}} → v{{to}}",
+    "updateDesc": "Najnovšia verzia nahradí údaje a obrázky tutora. Vaše rozhovory a to, čo si tento tutor pamätá, zostávajú.",
+    "updateCustomizedWarn": "Tento tutor ste upravili. Aktualizácia nahradí vaše úpravy verziou z repozitára.",
+    "updateAction": "Aktualizovať tutora",
+    "updating": "Sťahujem aktualizáciu…",
+    "updatedToast": "{{name}} aktualizovaný na v{{version}}.",
+    "repoFailedFor": "Nepodarilo sa importovať {{name}}:",
+    "repoNothingSaved": "Zatiaľ nič nebolo uložené.",
+    "repoSavedPartial": "Už uložené: {{names}}.",
+    "repoRetry": "Skúsiť znova",
     "add": "Pridať lektora"
   },
   "biome": {
@@ -1580,7 +1626,13 @@
     "empty": "Najprv napíš správu.",
     "tooLong": "Správa musí mať menej ako {{max}} znakov.",
     "github": "Uprednostňuješ GitHub? Založ tam hlásenie.",
-    "rejected": "Server správu neprijal. Skráť ju alebo založ hlásenie na GitHube."
+    "rejected": "Server správu neprijal. Skráť ju alebo založ hlásenie na GitHube.",
+    "nudge": {
+      "title": "Chceš sa podeliť o spätnú väzbu?",
+      "give": "Dať spätnú väzbu",
+      "later": "Teraz nie",
+      "close": "Zavrieť"
+    }
   },
   "episode": {
     "title": "Epizóda na počúvanie",
@@ -1621,5 +1673,14 @@
     "questionN": "Otázka {{n}} z {{total}}",
     "transcript": "Prepis",
     "done": "Počúvanie dokončené!"
+  },
+  "game": {
+    "title": "Vyber si štýl učenia",
+    "playful": "Hravý",
+    "playfulDesc": "Mince, kvapky, košíky s úrodou, ligy, Majstrovská výzva a obchod.",
+    "plain": "Jednoduchý",
+    "plainDesc": "Len lekcie, XP, korene a tvoj denný pokrok.",
+    "note": "Môžeš to kedykoľvek zmeniť v Nastaveniach.",
+    "confirm": "Pokračovať"
   }
 }

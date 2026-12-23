@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "./fixtures/test";
 import { readFileSync } from "node:fs";
+import initSqlJs from "sql.js";
 import { ANSWER, BANK, FORM, PAIRS, mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => {
@@ -8,6 +9,26 @@ test.beforeEach(async ({ page }) => {
   // the deck over the test. The weekly report test installs its own clock on top of this one.
   await page.clock.setFixedTime(new Date("2026-06-15T10:00:00"));
 });
+
+/** Patches the first profile's stats in the browser-preview sql.js database saved in localStorage. */
+async function patchProfileStats(page: Page, patch: (stats: Record<string, unknown>) => void) {
+  const raw = await page.evaluate(() => localStorage.getItem("sprigo.devdb"));
+  expect(raw).toBeTruthy();
+  const SQL = await initSqlJs();
+  const db = new SQL.Database(Buffer.from(raw!, "base64"));
+  try {
+    const result = db.exec("SELECT id, stats FROM profiles")[0];
+    expect(result?.values.length).toBe(1);
+    const [id, json] = result!.values[0]!;
+    const stats = JSON.parse(String(json)) as Record<string, unknown>;
+    patch(stats);
+    db.run("UPDATE profiles SET stats = ? WHERE id = ?", [JSON.stringify(stats), Number(id)]);
+    const next = Buffer.from(db.export()).toString("base64");
+    await page.evaluate((b64) => localStorage.setItem("sprigo.devdb", b64), next);
+  } finally {
+    db.close();
+  }
+}
 
 /** First run: create a profile learning Spanish, then save the (mocked) local Ollama model. */
 async function onboard(page: Page) {
@@ -33,6 +54,155 @@ test("onboarding creates a profile and sets up local AI", async ({ page }) => {
   await page.getByRole("button", { name: "Learn" }).click();
   await expect(page.getByText("Greetings & Introductions")).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test.describe("game elements", () => {
+  test.use({ autoChoice: false });
+
+  test("choosing Plain turns game elements off, keeps progress and is asked once", async ({ page }) => {
+    await onboard(page);
+    const choice = page.getByRole("dialog", { name: "Choose your learning style" });
+    await expect(choice).toBeVisible();
+    await expect(choice.getByRole("radio", { name: /^Playful/ })).toBeChecked();
+    await expect(choice.getByText("You can change this anytime in Settings.")).toBeVisible();
+    await choice.getByRole("radio", { name: /^Plain/ }).click();
+    await expect(choice.getByRole("radio", { name: /^Plain/ })).toBeChecked();
+    await choice.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Learn" }).click();
+    const strip = page.locator(".rail-card .stat-strip");
+    await expect(strip.getByRole("button", { name: /Open your garden/ })).toBeVisible();
+    await expect(strip.getByRole("button", { name: "Switch course" })).toContainText("Spanish");
+    await expect(strip.getByRole("button", { name: /Open your garden/ })).toContainText("0 days");
+    const offCardH = (await page.locator(".rail-card").first().boundingBox())!.height;
+    await expect(strip.getByRole("img", { name: /coins?$/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Leagues" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Shop", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Daily Quests" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /League/ })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Profile", exact: true }).click();
+    await expect(page.getByText("Days of roots", { exact: true })).toBeVisible();
+    await expect(page.getByText("Total XP", { exact: true })).toBeVisible();
+    await expect(page.getByText("Current league", { exact: true })).toHaveCount(0);
+
+    await page.reload(); // not asked for the style again
+    await expect(page.getByRole("dialog", { name: "Choose your learning style" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Shop", exact: true })).toHaveCount(0);
+    await page.locator(".profile-switch").click();
+    await page.getByRole("menuitem", { name: "Settings" }).click();
+    await page.getByRole("tab", { name: "Preferences" }).click();
+    const game = page.getByRole("switch", { name: "Game elements" });
+    const gear = page.getByRole("button", { name: "Drops settings" });
+    await expect(game).toHaveAttribute("aria-checked", "false");
+    await expect(gear).toHaveCount(0);
+    await expect(page.getByRole("switch", { name: "Drops" })).toHaveCount(0); // no nested settings row
+    await game.click();
+    await expect(game).toHaveAttribute("aria-checked", "true");
+    await expect(gear).toBeVisible();
+    await expect(page.getByRole("button", { name: "Leagues" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Shop", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Learn" }).click();
+    await expect(page.locator(".rail-card .stat-strip").getByRole("img", { name: /coins?$/ })).toBeVisible();
+    await expect(page.locator(".rail-card .stat-strip .stat-label")).toHaveCount(0); // compact row back with game on
+    expect((await page.locator(".rail-card").first().boundingBox())!.height).toBe(offCardH); // same card height on and off
+  });
+
+  test("closing the game style choice keeps the preselected style and asks only once", async ({ page }) => {
+    await onboard(page);
+    const choice = page.getByRole("dialog", { name: "Choose your learning style" });
+    await expect(choice).toBeVisible();
+    await expect(choice.getByRole("radio", { name: /^Playful/ })).toBeChecked();
+    await page.locator(".sheet-scrim").click({ position: { x: 5, y: 5 } });
+    await expect(choice).toBeHidden();
+    await page.reload();
+    await expect(page.getByRole("dialog", { name: "Choose your learning style" })).toBeHidden();
+    await page.getByRole("tab", { name: "Preferences" }).click();
+    await expect(page.getByRole("switch", { name: "Game elements" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("button", { name: "Drops settings" })).toBeVisible();
+  });
+
+  test("dismissing after changing the game style uses the selected style and asks only once", async ({ page }) => {
+    await onboard(page);
+    const choice = page.getByRole("dialog", { name: "Choose your learning style" });
+    await expect(choice).toBeVisible();
+    await choice.getByRole("radio", { name: /^Plain/ }).click();
+    await expect(choice.getByRole("radio", { name: /^Plain/ })).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(choice).toBeHidden();
+    await page.reload();
+    await expect(page.getByRole("dialog", { name: "Choose your learning style" })).toBeHidden();
+    await page.getByRole("tab", { name: "Preferences" }).click();
+    await expect(page.getByRole("switch", { name: "Game elements" })).toHaveAttribute("aria-checked", "false");
+    await expect(page.getByRole("button", { name: "Drops settings" })).toHaveCount(0);
+  });
+
+  test("a weekly report due on the same launch as the game style choice is not lost", async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-11-23T10:00:00") }); // a Monday
+    await onboard(page);
+    const firstChoice = page.getByRole("dialog", { name: "Choose your learning style" });
+    await firstChoice.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Learn" }).click();
+    await runLesson(page, /Basic Greetings/);
+
+    await page.clock.setFixedTime(new Date("2026-11-30T10:00:00")); // next Monday: last week is due
+    await patchProfileStats(page, (stats) => { stats.gameAsked = false; }); // an upgrader who also owes the choice
+    await page.reload();
+    const choice = page.getByRole("dialog", { name: "Choose your learning style" });
+    await expect(choice).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Weekly report" })).toBeHidden();
+    await choice.getByRole("button", { name: "Continue" }).click();
+    const report = page.getByRole("dialog", { name: "Weekly report" });
+    await expect(report).toBeVisible();
+    await expect(report.locator(".od-field > b")).toHaveText(["XP", "New words", "Speaking minutes"]);
+    await report.getByRole("button", { name: "Close" }).click();
+    await page.reload(); // already reported, and the style is not asked again
+    await expect(page.getByRole("dialog", { name: "Weekly report" })).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "Choose your learning style" })).toBeHidden();
+  });
+});
+
+test("game elements off hides notification game items; turning on restores the balances", async ({ page }) => {
+  await page.goto("/?scenario=game-off");
+  await expect(page.locator(".app")).toBeVisible();
+  const strip = page.locator(".rail-card .stat-strip");
+  await expect(strip.getByRole("img", { name: /coins?$/ })).toHaveCount(0);
+  await page.locator(".profile-switch").click();
+  await page.getByRole("menuitem", { name: "Notifications" }).click();
+  const center = page.locator(".center");
+  await expect(center.getByRole("heading", { name: "Notifications" })).toBeVisible();
+  await expect(center.getByText("Your roots are drying out!")).toBeVisible();
+  await expect(center.getByText("You have an unopened harvest basket")).toHaveCount(0);
+  await expect(center.getByText(/in the .+ League/)).toHaveCount(0);
+
+  await page.locator(".profile-switch").click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Preferences" }).click();
+  await page.getByRole("switch", { name: "Game elements" }).click();
+  await page.locator(".profile-switch").click();
+  await page.getByRole("menuitem", { name: "Notifications" }).click();
+  await expect(center.getByText("You have an unopened harvest basket")).toBeVisible();
+  await expect(center.getByText(/in the .+ League/)).toBeVisible();
+  await page.getByRole("button", { name: "Learn" }).click();
+  const stripOn = page.locator(".rail-card .stat-strip");
+  await expect(stripOn.getByRole("img", { name: "250 coins" })).toBeVisible();
+  await expect(page.locator(".rail-card").getByRole("heading", { name: "You have an unopened harvest basket" })).toBeVisible();
+});
+
+test("the drops sheet turns all game elements off", async ({ page }) => {
+  await onboard(page);
+  await page.getByRole("button", { name: "Learn" }).click();
+  await page.locator(".rail-card .stat-strip").getByRole("button", { name: /About drops/ }).click();
+  const sheet = page.locator(".sheet");
+  await sheet.getByRole("button", { name: "Turn off all game elements" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("button", { name: "Leagues" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Shop", exact: true })).toHaveCount(0);
+  await expect(page.locator(".rail-card .stat-strip").getByRole("img", { name: /coins?$/ })).toHaveCount(0);
+  await page.locator(".profile-switch").click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Preferences" }).click();
+  await expect(page.getByRole("switch", { name: "Game elements" })).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("button", { name: "Drops settings" })).toHaveCount(0);
 });
 
 test("the model picker shows measured guidance", async ({ page }) => {
@@ -241,12 +411,16 @@ test("out-of-drops sheet turns drops off, continues the lesson and saves the set
   await page.locator(".profile-switch").click();
   await page.getByRole("menuitem", { name: "Settings" }).click();
   await page.getByRole("tab", { name: "Preferences" }).click();
-  const drops = page.getByRole("switch", { name: "Drops" });
-  await expect(drops).toHaveAttribute("aria-checked", "false");
+  const gear = page.getByRole("button", { name: "Drops settings" });
+  await expect(gear).toBeVisible();
+  await gear.click();
+  await expect(sheet.getByRole("switch", { name: "Drops" })).toHaveAttribute("aria-checked", "false");
+  await sheet.getByRole("button", { name: "Close" }).click();
   await page.reload(); // the choice sticks across restarts
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await page.getByRole("tab", { name: "Preferences" }).click();
-  await expect(page.getByRole("switch", { name: "Drops" })).toHaveAttribute("aria-checked", "false");
+  await gear.click();
+  await expect(sheet.getByRole("switch", { name: "Drops" })).toHaveAttribute("aria-checked", "false");
 });
 
 test("out-of-drops sheet turns drops off before a lesson starts", async ({ page }) => {
@@ -267,11 +441,11 @@ test("out-of-drops sheet turns drops off before a lesson starts", async ({ page 
   await expect(lesson.locator(".hearts-box")).toHaveCount(0);
 });
 
-test("turning drops off from the rail sheet updates the Settings switch", async ({ page }) => {
+test("turning drops off from the rail sheet updates the Drops settings sheet", async ({ page }) => {
   await onboard(page); // lands on Settings
   await page.getByRole("tab", { name: "Preferences" }).click();
-  const settingsToggle = page.getByRole("switch", { name: "Drops" });
-  await expect(settingsToggle).toHaveAttribute("aria-checked", "true");
+  const gear = page.getByRole("button", { name: "Drops settings" });
+  await expect(gear).toBeVisible();
   await page.locator(".rail-card .stat-strip").getByRole("button", { name: /About drops/ }).click();
   const sheet = page.locator(".sheet");
   const sheetToggle = sheet.getByRole("switch", { name: "Drops" });
@@ -280,7 +454,49 @@ test("turning drops off from the rail sheet updates the Settings switch", async 
   await expect(sheetToggle).toHaveAttribute("aria-checked", "false");
   await sheet.getByRole("button", { name: "Close" }).click();
   await expect(sheet).toBeHidden();
-  await expect(settingsToggle).toHaveAttribute("aria-checked", "false");
+  await gear.click();
+  await expect(sheet.getByRole("switch", { name: "Drops" })).toHaveAttribute("aria-checked", "false");
+});
+
+test("the game elements gear opens the Drops sheet and hides while game elements are off", async ({ page }) => {
+  await onboard(page);
+  await page.getByRole("tab", { name: "Preferences" }).click();
+  const game = page.getByRole("switch", { name: "Game elements" });
+  const gear = page.getByRole("button", { name: "Drops settings" });
+  await expect(game).toHaveAttribute("aria-checked", "true");
+  await expect(gear).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Drops" })).toHaveCount(0); // not a separate row anymore
+
+  // The gear opens the drops sheet; toggling there updates heartsOn and the rail chip.
+  await gear.click();
+  const sheet = page.locator(".sheet");
+  await expect(sheet.getByRole("heading", { name: "About drops" })).toBeVisible();
+  const toggle = sheet.getByRole("switch", { name: "Drops" });
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toBeHidden();
+  await page.getByRole("button", { name: "Learn" }).click();
+  const strip = page.locator(".rail-card .stat-strip");
+  await expect(strip.getByRole("button", { name: /About drops/ })).toHaveCount(0); // heartsOn off hides the chip
+
+  // Persisted: the gear sheet still shows drops off after the route change.
+  await page.locator(".profile-switch").click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Preferences" }).click();
+  await gear.click();
+  await expect(sheet.getByRole("switch", { name: "Drops" })).toHaveAttribute("aria-checked", "false");
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toBeHidden();
+
+  // Gone while game elements are off, back when they are on again.
+  await game.click();
+  await expect(game).toHaveAttribute("aria-checked", "false");
+  await expect(gear).toHaveCount(0);
+  await game.click();
+  await expect(game).toHaveAttribute("aria-checked", "true");
+  await expect(gear).toBeVisible();
 });
 
 test("the drop counter opens a sheet that explains drops and turns them off", async ({ page }) => {
@@ -527,14 +743,14 @@ test("a custom tutor is created through the UI, listed and can hold a chat", asy
   await list.getByRole("button", { name: "Close" }).click();
 
   await page.reload(); // the tutor comes back from the database, not from this session
-  await page.getByRole("button", { name: "Live lesson" }).click();
+  await page.locator(".sidebar").getByRole("button", { name: "Live lesson" }).click();
   const picker = page.getByRole("dialog");
   await expect(picker.getByRole("heading", { name: "Who should teach you today?" })).toBeVisible();
   await expect(picker.getByRole("button", { name: /Ada/ })).toBeVisible();
   await picker.getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Roleplay", exact: true }).click();
-  const card = page.locator(".rp-card", { hasText: "Ada" });
+  const card = page.locator(".rp-row", { hasText: "Ada" });
   await expect(card).toBeVisible();
   await expect(card.getByText("introduce yourself")).toBeVisible(); // a custom topic has no i18n key
   await card.getByRole("button", { name: "Chat" }).click();
@@ -550,7 +766,7 @@ test("a custom tutor is created through the UI, listed and can hold a chat", asy
 async function startChat(page: Page) {
   await onboard(page);
   await page.getByRole("button", { name: "Roleplay", exact: true }).click();
-  await page.locator(".rp-card", { hasText: "Mia" }).getByRole("button", { name: "Chat" }).click();
+  await page.locator(".rp-row", { hasText: "Mia" }).getByRole("button", { name: "Chat" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Check in" }).click();
   const chat = page.getByRole("dialog", { name: "Mia" });
   await expect(chat.locator("button.bubble", { hasText: "ok" })).toBeVisible();
@@ -602,7 +818,7 @@ test("sentence scores off: a chat turn sends no scoring call and shows no badge"
   page.on("request", (r) => { if ((r.postData() ?? "").includes('"grammar"')) scoring.push(r.url()); });
 
   await page.getByRole("button", { name: "Roleplay", exact: true }).click();
-  await page.locator(".rp-card", { hasText: "Mia" }).getByRole("button", { name: "Chat" }).click();
+  await page.locator(".rp-row", { hasText: "Mia" }).getByRole("button", { name: "Chat" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Check in" }).click();
   const chat = page.getByRole("dialog", { name: "Mia" });
   await expect(chat.locator("button.bubble", { hasText: "ok" })).toBeVisible();
@@ -618,7 +834,7 @@ test("a tutor package is imported, edited and deleted from the tutor list", asyn
   await onboard(page);
   await page.getByRole("button", { name: "Roleplay", exact: true }).click();
   await page.getByRole("button", { name: /Add a tutor/ }).click();
-  await page.getByRole("dialog", { name: "My tutors" }).getByRole("button", { name: "Import a tutor" }).click();
+  await page.getByRole("dialog", { name: "My tutors" }).getByRole("button", { name: "Import", exact: true }).click();
   await page.getByRole("dialog").locator('input[type="file"]').setInputFiles("e2e/fixtures/boris-tutor.json");
 
   const imported = page.getByRole("dialog", { name: "Import a tutor" });
@@ -651,7 +867,7 @@ test("a tutor exports as a package the import flow takes again", async ({ page }
   await page.getByRole("button", { name: "Roleplay", exact: true }).click();
   await page.getByRole("button", { name: /Add a tutor/ }).click();
   const list = page.getByRole("dialog", { name: "My tutors" });
-  await list.getByRole("button", { name: "Import a tutor" }).click();
+  await list.getByRole("button", { name: "Import", exact: true }).click();
   await page.getByRole("dialog").locator('input[type="file"]').setInputFiles("e2e/fixtures/boris-tutor.json");
   const imported = page.getByRole("dialog", { name: "Import a tutor" });
   await imported.getByLabel("I am responsible for this content").check();
@@ -670,7 +886,7 @@ test("a tutor exports as a package the import flow takes again", async ({ page }
   for (const rowOnly of ["id", "profile_id", "source", "created_at"]) expect(pkg).not.toHaveProperty(rowOnly);
   await expect(page.getByText("Boris exported.")).toBeVisible();
 
-  await list.getByRole("button", { name: "Import a tutor" }).click();
+  await list.getByRole("button", { name: "Import", exact: true }).click();
   await page.getByRole("dialog").locator('input[type="file"]').setInputFiles({
     name: "boris.sprigo-tutor.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(pkg)),
   });

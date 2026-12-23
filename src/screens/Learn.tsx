@@ -15,7 +15,7 @@ import { buildPath, checkpointId, levelsOf, unitRef, type Cefr, type PathNode, t
 import { cachedTitleTranslations, missingTitles, translateTitles } from "../titleTranslations";
 import { searchCourse, type Guidebook, type SearchHit, type SearchKind } from "../search";
 import { WrappedCard } from "../WrappedCard";
-import { SurveyCard } from "../FeedbackUi";
+import { SurveyCard, FeedbackNudge } from "../FeedbackUi";
 import * as db from "../db";
 import { dirOf, nativeDir } from "../textDir";
 
@@ -80,12 +80,13 @@ function UnitSection({ u, level, subs, native }: { u: PathUnit; level: Cefr; sub
     setS((s) => s.legendTickets ? { ...s, legendTickets: s.legendTickets - 1 } : { ...s, gems: s.gems - LEGEND_PRICE });
     start(`legend:${id}`);
   };
-  // Done steps: review, or the Mastery version (gold once passed).
+  // Done steps: review, or the Mastery version (gold once passed); game elements off hides Mastery.
   const doneStep = (n: PathNode) => openSheet(<>
-    <h3>{n.title}</h3><p>{t(legendary.has(n.id) ? "learn.legendDone" : "learn.legendDesc", { score: LEGEND_PASS })}</p>
-    <button className="btn btn-gold btn-block" onClick={() => startLegend(n.id)}>
+    <h3>{n.title}</h3>
+    {s.gameOn && <p>{t(legendary.has(n.id) ? "learn.legendDone" : "learn.legendDesc", { score: LEGEND_PASS })}</p>}
+    {s.gameOn && <button className="btn btn-gold btn-block" onClick={() => startLegend(n.id)}>
       <Icon name="star" /> {t("learn.legendary")} · {s.legendTickets ? t("learn.legendTicket", { count: s.legendTickets }) : <><Icon name="gem" />{LEGEND_PRICE}</>}
-    </button>
+    </button>}
     <button className="btn btn-ghost btn-block" onClick={() => { closeSheet(); start(n.id); }}>{t("learn.review")}</button>
   </>);
   const openChest = async (id: string) => {
@@ -114,8 +115,9 @@ function UnitSection({ u, level, subs, native }: { u: PathUnit; level: Cefr; sub
       <div className="path">
         <PathLines />
         {u.nodes.map((n, ni) => {
-          const off = PATH_OFF[((u.index - 1) * 3 + ni) % PATH_OFF.length];
-          const gold = n.kind === "step" && legendary.has(n.id);
+          const off = PATH_OFF[((u.index - 1) * 3 + ni) % PATH_OFF.length]; // full node index, so hiding a chest never shifts the rest
+          if (!s.gameOn && n.kind === "chest") return null;
+          const gold = s.gameOn && n.kind === "step" && legendary.has(n.id);
           const cls = n.kind === "step" ? `${n.state}${gold ? " legendary" : ""}` : `${n.kind} ${n.state}`;
           const name = n.kind === "chest" ? t("learn.chest") : n.title;
           const onClick =
@@ -402,6 +404,7 @@ export function Learn() {
       <LiveButton className="mobile-only" />
       {setup}{errors}
       <SurveyCard className="no-rail-only" />
+      <FeedbackNudge />
       <WrappedCard className="no-rail-only" />
       <SearchBox levelName={levelName} subs={shown} native={native} />
       <button className="btn btn-ghost" style={{ marginTop: "var(--s-6)" }} onClick={() => openSheet(<LevelSheet />)} aria-haspopup="dialog">

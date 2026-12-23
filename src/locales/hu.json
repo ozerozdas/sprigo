@@ -712,7 +712,9 @@
     "surveys": "Kérdőívek keresése",
     "surveysDesc": "Amikor megnyitod a Tanulás képernyőt, a Sprigo legfeljebb egy rövid kérdést kér, és ott megjeleníti. Kapcsold ki, ha soha ne induljon ez a kérés.",
     "sendFeedback": "Visszajelzés",
-    "sendFeedbackDesc": "Ötlet, hiba, valami hiányzó. Névtelen, és csak a Küldés gombra kattintva megy el."
+    "sendFeedbackDesc": "Ötlet, hiba, valami hiányzó. Névtelen, és csak a Küldés gombra kattintva megy el.",
+    "gameElements": "Játék elemek",
+    "gameElementsDesc": "Érmék, cseppek, szüreti kosarak, ligák, Mesterszint és a bolt. Kikapcsolva elrejti őket, és szünetelnek az üvegházi tárgyak és az XP-erősítők; az XP, a gyökerek és a napi haladás megmarad."
   },
   "devLogs": {
     "title": "Logs",
@@ -770,7 +772,8 @@
     "quitDesc": "Elveszíted a leckében elért haladásodat.",
     "quit": "Kilépés",
     "keepGoing": "Tanulok tovább",
-    "close": "Bezárás"
+    "close": "Bezárás",
+    "gameOffAll": "Minden játék elem kikapcsolása"
   },
   "lesson": {
     "dialog": "Lecke",
@@ -1189,6 +1192,9 @@
     "removeTopic": "{{n}}. téma eltávolítása",
     "avatar": "Avatár (PNG vagy WebP)",
     "scene": "Háttér (PNG vagy WebP)",
+    "characterArt": "Karakter kép (SVG)",
+    "sceneArt": "Jelenet kép",
+    "artLocked": "Zárolva: a tutor képe a csomagjából származik.",
     "chooseImage": "Kép kiválasztása",
     "changeImage": "Kép cseréje",
     "clearImage": "{{label}} eltávolítása",
@@ -1208,7 +1214,8 @@
     "more": "Lehetőségek – {{name}}",
     "exported": "{{name}} exportálva.",
     "exportFailed": "A tanárt nem sikerült exportálni.",
-    "import": "Tanár importálása",
+    "import": "Importálás",
+    "discover": "Felfedezés",
     "importFile": "Tanárfájl",
     "importTitle": "Tanár importálása",
     "importConfirm": "Felelős vagyok ezért a tartalomért",
@@ -1221,6 +1228,45 @@
     "fileTooLarge": "Ez a fájl nagyobb, mint {{size}}.",
     "imageFailed": "A képet nem sikerült beolvasni.",
     "errors": "Előbb javítsd ezeket:",
+    "importTabFile": "Fájlból",
+    "importTabRepo": "Tárolóból",
+    "importChooseFile": "Fájl kiválasztása",
+    "importFileHint": "Válassz egy tutor fájlt (.json). A jelenlegi és a régebbi formátum is működik.",
+    "repoUrl": "GitHub tároló vagy manifest URL",
+    "repoUrlPlaceholder": "https://github.com/owner/repo or https://…/sprigo-tutor.json",
+    "repoPublic": "Csak nyilvános tárolók. Bejelentkezés és token nem használatos.",
+    "repoFind": "Tutorok keresése",
+    "repoFinding": "Tároló olvasása…",
+    "repoFound": "Válaszd ki az importálandó tutorokat:",
+    "repoVersion": "v{{version}}",
+    "repoImportSelected": "Kiválasztottak importálása ({{count}})",
+    "repoImporting": "Tutorok letöltése…",
+    "repoNoTutors": "Nem található tutor.",
+    "repoErrUnsupported": "Használj nyilvános GitHub tárolóra, azon belüli mappára vagy egy sprigo-tutor.json fájlra mutató https hivatkozást.",
+    "repoErrNotFound": "Ezen a címen nem található tutor (404).",
+    "repoErrRateLimit": "A GitHub most korlátozza a kéréseket. Várj néhány percet, és próbáld újra.",
+    "repoErrTooLarge": "Ez a tutor vagy valamelyik fájlja túl nagy az importáláshoz.",
+    "repoErrNetwork": "Nem érhető el a kiszolgáló. Ellenőrizd a kapcsolatot, és próbáld újra.",
+    "repoErrInvalidIndex": "Ez a tutor index nem érvényes.",
+    "repoErrInvalidManifest": "Ez a tutor manifest nem érvényes.",
+    "repoErrInvalidArt": "Ennek a tutornak a képei nem érvényesek.",
+    "repoErrNoSource": "Ez a tutor nem rögzíti, honnan származik.",
+    "importedCountToast": "{{count}} tutor importálva.",
+    "update": "Frissítés",
+    "updateName": "{{name}} frissítése",
+    "updateTitle": "Frissíted: {{name}}?",
+    "updateChecking": "Frissítések keresése…",
+    "updateUpToDate": "Már naprakész (v{{version}}).",
+    "updateVersion": "v{{from}} → v{{to}}",
+    "updateDesc": "A legújabb verzió lecseréli a tutor adatait és képeit. A beszélgetéseid és amire ez a tutor emlékszik megmaradnak.",
+    "updateCustomizedWarn": "Szerkesztetted ezt a tutort. A frissítés a szerkesztéseidet a tárolóból származó verzióval helyettesíti.",
+    "updateAction": "Tutor frissítése",
+    "updating": "Frissítés letöltése…",
+    "updatedToast": "{{name}} frissítve erre: v{{version}}.",
+    "repoFailedFor": "{{name}} importálása nem sikerült:",
+    "repoNothingSaved": "Még semmi nem lett mentve.",
+    "repoSavedPartial": "Már mentve: {{names}}.",
+    "repoRetry": "Újrapróbálás",
     "add": "Tutor hozzáadása"
   },
   "biome": {
@@ -1506,7 +1552,13 @@
       "comment": "Van hozzáfűznivalód? (Nem kötelező)",
       "rejected": "A szerver nem fogadta el ezt a választ. Próbáld később."
     },
-    "rejected": "A szerver nem fogadta el ezt az üzenetet. Rövidítsd le, vagy nyiss hibajegyet a GitHubon."
+    "rejected": "A szerver nem fogadta el ezt az üzenetet. Rövidítsd le, vagy nyiss hibajegyet a GitHubon.",
+    "nudge": {
+      "title": "Szeretnél visszajelzést adni?",
+      "give": "Visszajelzés adása",
+      "later": "Most nem",
+      "close": "Bezárás"
+    }
   },
   "episode": {
     "title": "Hallgatási epizód",
@@ -1547,5 +1599,14 @@
     "questionN": "{{n}}. kérdés / {{total}}",
     "transcript": "Átirat",
     "done": "Hallgatás kész!"
+  },
+  "game": {
+    "title": "Válaszd ki a tanulási stílusodat",
+    "playful": "Játékos",
+    "playfulDesc": "Érmék, cseppek, szüreti kosarak, ligák, Mesterszint és a bolt.",
+    "plain": "Egyszerű",
+    "plainDesc": "Csak leckék, XP, gyökerek és a napi haladásod.",
+    "note": "Ezt bármikor módosíthatod a Beállításokban.",
+    "confirm": "Folytatás"
   }
 }

@@ -740,7 +740,9 @@
     "surveys": "Rechercher des sondages",
     "surveysDesc": "Quand tu ouvres l'écran Apprendre, Sprigo demande au plus une question courte et l'affiche là. Désactive pour ne jamais faire cette requête.",
     "sendFeedback": "Retour",
-    "sendFeedbackDesc": "Une idée, un bug, quelque chose qui manque. C'est anonyme et envoyé seulement quand tu appuies sur Envoyer."
+    "sendFeedbackDesc": "Une idée, un bug, quelque chose qui manque. C'est anonyme et envoyé seulement quand tu appuies sur Envoyer.",
+    "gameElements": "Éléments de jeu",
+    "gameElementsDesc": "Pièces, gouttes, paniers de récolte, ligues, Maîtrise et boutique. Désactivés, ils sont masqués et les objets de serre et bonus d'XP se mettent en pause ; l'XP, les racines et ta progression quotidienne restent."
   },
   "devLogs": {
     "title": "Logs",
@@ -802,7 +804,8 @@
     "quitDesc": "Tu perdras ta progression dans cette leçon.",
     "quit": "Quitter",
     "keepGoing": "Continuer",
-    "close": "Fermer"
+    "close": "Fermer",
+    "gameOffAll": "Désactiver tous les éléments de jeu"
   },
   "lesson": {
     "dialog": "Leçon",
@@ -1221,6 +1224,9 @@
     "removeTopic": "Retirer le sujet {{n}}",
     "avatar": "Avatar (PNG ou WebP)",
     "scene": "Décor (PNG ou WebP)",
+    "characterArt": "Illustration du personnage (SVG)",
+    "sceneArt": "Illustration de la scène",
+    "artLocked": "Verrouillé : l'illustration de ce tuteur vient de son paquet.",
     "chooseImage": "Choisir une image",
     "changeImage": "Changer l’image",
     "clearImage": "Retirer {{label}}",
@@ -1240,7 +1246,8 @@
     "more": "Options pour {{name}}",
     "exported": "{{name}} exporté.",
     "exportFailed": "Impossible d’exporter le tuteur.",
-    "import": "Importer un tuteur",
+    "import": "Importer",
+    "discover": "Découvrir",
     "importFile": "Fichier du tuteur",
     "importTitle": "Importer un tuteur",
     "importConfirm": "Je suis responsable de ce contenu",
@@ -1253,6 +1260,45 @@
     "fileTooLarge": "Ce fichier dépasse {{size}}.",
     "imageFailed": "L’image n’a pas pu être lue.",
     "errors": "Corrigez d’abord ceci :",
+    "importTabFile": "Depuis un fichier",
+    "importTabRepo": "Depuis un dépôt",
+    "importChooseFile": "Choisir un fichier",
+    "importFileHint": "Choisissez un fichier de tuteur (.json). Le format actuel et l'ancien fonctionnent.",
+    "repoUrl": "Dépôt GitHub ou URL du manifeste",
+    "repoUrlPlaceholder": "https://github.com/owner/repo or https://…/sprigo-tutor.json",
+    "repoPublic": "Dépôts publics uniquement. Aucune connexion ni jeton n'est utilisé.",
+    "repoFind": "Trouver des tuteurs",
+    "repoFinding": "Lecture du dépôt…",
+    "repoFound": "Choisissez les tuteurs à importer :",
+    "repoVersion": "v{{version}}",
+    "repoImportSelected": "Importer la sélection ({{count}})",
+    "repoImporting": "Téléchargement des tuteurs…",
+    "repoNoTutors": "Aucun tuteur trouvé.",
+    "repoErrUnsupported": "Utilisez un lien vers un dépôt GitHub public, vers un dossier à l'intérieur, ou un lien https vers un fichier sprigo-tutor.json.",
+    "repoErrNotFound": "Aucun tuteur trouvé à cette adresse (404).",
+    "repoErrRateLimit": "GitHub limite les requêtes en ce moment. Attendez quelques minutes et réessayez.",
+    "repoErrTooLarge": "Ce tuteur ou l'un de ses fichiers est trop volumineux pour être importé.",
+    "repoErrNetwork": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
+    "repoErrInvalidIndex": "Cet index de tuteurs n'est pas valide.",
+    "repoErrInvalidManifest": "Ce manifeste de tuteur n'est pas valide.",
+    "repoErrInvalidArt": "Les illustrations de ce tuteur ne sont pas valides.",
+    "repoErrNoSource": "Ce tuteur n'indique pas d'où il vient.",
+    "importedCountToast": "{{count}} tuteurs importés.",
+    "update": "Mettre à jour",
+    "updateName": "Mettre à jour {{name}}",
+    "updateTitle": "Mettre à jour {{name}} ?",
+    "updateChecking": "Recherche de mises à jour…",
+    "updateUpToDate": "Déjà à jour (v{{version}}).",
+    "updateVersion": "v{{from}} → v{{to}}",
+    "updateDesc": "La dernière version remplace les informations et les illustrations du tuteur. Vos conversations et ce que ce tuteur retient sont conservés.",
+    "updateCustomizedWarn": "Vous avez modifié ce tuteur. La mise à jour remplace vos modifications par la version du dépôt.",
+    "updateAction": "Mettre à jour le tuteur",
+    "updating": "Téléchargement de la mise à jour…",
+    "updatedToast": "{{name}} mis à jour vers v{{version}}.",
+    "repoFailedFor": "Impossible d'importer {{name}} :",
+    "repoNothingSaved": "Rien n'a encore été enregistré.",
+    "repoSavedPartial": "Déjà enregistrés : {{names}}.",
+    "repoRetry": "Réessayer",
     "add": "Ajouter un tuteur"
   },
   "biome": {
@@ -1543,7 +1589,13 @@
       "comment": "Quelque chose à ajouter ? (Facultatif)",
       "rejected": "Le serveur n'a pas accepté cette réponse. Réessaie plus tard."
     },
-    "rejected": "Le serveur n'a pas accepté ce message. Raccourcis-le ou ouvre un ticket sur GitHub."
+    "rejected": "Le serveur n'a pas accepté ce message. Raccourcis-le ou ouvre un ticket sur GitHub.",
+    "nudge": {
+      "title": "Tu veux partager ton avis ?",
+      "give": "Donner mon avis",
+      "later": "Pas maintenant",
+      "close": "Fermer"
+    }
   },
   "episode": {
     "title": "Épisode d'écoute",
@@ -1584,5 +1636,14 @@
     "questionN": "Question {{n}} sur {{total}}",
     "transcript": "Transcription",
     "done": "Écoute terminée !"
+  },
+  "game": {
+    "title": "Choisis ton style d'apprentissage",
+    "playful": "Ludique",
+    "playfulDesc": "Pièces, gouttes, paniers de récolte, ligues, Maîtrise et boutique.",
+    "plain": "Simple",
+    "plainDesc": "Juste des leçons, de l'XP, des racines et ta progression quotidienne.",
+    "note": "Tu peux changer ça à tout moment dans les Réglages.",
+    "confirm": "Continuer"
   }
 }

@@ -1,20 +1,23 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SurveyCard } from "./FeedbackUi";
+import { SurveyCard, FeedbackNudge } from "./FeedbackUi";
 import { Icon } from "./icons";
 import { useApp } from "./store";
 import { treeState, treeSvg } from "./tree";
 import { useLeague } from "./screens/Screens";
-import { CourseFlag, CourseSheet } from "./screens/Profiles";
+import { CourseFlag, CourseSheet, useLangName } from "./screens/Profiles";
 import { WrappedCard } from "./WrappedCard";
 import { DropsSheet } from "./Drops";
+import { dropsActive } from "./progress";
 
 const QUEST_KEY = { q1: "rail.qXp", q2: "rail.qLessons", q3: "rail.qPractice" } as const;
 
 export function Rail() {
   const { t } = useTranslation();
   const { s, setS, go, route, openSheet, closeSheet, course, done } = useApp();
+  const langName = useLangName();
   const tree = treeState(done, s.streak, s.lastActive);
+  const plain = !s.gameOn; // game elements off: two items share the strip, each with its label
   const league = useLeague();
   const [surveyOn, setSurveyOn] = useState(false);
   const myRank = league.rows.findIndex((p) => p.me) + 1;
@@ -30,14 +33,18 @@ export function Rail() {
 
   return (
     <>
-      <div className="rail-card"><div className="stat-strip" style={{ justifyContent: "space-between" }}>
-        {course && <button className="stat-chip course-chip" onClick={() => openSheet(<CourseSheet />)} aria-label={t("profiles.switchCourse")}><CourseFlag c={course} /></button>}
+      <div className="rail-card"><div className={`stat-strip${plain ? " stat-strip-plain" : ""}`} style={plain ? undefined : { justifyContent: "space-between" }}>
+        {course && <button className={`stat-chip${plain ? " stat-course" : " course-chip"}`} onClick={() => openSheet(<CourseSheet />)} aria-label={t("profiles.switchCourse")}>
+          {plain ? <span className="course-chip"><CourseFlag c={course} /></span> : <CourseFlag c={course} />}
+          {plain && <span className="stat-label">{langName(course.iso)}</span>}
+        </button>}
         <button className="stat-chip" style={{ color: tree.dry ? "var(--gold-dark)" : "var(--green)" }} onClick={() => go("garden")}
           aria-label={`${t("garden.open")} · ${t("profile.streakDays", { count: s.streak })}`}>
-          <span style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: treeSvg(tree, true) }} />{s.streak}
+          <span style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: treeSvg(tree, true) }} />
+          {plain ? <span className="stat-label">{t("profile.streakDays", { count: s.streak })}</span> : s.streak}
         </button>
-        <span className="stat-chip" role="img" aria-label={t("rail.gems", { count: s.gems })} style={{ color: "var(--gold-dark)" }}><Icon name="gem" />{s.gems}</span>
-        {s.heartsOn && <button type="button" className="stat-chip" onClick={() => openSheet(<DropsSheet />)} aria-label={`${t("rail.hearts", { count: s.hearts })} · ${t("sheet.dropsTitle")}`} style={{ color: "var(--blue)" }}><Icon name="drop" />{s.hearts}</button>}
+        {s.gameOn && <span className="stat-chip" role="img" aria-label={t("rail.gems", { count: s.gems })} style={{ color: "var(--gold-dark)" }}><Icon name="gem" />{s.gems}</span>}
+        {dropsActive(s) && <button type="button" className="stat-chip" onClick={() => openSheet(<DropsSheet />)} aria-label={`${t("rail.hearts", { count: s.hearts })} · ${t("sheet.dropsTitle")}`} style={{ color: "var(--blue)" }}><Icon name="drop" />{s.hearts}</button>}
       </div></div>
 
       <WrappedCard className="rail-wrapped" />
@@ -62,7 +69,7 @@ export function Rail() {
 
       {route === "learn" && <SurveyCard inRail onActive={setSurveyOn} />}
 
-      {surveyOn && route === "learn" ? (
+      {s.gameOn && (surveyOn && route === "learn" ? (
         <div className="rail-card" style={{ padding: 0, overflow: "hidden" }}>
           <button className="league-slim" onClick={() => go("league")}>
             <b className="od-fill">{t("league.title", { name: league.name })}</b>
@@ -83,9 +90,9 @@ export function Rail() {
             <span className="league-xp">{p.xp} XP</span>
           </div>
         ))}
-      </div>}
+      </div>)}
 
-      {s.chests > 0 && (
+      {s.gameOn && s.chests > 0 && (
         <div className="rail-card" style={{ textAlign: "center" }}>
           <h3 style={{ marginBottom: "var(--s-4)" }}>{t("rail.chestTitle")}</h3>
           <div style={{ display: "flex", justifyContent: "center" }}>
@@ -96,6 +103,8 @@ export function Rail() {
           <p className="muted small" style={{ marginTop: "var(--s-4)" }}>{t("rail.chestTap")}</p>
         </div>
       )}
+
+      <FeedbackNudge inRail />
     </>
   );
 }

@@ -1,6 +1,8 @@
 // Kokoro runs here so onnx inference never blocks the UI thread (it froze the app for seconds per line).
 // In: { type: "load" } | { type: "speak", id, text, voice } | { type: "cancel" }
 // Out: progress/ready/error for load; chunk (one sentence)/end/error with the speak id.
+import ortWasm from "@kokoro-ort-wasm?url";
+
 type KokoroModule = typeof import("kokoro-js");
 type Kokoro = KokoroModule["KokoroTTS"]["prototype"];
 
@@ -11,7 +13,14 @@ let current = 0; // speak id being generated; a newer speak or a cancel drops th
 
 function load() {
   return (tts ??= (async () => {
-    const { KokoroTTS } = (lib = await import("kokoro-js"));
+    const { KokoroTTS, env } = (lib = await import("kokoro-js"));
+    // Ship onnxruntime's wasm with the app instead of transformers.js's jsdelivr default (the CSP allows no CDN;
+    // see vite.config.ts for the resolved onnxruntime-web file).
+    // Keep this an object: a string wasmPaths is a prefix and would also fetch the .mjs loader side-file, which we
+    // do not ship; `wasm` overrides only the bundled binary. kokoro's shipped types resolve onnxruntime-common 1.18
+    // (the file-map shape), but the runtime it bundles is 1.22, whose wasmPaths accepts `{ wasm }` (see web/lib/wasm
+    // in onnxruntime-web 1.22).
+    env.wasmPaths = { wasm: ortWasm } as unknown as typeof env.wasmPaths;
     const files: Record<string, [number, number]> = {};
     const progress_callback = (e: { status: string; file?: string; loaded?: number; total?: number }) => {
       if (e.status !== "progress" || !e.file || !e.total) return;
