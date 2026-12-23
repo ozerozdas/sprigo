@@ -1546,7 +1546,13 @@
       "comment": "¿Algo que añadir? (Opcional)",
       "rejected": "El servidor no aceptó esta respuesta. Inténtalo más tarde."
     },
-    "rejected": "El servidor no aceptó este mensaje. Acórtalo o abre una incidencia en GitHub."
+    "rejected": "El servidor no aceptó este mensaje. Acórtalo o abre una incidencia en GitHub.",
+    "nudge": {
+      "title": "¿Quieres compartir tu opinión?",
+      "give": "Dar mi opinión",
+      "later": "Ahora no",
+      "close": "Cerrar"
+    }
   },
   "episode": {
     "title": "Episodio de escucha",

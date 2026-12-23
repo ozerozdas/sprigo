@@ -1509,7 +1509,13 @@
       "comment": "Van hozzáfűznivalód? (Nem kötelező)",
       "rejected": "A szerver nem fogadta el ezt a választ. Próbáld később."
     },
-    "rejected": "A szerver nem fogadta el ezt az üzenetet. Rövidítsd le, vagy nyiss hibajegyet a GitHubon."
+    "rejected": "A szerver nem fogadta el ezt az üzenetet. Rövidítsd le, vagy nyiss hibajegyet a GitHubon.",
+    "nudge": {
+      "title": "Szeretnél visszajelzést adni?",
+      "give": "Visszajelzés adása",
+      "later": "Most nem",
+      "close": "Bezárás"
+    }
   },
   "episode": {
     "title": "Hallgatási epizód",

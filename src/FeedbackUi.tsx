@@ -3,16 +3,22 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useApp } from "./store";
-import { getSetting } from "./db";
+import { getSetting, lessonCount, setSetting } from "./db";
+import { log } from "./devlog";
+import { Icon } from "./icons";
 import { openLink } from "./Help";
 import {
-  BODY_MAX, COMMENT_MAX, KINDS, SURVEYS_CHECK, SURVEYS_DONE, doneIds, fetchActiveSurveys, feedbackProblem, refused,
-  sendFeedback, sendSurveyResponse, surveyCheckOn, withDone, type FeedbackKind, type Survey,
+  BODY_MAX, COMMENT_MAX, FEEDBACK_NUDGE, KINDS, NUDGE_DONE, SURVEYS_CHECK, SURVEYS_DONE, doneIds, fetchActiveSurveys,
+  feedbackProblem, nudgeEligible, refused, sendFeedback, sendSurveyResponse, surveyCheckOn, withDone,
+  type FeedbackKind, type Survey,
 } from "./feedback";
 
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
 /** For learners who would rather write where the code is. */
 export const GITHUB_ISSUES = "https://github.com/ozerozdas/sprigo/issues/new/choose";
+
+/** Remembers this device has had its one feedback nudge (an action on it, or feedback already sent). */
+const markNudgeDone = () => { void setSetting(FEEDBACK_NUDGE, NUDGE_DONE).catch((e) => log.warn("feedback", "could not save the nudge flag", e)); };
 
 /** Settings → Send feedback: kind, text with its counter, the anonymity line, and a GitHub way out. */
 export function FeedbackSheet() {
@@ -29,7 +35,7 @@ export function FeedbackSheet() {
     if (problem) { setErr(t(`feedback.${problem}`, { max: BODY_MAX })); return; }
     setBusy(true); setErr("");
     // A failed send keeps the text and the sheet: nothing was delivered, so the learner can try again.
-    try { await sendFeedback({ kind, body }); setSent(true); }
+    try { await sendFeedback({ kind, body }); markNudgeDone(); setSent(true); }
     catch (e) { setErr(t(refused(e) ? "feedback.rejected" : "feedback.error")); }
     finally { setBusy(false); }
   };
@@ -217,5 +223,65 @@ export function SurveyCard({ inRail = false, className = "", onActive }: { inRai
         </div>
       </>}
     </section>
+  );
+}
+
+/**
+ * The one-time feedback nudge (1.21): a small card in the bottom-right of Learn, after three lessons on this
+ * profile, only when no survey is asking and nothing covers the screen. Any action remembers it on the device.
+ */
+export function FeedbackNudge() {
+  const { t, i18n } = useTranslation();
+  const { profile, route, sheet, lessonId, wrappedYear, done, openSheet } = useApp();
+  const profileId = profile?.id;
+  const lang = i18n.resolvedLanguage ?? i18n.language;
+  const [loaded, setLoaded] = useState<{ profileId: number; flag: string | null; lessons: number; surveysOn: boolean; surveyActive: boolean } | null>(null);
+  const [gone, setGone] = useState(false);
+
+  useEffect(() => {
+    if (!profileId) { setLoaded(null); return; }
+    let live = true;
+    void (async () => {
+      const [flag, lessons, check] = await Promise.all([
+        getSetting(FEEDBACK_NUDGE).catch(() => NUDGE_DONE), // unreadable: do not risk asking on every launch
+        lessonCount(profileId).catch(() => 0),
+        getSetting(SURVEYS_CHECK).catch(() => null),
+      ]);
+      const surveysOn = surveyCheckOn(check);
+      // The same once-per-session survey check SurveyCard runs; a survey that exists is (or will be) on screen.
+      const surveys = surveysOn ? await surveysOnce(lang) : [];
+      if (!live) return;
+      setLoaded({ profileId, flag, lessons, surveysOn, surveyActive: surveys.length > 0 });
+    })();
+    return () => { live = false; };
+  }, [profileId, lang, done]);
+
+  const show = !!loaded && loaded.profileId === profileId && !gone && nudgeEligible({
+    flag: loaded.flag, lessons: loaded.lessons, surveyActive: loaded.surveyActive, route, surveysOn: loaded.surveysOn,
+  });
+  if (!show || sheet || lessonId || wrappedYear !== null) return null;
+
+  const finish = (after?: () => void) => {
+    setGone(true);
+    markNudgeDone();
+    after?.();
+  };
+  return (
+    <aside className="feedback-nudge" data-testid="feedback-nudge" role="region" aria-label={t("feedback.nudge.title")}>
+      <div className="feedback-nudge-head">
+        <p>{t("feedback.nudge.title")}</p>
+        <button type="button" className="survey-x" data-testid="feedback-nudge-close" aria-label={t("feedback.nudge.close")} title={t("feedback.nudge.close")} onClick={() => finish()}>
+          <Icon name="x" size={15} />
+        </button>
+      </div>
+      <div className="feedback-nudge-actions">
+        <button type="button" className="btn btn-primary" data-testid="feedback-nudge-give" onClick={() => finish(() => openSheet(<FeedbackSheet />))}>
+          {t("feedback.nudge.give")}
+        </button>
+        <button type="button" className="btn btn-ghost" data-testid="feedback-nudge-dismiss" onClick={() => finish()}>
+          {t("feedback.nudge.later")}
+        </button>
+      </div>
+    </aside>
   );
 }

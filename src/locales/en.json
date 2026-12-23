@@ -1509,7 +1509,13 @@
       "comment": "Anything to add? (Optional)",
       "rejected": "The server didn't accept this answer. Try again later."
     },
-    "rejected": "The server didn't accept this message. Shorten it, or open an issue on GitHub."
+    "rejected": "The server didn't accept this message. Shorten it, or open an issue on GitHub.",
+    "nudge": {
+      "title": "Would you like to share feedback?",
+      "give": "Give feedback",
+      "later": "Not now",
+      "close": "Close"
+    }
   },
   "episode": {
     "title": "Listening episode",

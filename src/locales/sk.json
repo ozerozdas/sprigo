@@ -1583,7 +1583,13 @@
     "empty": "Najprv napíš správu.",
     "tooLong": "Správa musí mať menej ako {{max}} znakov.",
     "github": "Uprednostňuješ GitHub? Založ tam hlásenie.",
-    "rejected": "Server správu neprijal. Skráť ju alebo založ hlásenie na GitHube."
+    "rejected": "Server správu neprijal. Skráť ju alebo založ hlásenie na GitHube.",
+    "nudge": {
+      "title": "Chceš sa podeliť o spätnú väzbu?",
+      "give": "Dať spätnú väzbu",
+      "later": "Teraz nie",
+      "close": "Zavrieť"
+    }
   },
   "episode": {
     "title": "Epizóda na počúvanie",

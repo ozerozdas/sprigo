@@ -1546,7 +1546,13 @@
       "comment": "Quelque chose à ajouter ? (Facultatif)",
       "rejected": "Le serveur n'a pas accepté cette réponse. Réessaie plus tard."
     },
-    "rejected": "Le serveur n'a pas accepté ce message. Raccourcis-le ou ouvre un ticket sur GitHub."
+    "rejected": "Le serveur n'a pas accepté ce message. Raccourcis-le ou ouvre un ticket sur GitHub.",
+    "nudge": {
+      "title": "Tu veux partager ton avis ?",
+      "give": "Donner mon avis",
+      "later": "Pas maintenant",
+      "close": "Fermer"
+    }
   },
   "episode": {
     "title": "Épisode d'écoute",

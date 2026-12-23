@@ -1546,7 +1546,13 @@
       "comment": "Algo a acrescentar? (Opcional)",
       "rejected": "O servidor não aceitou esta resposta. Tenta mais tarde."
     },
-    "rejected": "O servidor não aceitou esta mensagem. Encurta-a ou abre um problema no GitHub."
+    "rejected": "O servidor não aceitou esta mensagem. Encurta-a ou abre um problema no GitHub.",
+    "nudge": {
+      "title": "Queres partilhar o teu feedback?",
+      "give": "Dar feedback",
+      "later": "Agora não",
+      "close": "Fechar"
+    }
   },
   "episode": {
     "title": "Episódio de escuta",

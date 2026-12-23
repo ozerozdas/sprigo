@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  BODY_MAX, OPTION_MAX, OPTIONS_MAX, QUESTION_MAX, ApiError, cleanBody, doneIds, feedbackProblem, idValue, pendingSurveys, pickSurvey,
-  refused, surveyCheckOn, surveyList, surveyOf, withDone,
+  BODY_MAX, NUDGE_LESSONS, OPTION_MAX, OPTIONS_MAX, QUESTION_MAX, ApiError, cleanBody, doneIds, feedbackProblem, idValue,
+  nudgeEligible, pendingSurveys, pickSurvey, refused, surveyCheckOn, surveyList, surveyOf, withDone,
 } from "./feedback.ts";
 
 const map = (o: unknown) => JSON.stringify(o);
@@ -22,6 +22,21 @@ test("surveyCheckOn: on by default, off only after the opt-out is stored", () =>
   assert.equal(surveyCheckOn(null), true);
   assert.equal(surveyCheckOn("1"), true);
   assert.equal(surveyCheckOn("0"), false);
+});
+
+test("nudgeEligible: after three lessons on Learn, once, with surveys on and nothing else asking", () => {
+  const base = { flag: null, lessons: NUDGE_LESSONS, surveyActive: false, route: "learn", surveysOn: true };
+  assert.equal(nudgeEligible(base), true);
+  assert.equal(nudgeEligible({ ...base, lessons: NUDGE_LESSONS + 4 }), true, "more lessons still eligible until done");
+  assert.equal(nudgeEligible({ ...base, flag: "done" }), false, "any action on the device ends it");
+  assert.equal(nudgeEligible({ ...base, flag: "" }), false, "only an unset flag qualifies");
+  assert.equal(nudgeEligible({ ...base, lessons: NUDGE_LESSONS - 1 }), false);
+  assert.equal(nudgeEligible({ ...base, lessons: 0 }), false);
+  assert.equal(nudgeEligible({ ...base, surveyActive: true }), false, "never beside a survey");
+  assert.equal(nudgeEligible({ ...base, surveysOn: false }), false, "surveys off in Settings also silences it");
+  for (const route of ["practice", "league", "profile", "settings", "garden", "shop", ""]) {
+    assert.equal(nudgeEligible({ ...base, route }), false, route);
+  }
 });
 
 test("doneIds and withDone: tolerate junk, stay ordered and capped", () => {

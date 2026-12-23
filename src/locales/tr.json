@@ -1501,7 +1501,13 @@
       "comment": "Eklemek istediğin bir şey? (İsteğe bağlı)",
       "rejected": "Sunucu bu yanıtı kabul etmedi. Sonra yeniden dene."
     },
-    "rejected": "Sunucu bu iletiyi kabul etmedi. Kısalt ya da GitHub'da bir sorun aç."
+    "rejected": "Sunucu bu iletiyi kabul etmedi. Kısalt ya da GitHub'da bir sorun aç.",
+    "nudge": {
+      "title": "Geri bildirim paylaşmak ister misin?",
+      "give": "Geri bildirim ver",
+      "later": "Şimdi değil",
+      "close": "Kapat"
+    }
   },
   "episode": {
     "title": "Dinleme bölümü",

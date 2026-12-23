@@ -1509,7 +1509,13 @@
       "comment": "Noch etwas ergänzen? (Optional)",
       "rejected": "Der Server hat diese Antwort nicht angenommen. Versuch es später erneut."
     },
-    "rejected": "Der Server hat diese Nachricht nicht angenommen. Kürze sie, oder eröffne ein Issue auf GitHub."
+    "rejected": "Der Server hat diese Nachricht nicht angenommen. Kürze sie, oder eröffne ein Issue auf GitHub.",
+    "nudge": {
+      "title": "Möchtest du Feedback teilen?",
+      "give": "Feedback geben",
+      "later": "Jetzt nicht",
+      "close": "Schließen"
+    }
   },
   "episode": {
     "title": "Hörepisode",

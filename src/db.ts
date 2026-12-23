@@ -220,6 +220,15 @@ export async function logActivity(profileId: number, enrollmentId: number | null
   await (await db()).execute("INSERT INTO activity(profile_id, enrollment_id, step_id, xp) VALUES ($1, $2, $3, $4)", [profileId, enrollmentId, stepId, xp]);
 }
 
+/** Completed lessons on this profile across its courses, for the feedback nudge: distinct lesson step ids.
+ *  Same split as the tree and recap: bare step ids are lessons; chests, checkpoints, stories, writing, exams and
+ *  plain XP rows carry a `:` or no step id. 1.17's activity log only knows completions since it was added. */
+export async function lessonCount(profileId: number) {
+  const [row] = await (await db()).select<{ n: number }>(
+    "SELECT COUNT(DISTINCT step_id) AS n FROM activity WHERE profile_id = $1 AND step_id IS NOT NULL AND step_id NOT LIKE '%:%'", [profileId]);
+  return Number(row?.n ?? 0);
+}
+
 // ---- Bookmarks (#45; per enrollment, targets resolved against the course at render time) ----
 
 export type BookmarkKind = "unit" | "guide" | "story";

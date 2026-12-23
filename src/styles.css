@@ -649,6 +649,21 @@ button[aria-busy="true"]{cursor:progress}
 :root[data-motion="reduce"] .survey-rail{transition:none}
 :root[data-motion="reduce"] .survey-card{transition:none}
 
+/* One-time feedback nudge (1.21): a small bottom-right card, above the phone bottom nav. */
+.feedback-nudge{
+  position:fixed;right:max(var(--s-5),env(safe-area-inset-right));bottom:calc(var(--s-6) + env(safe-area-inset-bottom));
+  z-index:40;display:flex;flex-direction:column;gap:var(--s-3);width:min(340px,calc(100vw - 2*var(--s-5)));
+  padding:var(--s-3) var(--s-4);border:2px solid var(--border);border-radius:var(--r-card);background:var(--card);
+  box-shadow:var(--elev);overflow-wrap:anywhere;
+}
+.feedback-nudge-head{display:flex;align-items:flex-start;gap:var(--s-2)}
+.feedback-nudge-head p{flex:1;margin:0;font-weight:800;font-size:var(--fs-13);line-height:1.35}
+.feedback-nudge-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--s-2)}
+.feedback-nudge .btn{min-height:36px;padding:var(--s-2) var(--s-4);font-size:var(--fs-13)}
+@media (max-width:767px){
+  .feedback-nudge{right:max(var(--s-3),env(safe-area-inset-right));bottom:calc(88px + env(safe-area-inset-bottom));width:min(340px,calc(100vw - 2*var(--s-3)))}
+}
+
 /* Stories and roleplay chat (Faz 4; not in the design) */
 .chat{display:flex;flex-direction:column;gap:var(--s-3)}
 .bubble{align-self:flex-start;max-width:85%;display:flex;flex-direction:column;gap:var(--s-2);text-align:start;font:inherit;font-weight:700;font-size:var(--fs-17);color:var(--text);

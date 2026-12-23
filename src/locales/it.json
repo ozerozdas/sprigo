@@ -1546,7 +1546,13 @@
       "comment": "Qualcosa da aggiungere? (Facoltativo)",
       "rejected": "Il server non ha accettato questa risposta. Riprova più tardi."
     },
-    "rejected": "Il server non ha accettato questo messaggio. Accorcialo o apri una segnalazione su GitHub."
+    "rejected": "Il server non ha accettato questo messaggio. Accorcialo o apri una segnalazione su GitHub.",
+    "nudge": {
+      "title": "Vuoi condividere un feedback?",
+      "give": "Dai un feedback",
+      "later": "Non ora",
+      "close": "Chiudi"
+    }
   },
   "episode": {
     "title": "Episodio di ascolto",
