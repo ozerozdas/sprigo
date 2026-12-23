@@ -388,24 +388,32 @@ function RepoImportSheet({ items }: { items: FetchedRepoTutor[] }) {
   const { t } = useTranslation();
   const { profile, closeSheet, openSheet, reloadTutors, toast } = useApp();
   const [responsible, setResponsible] = useState(false);
-  const [failure, setFailure] = useState<{ name: string; error: unknown; saved: string[] } | null>(null);
+  const [saved, setSaved] = useState<number[]>([]);
+  const [failures, setFailures] = useState<{ index: number; name: string; error: unknown }[]>([]);
   const [busy, setBusy] = useState(false);
   const run = async () => {
-    if (!profile || !responsible || busy || !items.length || failure) return;
+    if (!profile || !responsible || busy || !items.length) return;
     setBusy(true);
-    setFailure(null);
-    const saved: string[] = [];
-    for (const item of items) {
+    setFailures([]);
+    const done = new Set(saved);
+    const nextFailures: { index: number; name: string; error: unknown }[] = [];
+    for (let i = 0; i < items.length; i++) {
+      if (done.has(i)) continue;
+      const item = items[i];
       try {
         await db.createTutor(profile.id, item.pkg, "imported", item.origin);
-        saved.push(item.pkg.name);
+        done.add(i);
+        setSaved([...done].sort((a, b) => a - b));
       } catch (e) {
         log.error("import repo tutors", "failed", e);
-        if (saved.length) await reloadTutors();
-        setFailure({ name: item.pkg.name, error: e, saved });
-        setBusy(false);
-        return;
+        nextFailures.push({ index: i, name: item.pkg.name, error: e });
       }
+    }
+    if (nextFailures.length) {
+      setFailures(nextFailures);
+      if (done.size) await reloadTutors();
+      setBusy(false);
+      return;
     }
     await reloadTutors();
     openSheet(<TutorsSheet />);
@@ -441,18 +449,25 @@ function RepoImportSheet({ items }: { items: FetchedRepoTutor[] }) {
         <input type="checkbox" checked={responsible} onChange={(e) => setResponsible(e.target.checked)} style={{ marginTop: "var(--s-2)" }} />
         <span>{t("tutorManage.importConfirm")}</span>
       </label>
-      {failure && (
-        <div className="od-stack" style={gap("var(--s-3)")}>
-          {failure.saved.length > 0 && (
-            <p className="small" style={{ margin: 0 }}>{t("tutorManage.repoSavedPartial", { names: failure.saved.join(", ") })}</p>
-          )}
-          <p className="small" style={{ margin: 0, fontWeight: 700 }}>{t("tutorManage.repoFailedFor", { name: failure.name })}</p>
-          {failure.error instanceof TutorRepoError
-            ? <RepoErrorText error={failure.error} />
-            : <Errors errors={[failure.error instanceof Error && failure.error.message ? failure.error.message : t("tutorManage.saveFailed")]} />}
-        </div>
+      {saved.length > 0 && failures.length > 0 && (
+        <p className="small" style={{ margin: 0 }}>
+          {t("tutorManage.repoSavedPartial", { names: saved.map((i) => items[i].pkg.name).join(", ") })}
+        </p>
       )}
-      <button className="btn btn-primary btn-block" disabled={!responsible || busy || !!failure} onClick={run}>{t("tutorManage.importAction")}</button>
+      {failures.map((f) => (
+        <div key={f.index} className="od-stack" style={gap("var(--s-3)")}>
+          <p className="small" style={{ margin: 0, fontWeight: 700 }}>{t("tutorManage.repoFailedFor", { name: f.name })}</p>
+          {f.error instanceof TutorRepoError
+            ? <RepoErrorText error={f.error} />
+            : <Errors errors={[f.error instanceof Error && f.error.message ? f.error.message : t("tutorManage.saveFailed")]} />}
+        </div>
+      ))}
+      {failures.length > 0 && (
+        <button className="btn btn-primary btn-block" disabled={busy || !responsible} onClick={() => void run()}>{t("tutorManage.repoRetry")}</button>
+      )}
+      {!failures.length && (
+        <button className="btn btn-primary btn-block" disabled={!responsible || busy} onClick={() => void run()}>{t("tutorManage.importAction")}</button>
+      )}
       <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
     </div>
   );
