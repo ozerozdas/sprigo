@@ -73,7 +73,7 @@ type Ctx = {
   s: Stats; setS: (f: (s: Stats) => Stats) => void; xp: number;
   route: Route; go: (r: Route) => void;
   toast: (msg: string) => void; toastMsg: string; toastOn: boolean;
-  sheet: ReactNode; openSheet: (n: ReactNode) => void; closeSheet: () => void;
+  sheet: ReactNode; openSheet: (n: ReactNode, onClose?: () => void) => void; closeSheet: () => void;
   lessonId: string | null; startLesson: (id: string) => void; endLesson: () => void;
   /** 1.17: the recap year with a deck worth showing while its window is open, and the deck open right now. */
   wrappedEntry: { year: number; has: boolean } | null;
@@ -106,6 +106,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toastMsg, setToastMsg] = useState("");
   const [toastOn, setToastOn] = useState(false);
   const [sheet, setSheet] = useState<ReactNode>(null);
+  // Every close path (confirm, Escape, scrim, replacing) runs the sheet's onClose, so a sheet's dismissal
+  // can write state without the caller having to know how it was closed.
+  const sheetClose = useRef<(() => void) | null>(null);
+  const openSheet = useCallback((n: ReactNode, onClose?: () => void) => {
+    const prev = sheetClose.current;
+    sheetClose.current = onClose ?? null;
+    setSheet(n);
+    if (prev && prev !== onClose) prev();
+  }, []);
+  const closeSheet = useCallback(() => {
+    const cb = sheetClose.current;
+    sheetClose.current = null;
+    setSheet(null);
+    cb?.();
+  }, []);
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [wrappedEntry, setWrappedEntry] = useState<{ year: number; has: boolean } | null>(null);
   const wrappedDeck = useRef<({ year: number } & LoadedRecap) | null>(null);
@@ -227,6 +242,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     login,
     logout: async () => {
       await db.setSetting(LAST_PROFILE, null);
+      sheetClose.current = null;
       setProfile(null); setEnrollments([]); setTutors([]); setSheet(null); setLessonId(null); setWrappedYear(null);
       location.hash = "learn";
     },
@@ -293,7 +309,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     xp: enrollments.reduce((a, e) => a + e.xp, 0), // E6: total XP = sum over courses
     route, go: (r) => { location.hash = r; },
     toast, toastMsg, toastOn,
-    sheet, openSheet: setSheet, closeSheet: () => setSheet(null),
+    sheet, openSheet, closeSheet,
     lessonId, startLesson: setLessonId, endLesson: () => setLessonId(null),
     wrappedEntry,
     wrappedYear,

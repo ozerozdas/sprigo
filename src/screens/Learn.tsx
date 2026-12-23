@@ -115,8 +115,8 @@ function UnitSection({ u, level, subs, native }: { u: PathUnit; level: Cefr; sub
       <div className="path">
         <PathLines />
         {u.nodes.map((n, ni) => {
+          const off = PATH_OFF[((u.index - 1) * 3 + ni) % PATH_OFF.length]; // full node index, so hiding a chest never shifts the rest
           if (!s.gameOn && n.kind === "chest") return null;
-          const off = PATH_OFF[((u.index - 1) * 3 + ni) % PATH_OFF.length];
           const gold = s.gameOn && n.kind === "step" && legendary.has(n.id);
           const cls = n.kind === "step" ? `${n.state}${gold ? " legendary" : ""}` : `${n.kind} ${n.state}`;
           const name = n.kind === "chest" ? t("learn.chest") : n.title;

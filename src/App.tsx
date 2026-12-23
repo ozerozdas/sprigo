@@ -5,7 +5,7 @@ import { useApp, type BootError, type Route } from "./store";
 import { Rail } from "./Rail";
 import { Lesson, sfxState } from "./Lesson";
 import { today, gameOff } from "./progress";
-import { GameChoiceSheet } from "./GameChoice";
+import { GameChoiceSheet, type GameStyle } from "./GameChoice";
 import { goalsOf, metricTotals, reportDue } from "./goals";
 import { ReportSheet } from "./GoalsCard";
 import { nudgeDue, nudgeMessage } from "./nudge";
@@ -221,7 +221,7 @@ export default function App() {
   const { wrappedEntry, wrappedYear, openWrapped, closeWrapped } = useApp();
   const splash = useSplash(ready);
   const langName = useLangName();
-  const Screen = SCREENS[route];
+  const Screen = SCREENS[!s.gameOn && (route === "shop" || route === "league") ? "learn" : route];
   const resolve = (id: CharacterId) => characterOf(id, tutors);
   const talk = lessonId && /^(chat|call|rehearse|drill):/.test(lessonId) ? parseTalkId(lessonId, resolve) : undefined;
   const talkCh = talk ? resolve(talk.who) : undefined;
@@ -254,6 +254,8 @@ export default function App() {
   // 1.17: the launch check settles here, so the Year in Review can await a slow update check instead of guessing.
   const launchCheck = useRef<Promise<void>>(Promise.resolve());
   const launchSettled = useRef(true);
+  const sheetOpen = useRef(false);
+  sheetOpen.current = !!sheet;
   const activeProfile = useRef(profile?.id); // async work checks this before writing to the profile
   useEffect(() => { activeProfile.current = profile?.id; }, [profile?.id]);
   useEffect(() => {
@@ -331,8 +333,14 @@ export default function App() {
     if (!choicePending || !ready || !profile || sheet || wrappedYear !== null) return;
     setChoicePending(false);
     if (profile.stats.gameAsked) return;
-    openSheet(<GameChoiceSheet />);
-  }, [choicePending, ready, profile?.id, profile?.stats.gameAsked, sheet, wrappedYear]);
+    const openedFor = profile.id;
+    const initial: GameStyle = profile.stats.heartsOn ? "playful" : "plain";
+    const picked = { current: initial }; // follows the selection during this open; dismissal keeps it
+    openSheet(<GameChoiceSheet initial={initial} onPick={(c) => { picked.current = c; }} />, () => {
+      if (activeProfile.current !== openedFor) return;
+      setS((x) => ({ ...x, gameOn: picked.current === "playful", gameAsked: true }));
+    });
+  }, [choicePending, ready, profile?.id, profile?.stats.gameAsked, sheet, wrappedYear, openSheet]);
 
   // 1.21: the league and shop have no page while game elements are off.
   useEffect(() => { if (gameOff(s) && (route === "shop" || route === "league")) go("learn"); }, [s.gameOn, route]);
@@ -381,16 +389,24 @@ export default function App() {
     reportDone.current = (async () => {
       const [words, speakMs] = await Promise.all([profileWordDays(id), speechMsDays(id)]);
       if (activeProfile.current !== id) { reported.current = ""; return; } // signed out or switched: nothing to mark
+      await launchCheck.current; // the What's New / update check has to settle before the report can take the slot
+      if (activeProfile.current !== id) { reported.current = ""; return; }
       const data = { xp: { [p.stats.day]: p.stats.todayXp, ...p.stats.xpDays }, words, speakMs };
       const cur = (m: "xp" | "words" | "speak") => metricTotals(m, "week", week, data).cur;
+      const hasData = !!(cur("xp") || cur("words") || cur("speak"));
+      if (!hasData) { setS((x) => ({ ...x, reportedWeek: week })); return; } // a quiet week needs no sheet
+      if (launchSheet.current || sheetOpen.current) {
+        // A launch sheet (the game style choice, What's New, an update) gets this launch's slot. Do not mark
+        // the week seen: the sheet close effect retries this effect once the slot is free.
+        if (reported.current === key) reported.current = "";
+        return;
+      }
       setS((x) => ({ ...x, reportedWeek: week }));
-      if (!cur("xp") && !cur("words") && !cur("speak")) return;
       notify(t("goals.notifyTitle"), t("goals.notifyBody", { n: cur("xp") }));
-      if (launchSheet.current) return; // never push the What's New / update sheet aside at launch
       reportOpened.current = true;
       openSheet(<ReportSheet period="week" start={week} goals={goalsOf(p.stats)} data={data} />);
     })().catch((e) => log.error("weekly report", "failed", e));
-  }, [ready, profile?.id]);
+  }, [ready, profile?.id, sheet]);
 
   // 1.17: the Year in Review opens by itself once per profile per recap year, after the launch sheets and the
   // weekly report (PLAN §8.3). A year with only its cover and summary has nothing to show, so it waits for data.
