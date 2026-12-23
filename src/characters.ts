@@ -13,7 +13,7 @@ export type FaceSpec = {
 };
 /** `custom`: written or imported by the learner (#167), so prompts take its persona, name and goal as data (src/tutors.ts).
  *  `imported`: came from a package, so it may not write learner memory. */
-export type Character = { name: string; gender: "f" | "m"; color: string; kokoroVoice: string; persona: string; face: FaceSpec; topics: Topic[]; story?: StoryMoment[]; avatar?: string; scene?: string; custom?: boolean; imported?: boolean };
+export type Character = { name: string; gender: "f" | "m"; color: string; kokoroVoice: string; persona: string; face: FaceSpec; topics: Topic[]; story?: StoryMoment[]; avatar?: string; scene?: string; art?: string; custom?: boolean; imported?: boolean };
 
 export const CHARACTERS = {
   mia: {

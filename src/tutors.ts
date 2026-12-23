@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { CHARACTERS, type BuiltinId, type Character, type FaceSpec } from "./characters.ts";
 import { MAX_LEVEL } from "./relationship.ts";
+import { CHARACTER_SVG_MAX, SCENE_SVG_MAX, isSvgDataUrl, svgDataUrl, svgDataUrlProblem } from "./tutorArt.ts";
 
 /** Imported tutors will get no memory writes (milestone 3), so each row remembers where it came from. */
 export const TUTOR_SOURCES = ["local", "imported"] as const;
@@ -127,19 +128,147 @@ export type TutorPackage = z.infer<typeof tutorPackage>;
 
 export type TutorParse = { ok: true; tutor: TutorPackage } | { ok: false; errors: string[] };
 
-/** Validates an imported or hand-written package; errors read as `persona: …` for the import screen. */
-export function parseTutorPackage(input: unknown): TutorParse {
-  const r = tutorPackage.safeParse(input);
+function parseWith<S extends z.ZodType>(schema: S, input: unknown): { ok: true; tutor: z.infer<S> } | { ok: false; errors: string[] } {
+  const r = schema.safeParse(input);
   if (r.success) return { ok: true, tutor: r.data };
   return { ok: false, errors: r.error.issues.map((i) => `${i.path.map(String).join(".") || "package"}: ${i.message}`) };
 }
 
-/** For the template repo: what a `sprigo-tutor.json` may hold. Cross-field rules (voice, topic ids) are not JSON Schema's to express. */
-export const TUTOR_JSON_SCHEMA = z.toJSONSchema(tutorPackage);
+/** Validates an imported or hand-written package; errors read as `persona: …` for the import screen. */
+export function parseTutorPackage(input: unknown): TutorParse {
+  return parseWith(tutorPackage, input);
+}
 
-/** A stored tutor as the file a learner shares: only the package fields, never the row's id, profile, source or date. */
-export function tutorPackageOf(t: TutorPackage): TutorPackage {
+// ---- Format 2: animated SVG tutors (manifest + bundle) ----
+
+export const TUTOR_FORMAT = 2;
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+export const TUTOR_ART_PATH_MAX = 200;
+
+/** Why a repo manifest's `art.*` reference is not a safe relative path inside the tutor folder, or null when it is. */
+export function artPathProblem(path: string): string | null {
+  if (!path) return "must be a relative file path";
+  if (path.length > TUTOR_ART_PATH_MAX) return `is longer than ${TUTOR_ART_PATH_MAX} characters`;
+  if (/[\u0000-\u001f\u007f]/.test(path)) return "contains control characters";
+  if (/^[a-z][a-z0-9+.-]*:/i.test(path)) return "must be a relative path, not a URL";
+  if (path.startsWith("/") || path.startsWith("\\")) return "must be a relative path, not an absolute path";
+  if (path.includes("\\")) return "must use / between folders";
+  if (path.includes("?") || path.includes("#")) return "must not contain a query or fragment";
+  if (/%2e|%2f|%5c/i.test(path)) return "must not contain percent-encoded path separators";
+  if (path.split("/").some((s) => s === "" || s === "." || s === "..")) return "must not contain empty, . or .. segments";
+  return null;
+}
+
+const artPath = z.string().superRefine((path, ctx) => {
+  const problem = artPathProblem(path);
+  if (problem) ctx.addIssue({ code: "custom", message: problem });
+});
+
+/** Require at least one of the two art files in a format-2 `art` object. */
+function hasArt(a: { character?: string; scene?: string }, ctx: z.RefinementCtx) {
+  if (!a.character && !a.scene) ctx.addIssue({ code: "custom", message: "needs character or scene art" });
+}
+
+const format2Fields = fields.extend({
+  format: z.literal(TUTOR_FORMAT),
+  id: z.string().max(64).regex(SLUG, "use a lowercase slug like nils-the-baker"),
+  version: z.string().max(40).regex(VERSION, "use a semver version like 1.0.0"),
+});
+
+/** `sprigo-tutor.json` in a repo: `art.*` are relative paths inside the tutor folder (resolved by the repo importer). */
+export const tutorManifest = format2Fields.extend({
+  art: z.object({ character: artPath.optional(), scene: artPath.optional() }).superRefine(hasArt),
+}).superRefine(checks);
+export type TutorManifest = z.infer<typeof tutorManifest>;
+
+const svgArtUrl = (max: number) => z.string().superRefine((url, ctx) => {
+  const problem = svgDataUrlProblem(url, max);
+  if (problem) ctx.addIssue({ code: "custom", message: problem });
+});
+
+const sceneArtUrl = z.string().superRefine((url, ctx) => {
+  const problem = /^data:image\/svg\+xml/i.test(url.trim())
+    ? svgDataUrlProblem(url, SCENE_SVG_MAX)
+    : imageProblem(url, TUTOR_SCENE_MAX); // PNG/WebP scenes keep their existing limits
+  if (problem) ctx.addIssue({ code: "custom", message: problem });
+});
+
+/** A format-2 file bundle: the same shape as the manifest, with `art.*` as data URLs. */
+export const tutorBundle = format2Fields.extend({
+  art: z.object({ character: svgArtUrl(CHARACTER_SVG_MAX).optional(), scene: sceneArtUrl.optional() }).superRefine(hasArt),
+}).superRefine(checks);
+export type TutorBundle = z.infer<typeof tutorBundle>;
+
+export type TutorImport = TutorPackage | TutorBundle;
+export type TutorParseAny = { ok: true; tutor: TutorImport } | { ok: false; errors: string[] };
+
+/** `format` absent is v1 (today's schema); `format: 2` is an animated SVG tutor bundle. Any other value is rejected. */
+export function parseTutorAny(input: unknown): TutorParseAny {
+  const format = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>).format : undefined;
+  if (format !== undefined && format !== TUTOR_FORMAT) {
+    return { ok: false, errors: [`format: unsupported tutor format ${JSON.stringify(format)} (expected ${TUTOR_FORMAT})`] };
+  }
+  if (format === TUTOR_FORMAT) return parseWith(tutorBundle, input);
+  return parseTutorPackage(input);
+}
+
+export function isTutorBundle(pkg: TutorImport): pkg is TutorBundle {
+  return "format" in pkg && pkg.format === TUTOR_FORMAT;
+}
+
+/** Validates a repo manifest (`art.*` relative paths) for the M2 repo importer. */
+export function parseTutorManifest(input: unknown): { ok: true; tutor: TutorManifest } | { ok: false; errors: string[] } {
+  return parseWith(tutorManifest, input);
+}
+
+/** Where a tutor came from; `kind` is absent for a file bundle (only `version`/`customized` are known). */
+export const tutorOriginSchema = z.object({
+  kind: z.enum(["github", "url"]).optional(),
+  owner: z.string().optional(), repo: z.string().optional(), ref: z.string().optional(), path: z.string().optional(),
+  url: z.string().regex(/^https:\/\//, "must be an https URL").optional(),
+  version: z.string().regex(VERSION).optional(),
+  customized: z.boolean().optional(),
+});
+export type TutorOrigin = z.infer<typeof tutorOriginSchema>;
+
+export function parseTutorOrigin(raw: string | null | undefined): TutorOrigin | undefined {
+  if (!raw) return undefined;
+  try {
+    const r = tutorOriginSchema.safeParse(JSON.parse(raw));
+    return r.success ? r.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** JSON Schemas for the template repo and repo validation: v1 + v2 union (existing export) and each v2 shape. */
+export const TUTOR_JSON_SCHEMA = z.toJSONSchema(z.union([tutorPackage, tutorManifest]));
+export const TUTOR_MANIFEST_JSON_SCHEMA = z.toJSONSchema(tutorManifest);
+export const TUTOR_BUNDLE_JSON_SCHEMA = z.toJSONSchema(tutorBundle);
+
+/** The slug of a tutor's name for file names and format-2 package ids. */
+export function tutorSlug(name: string): string {
+  const slug = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/g, "");
+  return slug || "tutor";
+}
+
+/** A stored tutor as the file a learner shares: v1 fields (or the v2 bundle with art data URLs when it has SVG art),
+ *  never the row's id, profile, source or date. */
+export function tutorPackageOf(t: TutorPackage & { art?: string; origin?: TutorOrigin }): TutorPackage | TutorBundle {
   const { name, gender, color, kokoroVoice, persona, face, topics, story, avatar, scene } = t;
+  const svgScene = typeof scene === "string" && isSvgDataUrl(scene);
+  if (t.art || svgScene) {
+    const art: TutorBundle["art"] = {};
+    if (t.art) art.character = svgDataUrl(t.art);
+    if (scene) art.scene = scene;
+    return {
+      format: TUTOR_FORMAT, id: tutorSlug(name), version: t.origin?.version ?? "1.0.0",
+      name, gender, color, kokoroVoice, persona, topics: topics.map(({ id, goal }) => ({ id, goal })),
+      ...(face ? { face } : {}), ...(story ? { story } : {}), art,
+    };
+  }
   return {
     name, gender, color, kokoroVoice, persona, topics: topics.map(({ id, goal }) => ({ id, goal })),
     ...(face ? { face } : {}), ...(story ? { story } : {}), ...(avatar ? { avatar } : {}), ...(scene ? { scene } : {}),
@@ -148,15 +277,13 @@ export function tutorPackageOf(t: TutorPackage): TutorPackage {
 
 /** `ada.sprigo-tutor.json`: an ASCII slug of the name, safe on every filesystem. */
 export function tutorFileName(name: string): string {
-  const slug = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/g, "");
-  return `${slug || "tutor"}.sprigo-tutor.json`;
+  return `${tutorSlug(name)}.sprigo-tutor.json`;
 }
 
 // ---- Custom tutors as cast members ----
 
-/** A saved custom tutor: the package plus its row id. src/db.ts adds the profile, source and timestamp. */
-export type CustomTutor = TutorPackage & { id: string };
+/** A saved custom tutor: the package plus its row id, sanitized character SVG (`art`) and origin metadata. */
+export type CustomTutor = TutorPackage & { id: string; art?: string; origin?: TutorOrigin };
 
 /** Drawn bust for a tutor with no face of its own; M3 draws its avatar instead. */
 export const TUTOR_FACE: FaceSpec = {
@@ -173,7 +300,7 @@ export function toCharacter(t: CustomTutor & { source?: TutorSource }): Characte
     custom: true,
     ...(story ? { story } : {}),
     ...(t.source === "imported" ? { imported: true } : {}),
-    ...(t.avatar ? { avatar: t.avatar } : {}), ...(t.scene ? { scene: t.scene } : {}),
+    ...(t.avatar ? { avatar: t.avatar } : {}), ...(t.scene ? { scene: t.scene } : {}), ...(t.art ? { art: t.art } : {}),
   };
 }
 
