@@ -18,7 +18,8 @@ import { remoteDb, serveCompanion } from "./companion";
 import { evictIds, type Memory, type MemoryOps, type MemorySource } from "./memory";
 import { grade, newCard, review, strengthOf, type Grade, type WordCard } from "./srs";
 import { USAGE_SQL, type AiFeature, type UsageRow } from "./usage";
-import { newTutorId, parseTutorPackage, type CustomTutor, type TutorPackage, type TutorProfile, type TutorSource } from "./tutors";
+import { newTutorId, parseTutorAny, parseTutorOrigin, type CustomTutor, type TutorImport, type TutorOrigin, type TutorProfile, type TutorSource } from "./tutors";
+import { prepareTutorAssets } from "./tutorArt";
 import { addCharacterXp as addCharacterXpDb, listRelationships as listRelationshipsDb, markMomentsSeen as markMomentsSeenDb, relationshipFor as relationshipForDb, type AwardedXp, type CharacterRelationship } from "./relationshipStore";
 import { cleanEntry, cleanNote, isDayKey } from "./notes";
 export { NEW_STATS, type Stats };
@@ -451,20 +452,39 @@ export async function applyMemoryOps(profileId: number, source: MemorySource, op
 // ---- Custom tutors (#167, src/tutors.ts; per profile like memories, deleted with it) ----
 
 export type Tutor = CustomTutor & { profile_id: number; source: TutorSource; created_at: string };
-const TUTOR_COLS = "id, profile_id, data, avatar, scene, source, created_at";
+const TUTOR_COLS = "id, profile_id, data, avatar, scene, art, origin, source, created_at";
 function toTutor(r: Row): Tutor | null {
-  const { data, avatar, scene, ...rest } = r;
+  const { data, avatar, scene, art, origin, ...rest } = r;
   // A row only ever holds a package we wrote, but a corrupt one is skipped rather than breaking the whole list.
   let pkg: unknown;
   try { pkg = JSON.parse(data); } catch { return null; }
   if (!pkg || typeof pkg !== "object") return null;
-  return { ...(pkg as TutorProfile), ...(avatar ? { avatar } : {}), ...(scene ? { scene } : {}), ...rest } as Tutor;
+  const parsedOrigin = parseTutorOrigin(typeof origin === "string" ? origin : null);
+  return {
+    ...(pkg as TutorProfile), ...(avatar ? { avatar } : {}), ...(scene ? { scene } : {}), ...(art ? { art } : {}),
+    ...(parsedOrigin ? { origin: parsedOrigin } : {}), ...rest,
+  } as Tutor;
 }
+type CheckedTutor = { profile: TutorProfile; avatar?: string; scene?: string; art?: string; version?: string };
 /** The package written by us and checked again on its way in; throws with the same readable lines the import screen shows. */
-function checkedTutor(pkg: TutorPackage) {
-  const parsed = parseTutorPackage(pkg);
+function checkedTutor(pkg: TutorImport): CheckedTutor {
+  const parsed = parseTutorAny(pkg);
   if (!parsed.ok) throw new Error(`Invalid tutor (${parsed.errors.join("; ")})`);
-  return parsed.tutor;
+  if ("format" in parsed.tutor) {
+    const b = parsed.tutor;
+    const prepared = prepareTutorAssets(b.art);
+    if (!prepared.ok) throw new Error(`Invalid tutor (${prepared.errors.join("; ")})`);
+    const profile: TutorProfile = {
+      name: b.name, gender: b.gender, color: b.color, kokoroVoice: b.kokoroVoice, persona: b.persona, topics: b.topics,
+      ...(b.face ? { face: b.face } : {}), ...(b.story ? { story: b.story } : {}),
+    };
+    return {
+      profile, version: b.version, ...(prepared.character ? { art: prepared.character } : {}),
+      ...(prepared.scene ? { scene: prepared.scene } : {}),
+    };
+  }
+  const { avatar, scene, ...profile } = parsed.tutor;
+  return { profile, ...(avatar ? { avatar } : {}), ...(scene ? { scene } : {}) };
 }
 
 export async function listTutors(profileId: number) {
@@ -472,18 +492,26 @@ export async function listTutors(profileId: number) {
     .flatMap((r) => { const t = toTutor(r); return t ? [t] : []; });
 }
 /** A new `custom:<uuid>` tutor; `source` says whether it was written here or imported. */
-export async function createTutor(profileId: number, pkg: TutorPackage, source: TutorSource = "local") {
+export async function createTutor(profileId: number, pkg: TutorImport, source: TutorSource = "local") {
   const id = newTutorId();
-  const { avatar, scene, ...profile } = checkedTutor(pkg);
-  await (await db()).execute("INSERT INTO tutors(id, profile_id, data, avatar, scene, source) VALUES ($1, $2, $3, $4, $5, $6)",
-    [id, profileId, JSON.stringify(profile), avatar ?? null, scene ?? null, source]);
+  const { profile, avatar, scene, art, version } = checkedTutor(pkg);
+  const origin: TutorOrigin | null = version ? { version, customized: false } : null;
+  await (await db()).execute("INSERT INTO tutors(id, profile_id, data, avatar, scene, art, origin, source) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+    [id, profileId, JSON.stringify(profile), avatar ?? null, scene ?? null, art ?? null, origin ? JSON.stringify(origin) : null, source]);
   return id;
 }
-/** Replaces the whole package: leave avatar or scene out to remove it. Scoped to the profile that owns the row. */
-export async function updateTutor(profileId: number, id: string, pkg: TutorPackage) {
-  const { avatar, scene, ...profile } = checkedTutor(pkg);
-  await (await db()).execute("UPDATE tutors SET data = $1, avatar = $2, scene = $3 WHERE id = $4 AND profile_id = $5",
-    [JSON.stringify(profile), avatar ?? null, scene ?? null, id, profileId]);
+/** Replaces the whole package: leave avatar or scene out to remove it. Scoped to the profile that owns the row.
+ *  Saving an edit of an imported tutor marks its origin `customized` so a repo update can warn before overwriting. */
+export async function updateTutor(profileId: number, id: string, pkg: TutorImport) {
+  const d = await db();
+  const [row] = await d.select<{ origin: string | null }>("SELECT origin FROM tutors WHERE id = $1 AND profile_id = $2", [id, profileId]);
+  const prev = parseTutorOrigin(row?.origin);
+  const { profile, avatar, scene, art, version } = checkedTutor(pkg);
+  const origin: TutorOrigin | null = prev
+    ? { ...prev, ...(version ? { version } : {}), customized: true }
+    : version ? { version, customized: true } : null;
+  await d.execute("UPDATE tutors SET data = $1, avatar = $2, scene = $3, art = $4, origin = $5 WHERE id = $6 AND profile_id = $7",
+    [JSON.stringify(profile), avatar ?? null, scene ?? null, art ?? null, origin ? JSON.stringify(origin) : null, id, profileId]);
 }
 export async function deleteTutor(profileId: number, id: string) {
   await (await db()).execute("DELETE FROM tutors WHERE id = $1 AND profile_id = $2", [id, profileId]);

@@ -209,4 +209,12 @@ CREATE TABLE character_relationship(
   PRIMARY KEY(profile_id, character_id));
 ALTER TABLE memories ADD COLUMN character_id TEXT`,
   },
+  {
+    v: 16, // format 2 animated SVG tutors: `art` is the sanitized character SVG text (NULL for a v1 tutor), and `origin`
+    // is JSON (repo/url source, version, customized) for imported packages. `scene` keeps PNG/WebP data URLs and also
+    // accepts sanitized SVG data URLs.
+    sql: `
+ALTER TABLE tutors ADD COLUMN art TEXT;
+ALTER TABLE tutors ADD COLUMN origin TEXT`,
+  },
 ];

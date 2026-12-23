@@ -290,6 +290,28 @@ INSERT INTO memories(profile_id, kind, text, source) VALUES (1, 'interest', 'Lik
   assert.deepEqual(await db.select("SELECT character_id FROM character_relationship"), [], "cascade");
 });
 
+test("v16: tutors gain nullable art and origin columns without touching old rows", async () => {
+  const db = fresh();
+  await runMigrations(db, MIGRATIONS.filter((m) => m.v < 16));
+  await db.execute(`
+INSERT INTO profiles(id, name, color, ui_lang, native_lang, stats) VALUES (1, 'a', 'green', 'en', 'en', '{}');
+INSERT INTO tutors(id, profile_id, data, source) VALUES ('custom:1', 1, '{"name":"Ada"}', 'local')`);
+  const before = (await db.select<{ name: string }>("PRAGMA table_info(tutors)")).map((c) => c.name);
+  assert.equal(before.includes("art"), false);
+  assert.equal(before.includes("origin"), false);
+
+  await runMigrations(db, MIGRATIONS);
+  const cols = await db.select<{ name: string; notnull: number }>("PRAGMA table_info(tutors)");
+  assert.equal(cols.find((c) => c.name === "art")?.notnull, 0);
+  assert.equal(cols.find((c) => c.name === "origin")?.notnull, 0);
+  const rows = await db.select<{ art: string | null; origin: string | null }>("SELECT art, origin FROM tutors");
+  assert.deepEqual(rows, [{ art: null, origin: null }]);
+
+  await db.execute("UPDATE tutors SET art = $1, origin = $2 WHERE id = 'custom:1'",
+    ["<svg viewBox=\"0 0 200 200\"></svg>", JSON.stringify({ kind: "url", url: "https://example.com/t.json", version: "1.0.0", customized: false })]);
+  assert.deepEqual(await db.select("SELECT art, origin FROM tutors"), [{ art: "<svg viewBox=\"0 0 200 200\"></svg>", origin: JSON.stringify({ kind: "url", url: "https://example.com/t.json", version: "1.0.0", customized: false }) }]);
+});
+
 test("v11: a v10 database with no orphans comes through untouched", async () => {
   const db = fresh();
   await runMigrations(db, MIGRATIONS.filter((m) => m.v < 11));
