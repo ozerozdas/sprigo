@@ -187,6 +187,9 @@ export const tutorIndexSchema = z.object({
 
 export type TutorIndexParse = { ok: true; folders: string[] } | { ok: false; errors: string[] };
 
+/** JSON Schema for `sprigo-tutors.json` (the template repo's schema/ and the repo validator use it). */
+export const TUTOR_INDEX_JSON_SCHEMA = z.toJSONSchema(tutorIndexSchema);
+
 export function parseTutorIndex(input: unknown): TutorIndexParse {
   const r = tutorIndexSchema.safeParse(input);
   if (r.success) return { ok: true, folders: r.data.tutors };

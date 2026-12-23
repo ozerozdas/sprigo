@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  INDEX_FILE, MANIFEST_FILE, RAW_GITHUB, REPO_INDEX_MAX, REPO_MANIFEST_MAX, REPO_TUTORS_MAX, TutorRepoError, assetUrlFor,
+  INDEX_FILE, MANIFEST_FILE, RAW_GITHUB, REPO_INDEX_MAX, REPO_MANIFEST_MAX, REPO_TUTORS_MAX, TUTOR_INDEX_JSON_SCHEMA, TutorRepoError, assetUrlFor,
   blockedHost, httpErrorKind, importOriginFor, indexUrlFor, manifestUrlFor, manifestUrlOfOrigin, parseManifestJson,
   parseTutorIndex, parseTutorRepoUrl, rawFileUrl, repoSourceOfOrigin, updateOriginPatch, versionChange,
 } from "./tutorRepo.ts";
@@ -191,6 +191,18 @@ test("versionChange reports whether an update is available", () => {
   assert.deepEqual(versionChange("1.0.0", "1.1.0"), { changed: true, from: "1.0.0", to: "1.1.0" });
   assert.deepEqual(versionChange("1.1.0", "1.1.0"), { changed: false, from: "1.1.0", to: "1.1.0" });
   assert.deepEqual(versionChange(undefined, "1.0.0"), { changed: true, from: "", to: "1.0.0" });
+});
+
+test("the index JSON Schema describes format 2 and the tutor folder list", () => {
+  const schema = TUTOR_INDEX_JSON_SCHEMA as {
+    properties?: { format?: { const?: number }; tutors?: { type?: string; minItems?: number; maxItems?: number } };
+    required?: string[];
+  };
+  assert.equal(schema.properties?.format?.const, TUTOR_FORMAT);
+  assert.equal(schema.properties?.tutors?.type, "array");
+  assert.equal(schema.properties?.tutors?.minItems, 1);
+  assert.equal(schema.properties?.tutors?.maxItems, REPO_TUTORS_MAX);
+  assert.deepEqual(schema.required, ["format", "tutors"]);
 });
 
 test("HTTP status classification: 404 not found, GitHub 403/429 rate limited, everything else network", () => {
