@@ -164,6 +164,12 @@ svg{display:block}
 .stat-chip{display:flex;align-items:center;gap:var(--s-3);font-weight:800;font-size:var(--fs-15)}
 .stat-chip svg{width:24px;height:24px}
 .stat-chip svg.tree{width:32px;height:32px;margin:-6px -2px}
+/* Game elements off: the two remaining items share the strip equally, each with its label; long names truncate.
+   The course flag keeps the same box as its game-on chip, with the name as plain text beside it. */
+.stat-strip-plain .stat-chip{flex:1 1 0;min-width:0;justify-content:flex-start;text-align:left}
+.stat-strip-plain .stat-chip > svg{flex:none}
+.stat-strip-plain .stat-course > .course-chip{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.stat-strip-plain .stat-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-15);font-weight:800}
 
 /* ===== chunky buttons ===== */
 .btn{

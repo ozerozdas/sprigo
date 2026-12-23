@@ -71,6 +71,9 @@ test.describe("game elements", () => {
     await page.getByRole("button", { name: "Learn" }).click();
     const strip = page.locator(".rail-card .stat-strip");
     await expect(strip.getByRole("button", { name: /Open your garden/ })).toBeVisible();
+    await expect(strip.getByRole("button", { name: "Switch course" })).toContainText("Spanish");
+    await expect(strip.getByRole("button", { name: /Open your garden/ })).toContainText("0 days");
+    const offCardH = (await page.locator(".rail-card").first().boundingBox())!.height;
     await expect(strip.getByRole("img", { name: /coins?$/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Leagues" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Shop", exact: true })).toHaveCount(0);
@@ -89,16 +92,19 @@ test.describe("game elements", () => {
     await page.getByRole("menuitem", { name: "Settings" }).click();
     await page.getByRole("tab", { name: "Preferences" }).click();
     const game = page.getByRole("switch", { name: "Game elements" });
-    const drops = page.getByRole("switch", { name: "Drops" });
+    const gear = page.getByRole("button", { name: "Drops settings" });
     await expect(game).toHaveAttribute("aria-checked", "false");
-    await expect(drops).toBeDisabled();
+    await expect(gear).toHaveCount(0);
+    await expect(page.getByRole("switch", { name: "Drops" })).toHaveCount(0); // no nested settings row
     await game.click();
     await expect(game).toHaveAttribute("aria-checked", "true");
-    await expect(drops).toBeEnabled();
+    await expect(gear).toBeVisible();
     await expect(page.getByRole("button", { name: "Leagues" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Shop", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Learn" }).click();
     await expect(page.locator(".rail-card .stat-strip").getByRole("img", { name: /coins?$/ })).toBeVisible();
+    await expect(page.locator(".rail-card .stat-strip .stat-label")).toHaveCount(0); // compact row back with game on
+    expect((await page.locator(".rail-card").first().boundingBox())!.height).toBe(offCardH); // same card height on and off
   });
 
   test("closing the game style choice keeps the preselected style and asks only once", async ({ page }) => {
@@ -112,7 +118,7 @@ test.describe("game elements", () => {
     await expect(page.getByRole("dialog", { name: "Choose your learning style" })).toBeHidden();
     await page.getByRole("tab", { name: "Preferences" }).click();
     await expect(page.getByRole("switch", { name: "Game elements" })).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByRole("switch", { name: "Drops" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Drops settings" })).toBeVisible();
   });
 
   test("dismissing after changing the game style uses the selected style and asks only once", async ({ page }) => {
@@ -127,7 +133,7 @@ test.describe("game elements", () => {
     await expect(page.getByRole("dialog", { name: "Choose your learning style" })).toBeHidden();
     await page.getByRole("tab", { name: "Preferences" }).click();
     await expect(page.getByRole("switch", { name: "Game elements" })).toHaveAttribute("aria-checked", "false");
-    await expect(page.getByRole("switch", { name: "Drops" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Drops settings" })).toHaveCount(0);
   });
 
   test("a weekly report due on the same launch as the game style choice is not lost", async ({ page }) => {
@@ -196,7 +202,7 @@ test("the drops sheet turns all game elements off", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Settings" }).click();
   await page.getByRole("tab", { name: "Preferences" }).click();
   await expect(page.getByRole("switch", { name: "Game elements" })).toHaveAttribute("aria-checked", "false");
-  await expect(page.getByRole("switch", { name: "Drops" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Drops settings" })).toHaveCount(0);
 });
 
 test("the model picker shows measured guidance", async ({ page }) => {
@@ -405,12 +411,16 @@ test("out-of-drops sheet turns drops off, continues the lesson and saves the set
   await page.locator(".profile-switch").click();
   await page.getByRole("menuitem", { name: "Settings" }).click();
   await page.getByRole("tab", { name: "Preferences" }).click();
-  const drops = page.getByRole("switch", { name: "Drops" });
-  await expect(drops).toHaveAttribute("aria-checked", "false");
+  const gear = page.getByRole("button", { name: "Drops settings" });
+  await expect(gear).toBeVisible();
+  await gear.click();
+  await expect(sheet.getByRole("switch", { name: "Drops" })).toHaveAttribute("aria-checked", "false");
+  await sheet.getByRole("button", { name: "Close" }).click();
   await page.reload(); // the choice sticks across restarts
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await page.getByRole("tab", { name: "Preferences" }).click();
-  await expect(page.getByRole("switch", { name: "Drops" })).toHaveAttribute("aria-checked", "false");
+  await gear.click();
+  await expect(sheet.getByRole("switch", { name: "Drops" })).toHaveAttribute("aria-checked", "false");
 });
 
 test("out-of-drops sheet turns drops off before a lesson starts", async ({ page }) => {
@@ -431,11 +441,11 @@ test("out-of-drops sheet turns drops off before a lesson starts", async ({ page 
   await expect(lesson.locator(".hearts-box")).toHaveCount(0);
 });
 
-test("turning drops off from the rail sheet updates the Settings switch", async ({ page }) => {
+test("turning drops off from the rail sheet updates the Drops settings sheet", async ({ page }) => {
   await onboard(page); // lands on Settings
   await page.getByRole("tab", { name: "Preferences" }).click();
-  const settingsToggle = page.getByRole("switch", { name: "Drops" });
-  await expect(settingsToggle).toHaveAttribute("aria-checked", "true");
+  const gear = page.getByRole("button", { name: "Drops settings" });
+  await expect(gear).toBeVisible();
   await page.locator(".rail-card .stat-strip").getByRole("button", { name: /About drops/ }).click();
   const sheet = page.locator(".sheet");
   const sheetToggle = sheet.getByRole("switch", { name: "Drops" });
@@ -444,7 +454,49 @@ test("turning drops off from the rail sheet updates the Settings switch", async 
   await expect(sheetToggle).toHaveAttribute("aria-checked", "false");
   await sheet.getByRole("button", { name: "Close" }).click();
   await expect(sheet).toBeHidden();
-  await expect(settingsToggle).toHaveAttribute("aria-checked", "false");
+  await gear.click();
+  await expect(sheet.getByRole("switch", { name: "Drops" })).toHaveAttribute("aria-checked", "false");
+});
+
+test("the game elements gear opens the Drops sheet and hides while game elements are off", async ({ page }) => {
+  await onboard(page);
+  await page.getByRole("tab", { name: "Preferences" }).click();
+  const game = page.getByRole("switch", { name: "Game elements" });
+  const gear = page.getByRole("button", { name: "Drops settings" });
+  await expect(game).toHaveAttribute("aria-checked", "true");
+  await expect(gear).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Drops" })).toHaveCount(0); // not a separate row anymore
+
+  // The gear opens the drops sheet; toggling there updates heartsOn and the rail chip.
+  await gear.click();
+  const sheet = page.locator(".sheet");
+  await expect(sheet.getByRole("heading", { name: "About drops" })).toBeVisible();
+  const toggle = sheet.getByRole("switch", { name: "Drops" });
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toBeHidden();
+  await page.getByRole("button", { name: "Learn" }).click();
+  const strip = page.locator(".rail-card .stat-strip");
+  await expect(strip.getByRole("button", { name: /About drops/ })).toHaveCount(0); // heartsOn off hides the chip
+
+  // Persisted: the gear sheet still shows drops off after the route change.
+  await page.locator(".profile-switch").click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Preferences" }).click();
+  await gear.click();
+  await expect(sheet.getByRole("switch", { name: "Drops" })).toHaveAttribute("aria-checked", "false");
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toBeHidden();
+
+  // Gone while game elements are off, back when they are on again.
+  await game.click();
+  await expect(game).toHaveAttribute("aria-checked", "false");
+  await expect(gear).toHaveCount(0);
+  await game.click();
+  await expect(game).toHaveAttribute("aria-checked", "true");
+  await expect(gear).toBeVisible();
 });
 
 test("the drop counter opens a sheet that explains drops and turns them off", async ({ page }) => {
