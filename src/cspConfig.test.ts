@@ -1,5 +1,6 @@
 // Guards for the desktop CSP config and the built HTML shape it relies on (tripwire: a stray inline <style>
-// or <script> would need a Tauri hash/nonce that `dangerousDisableAssetCspModification: ["style-src"]` disables).
+// would need a Tauri hash/nonce that `dangerousDisableAssetCspModification: ["style-src"]` disables; Tauri still
+// hashes scripts, so an inline <script> is not a CSP gap, just an invariant to keep built scripts external).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -28,7 +29,7 @@ test("the built index.html has no <style> and no inline <script>", { skip: !exis
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
   assert.ok(scripts.length > 0, "expected the built module script");
   for (const [tag, attrs, body] of scripts) {
-    assert.equal(body.trim(), "", `inline script needs a CSP hash: ${tag.slice(0, 80)}`);
+    assert.equal(body.trim(), "", `unexpected inline script (Tauri would hash it; keep built scripts external): ${tag.slice(0, 80)}`);
     assert.match(attrs, /\bsrc=/, `script without src: ${tag.slice(0, 80)}`);
   }
 });
