@@ -326,11 +326,15 @@ test("the feedback nudge appears after three lessons, yields to sheets, opens fe
   await expect(nudge).toBeVisible();
   await expect(nudge.getByText("Would you like to share feedback?")).toBeVisible();
 
-  // Bottom-right, floating over the path.
-  await expect(nudge).toHaveCSS("position", "fixed");
-  const box = (await nudge.boundingBox())!, vp = page.viewportSize()!;
-  expect(box.x + box.width).toBeGreaterThan(vp.width - 60);
-  expect(box.y + box.height).toBeGreaterThan(vp.height - 100);
+  // On wide screens it sits in the rail's flow under the cards, never covering them.
+  await expect(nudge).not.toHaveCSS("position", "fixed");
+  const box = (await nudge.boundingBox())!, railBox = (await page.locator("aside.rail").boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(railBox.x);
+  expect(box.x + box.width).toBeLessThanOrEqual(railBox.x + railBox.width + 1);
+  const cards = await page.locator("aside.rail > .rail-card:not(.feedback-nudge)").evaluateAll((es) =>
+    es.map((e) => e.getBoundingClientRect().bottom));
+  expect(cards.length).toBeGreaterThan(0);
+  for (const bottom of cards) expect(box.y).toBeGreaterThanOrEqual(bottom - 1);
 
   // A sheet takes the slot; closing it brings the nudge back until an action is taken.
   await page.getByRole("button", { name: /A1 · Beginner/ }).click();

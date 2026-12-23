@@ -660,6 +660,7 @@ button[aria-busy="true"]{cursor:progress}
 .feedback-nudge-head p{flex:1;margin:0;font-weight:800;font-size:var(--fs-13);line-height:1.35}
 .feedback-nudge-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--s-2)}
 .feedback-nudge .btn{min-height:36px;padding:var(--s-2) var(--s-4);font-size:var(--fs-13)}
+.feedback-nudge.rail-card{position:static;width:auto;margin-bottom:0;box-shadow:none} /* wide screens: in the rail flow, clear of its cards */
 @media (max-width:767px){
   .feedback-nudge{right:max(var(--s-3),env(safe-area-inset-right));bottom:calc(88px + env(safe-area-inset-bottom));width:min(340px,calc(100vw - 2*var(--s-3)))}
 }

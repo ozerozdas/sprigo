@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SurveyCard } from "./FeedbackUi";
+import { SurveyCard, FeedbackNudge } from "./FeedbackUi";
 import { Icon } from "./icons";
 import { useApp } from "./store";
 import { treeState, treeSvg } from "./tree";
@@ -97,6 +97,8 @@ export function Rail() {
           <p className="muted small" style={{ marginTop: "var(--s-4)" }}>{t("rail.chestTap")}</p>
         </div>
       )}
+
+      <FeedbackNudge inRail />
     </>
   );
 }
