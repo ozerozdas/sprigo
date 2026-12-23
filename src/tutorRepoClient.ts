@@ -1,6 +1,7 @@
 // Repo tutor IO (format 2): discover via a root index or manifest, download manifests and art with size limits
 // (Content-Length, actual bytes and the 4 MB package cap), sanitize and build a bundle plus origin metadata.
 import { log } from "./devlog";
+import { checkPublicRepoHost } from "./repoHost";
 import { TUTOR_SCENE_MAX, parseTutorAny, type TutorBundle, type TutorManifest, type TutorOrigin } from "./tutors.ts";
 import { CHARACTER_SVG_MAX, SCENE_SVG_MAX, TUTOR_PACKAGE_MAX, prepareTutorAssets, sanitizeSvg, svgContractProblem, svgDataUrl } from "./tutorArt.ts";
 import {
@@ -19,6 +20,13 @@ async function get(url: string): Promise<Response> {
   let target: URL;
   try { target = new URL(url); } catch { throw new TutorRepoError("unsupported"); }
   if (target.protocol !== "https:" || blockedHost(target.hostname)) throw new TutorRepoError("unsupported");
+  if (isTauri()) {
+    try {
+      await checkPublicRepoHost(url);
+    } catch {
+      throw new TutorRepoError("unsupported");
+    }
+  }
   let r: Response;
   try {
     r = isTauri()
