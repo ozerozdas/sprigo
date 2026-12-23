@@ -134,6 +134,7 @@ Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 **E2. Gamification (hearts, XP, streak, gems)**
 - All · everything but hearts (a penalty may make little sense in a local app) · XP + streak only
 - Decision: XP + streak + daily goal; hearts as an optional setting
+- **1.21:** game elements are optional and hidden, not deleted: the master switch hides coins, drops, baskets, leagues, the shop and Mastery; shop effects (freeze, double XP) are disabled when off; XP, streak and daily quests stay. Drops keep their own sub-switch under it, disabled while game elements are off.
 
 **E3. Locking**
 - Sequential (the next step opens when the previous one is done) · free · sequential + a skip test
