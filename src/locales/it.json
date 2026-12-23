@@ -731,7 +731,9 @@
     "surveys": "Cerca sondaggi",
     "surveysDesc": "All'apertura della schermata Impara, Sprigo chiede al massimo una domanda breve e la mostra lì. Disattiva per non fare mai questa richiesta.",
     "sendFeedback": "Feedback",
-    "sendFeedbackDesc": "Un'idea, un bug, qualcosa che manca. È anonimo e viene inviato solo quando premi Invia."
+    "sendFeedbackDesc": "Un'idea, un bug, qualcosa che manca. È anonimo e viene inviato solo quando premi Invia.",
+    "gameElements": "Elementi di gioco",
+    "gameElementsDesc": "Monete, gocce, cesti del raccolto, leghe e negozio. Se disattivati vengono nascosti, ma XP, radici e progressi quotidiani restano."
   },
   "devLogs": {
     "title": "Logs",
@@ -793,7 +795,8 @@
     "quitDesc": "Perderai i tuoi progressi in questa lezione.",
     "quit": "Abbandona",
     "keepGoing": "Continua ad imparare",
-    "close": "Chiudi"
+    "close": "Chiudi",
+    "gameOffAll": "Disattiva tutti gli elementi di gioco"
   },
   "lesson": {
     "dialog": "Lezione",
@@ -1584,5 +1587,14 @@
     "questionN": "Domanda {{n}} di {{total}}",
     "transcript": "Trascrizione",
     "done": "Ascolto completato!"
+  },
+  "game": {
+    "title": "Scegli il tuo stile di apprendimento",
+    "playful": "Giocoso",
+    "playfulDesc": "Monete, gocce, cesti del raccolto, leghe e negozio.",
+    "plain": "Semplice",
+    "plainDesc": "Solo lezioni, XP e i tuoi progressi quotidiani.",
+    "note": "Puoi cambiarlo quando vuoi nelle Impostazioni.",
+    "confirm": "Continua"
   }
 }

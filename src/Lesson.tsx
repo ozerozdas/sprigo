@@ -14,7 +14,7 @@ import { prewarm, speak, SPEED } from "./tts";
 import { Words } from "./Words";
 import { SpeakButton } from "./SpeakButton";
 import { LEGEND_PASS, UNIT_TEST_PASS, unitTestOf, appeal, examLevel, explain, grammarDrill, judge, legendStep, loadConjugation, loadLesson, prefetchNext, stepContext, type Base } from "./lessons";
-import { recordSession, tally, today, xpMult, type Graded } from "./progress";
+import { dropsActive, recordSession, tally, today, xpMult, type Graded } from "./progress";
 import { acceptAppeal } from "./appeal";
 import { bankMatch, inField, keyAction, type KeyAction, type KeyState } from "./keys";
 import { dirOf, nativeDir } from "./textDir";
@@ -32,11 +32,11 @@ export function useStartLesson() {
       <button className="btn btn-primary btn-block" onClick={() => { closeSheet(); go("settings"); }}>{t("ai.setUp")}</button>
       <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
     </>);
-    if (!s.heartsOn || s.hearts > 0 || /^(story|listen|episode|chat|call|rehearse|drill|tutor):/.test(id) || TIME_LIMIT[id]) return startLesson(id); // stories, listening, chats and timed games cost no hearts
+    if (!dropsActive(s) || s.hearts > 0 || /^(story|listen|episode|chat|call|rehearse|drill|tutor):/.test(id) || TIME_LIMIT[id]) return startLesson(id); // stories, listening, chats and timed games cost no hearts
     openSheet(<>
       <h3>{t("sheet.noHearts")}</h3><p>{t("sheet.noHeartsDesc")}</p>
       <p>{t("sheet.dropsOptional")}</p>
-      <Balance gems={s.gems} />
+      {s.gameOn && <Balance gems={s.gems} />}
       <button className="btn btn-primary btn-block" onClick={() => { setS((s) => ({ ...s, heartsOn: false })); closeSheet(); startLesson(id); }}>{t("sheet.dropsOffContinue")}</button>
       <button className="btn btn-danger btn-block" onClick={() => buy("refill", 350)}>{t("sheet.refillFor", { count: 350 })}</button>
       <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
@@ -203,7 +203,7 @@ export function Lesson({ id }: { id: string }) {
   };
   // Out of drops: shown on Continue, not on the wrong answer, so the feedback (and its appeal, F) stays reachable.
   const next = () => {
-    if (s.heartsOn && !limit && s.hearts <= 0) return openSheet(<HeartsOut onEnd={quit} onContinue={advance} />);
+    if (dropsActive(s) && !limit && s.hearts <= 0) return openSheet(<HeartsOut onEnd={quit} onContinue={advance} />);
     advance();
   };
 
@@ -218,7 +218,7 @@ export function Lesson({ id }: { id: string }) {
     // ponytail: an accepted appeal (F) doesn't fix the tally, the chart keeps the first verdict
     if (it && it.kind !== "learn" && it.kind !== "match") setS((x) => ({ ...x, accuracy: tally(x.accuracy, it.kind as Graded, ok) }));
     if (ok) setScore((sc) => ({ correct: sc.correct + 1, xp: sc.xp + 10 }));
-    else if (s.heartsOn && !limit) {
+    else if (dropsActive(s) && !limit) {
       lost = true;
       setS((s) => ({ ...s, hearts: Math.max(0, s.hearts - 1) }));
     }
@@ -380,7 +380,7 @@ export function Lesson({ id }: { id: string }) {
       <div className="result-stats">
         <span className="result-stat gold"><span className="rs-k">{t("lesson.totalXp")}</span><span className="rs-v">+{result.xp}</span></span>
         <span className="result-stat green"><span className="rs-k">{t("lesson.accuracy")}</span><span className="rs-v">{t("lesson.accuracyValue", { value: result.acc })}</span></span>
-        <span className="result-stat blue"><span className="rs-k">{t("lesson.gems")}</span><span className="rs-v">+{result.gems}</span></span>
+        {s.gameOn && <span className="result-stat blue"><span className="rs-k">{t("lesson.gems")}</span><span className="rs-v">+{result.gems}</span></span>}
       </div>
     </div>
   );
@@ -493,7 +493,7 @@ export function Lesson({ id }: { id: string }) {
           <button className="icon-btn" onClick={() => setGen((g) => g + 1)} disabled={load.state === "loading"} aria-label={t("ai.regenerate")} title={t("ai.regenerate")}><Icon name="refresh" /></button>
         )}
         {limit ? <div className={`timer-box ${left <= 10 ? "low" : ""}`} role="timer" aria-label={t("practice.timeLeft", { count: left })}><Icon name="clock" />{Math.floor(left / 60)}:{String(Math.max(left, 0) % 60).padStart(2, "0")}</div>
-          : s.heartsOn && <button type="button" className="hearts-box" onClick={() => openSheet(<DropsSheet />)} aria-label={`${t("rail.hearts", { count: s.hearts })} · ${t("sheet.dropsTitle")}`}><Icon name="drop" />{s.hearts}</button>}
+          : dropsActive(s) && <button type="button" className="hearts-box" onClick={() => openSheet(<DropsSheet />)} aria-label={`${t("rail.hearts", { count: s.hearts })} · ${t("sheet.dropsTitle")}`}><Icon name="drop" />{s.hearts}</button>}
       </div>
 
       <div className="lesson-body"><div className="lesson-inner">{body}</div></div>
@@ -577,7 +577,7 @@ function HeartsOut({ onEnd, onContinue }: { onEnd: () => void; onContinue: () =>
   return <>
     <h3>{t("sheet.heartsOut")}</h3><p>{t("sheet.heartsOutDesc")}</p>
     <p>{t("sheet.dropsOptional")}</p>
-    <Balance gems={s.gems} />
+    {s.gameOn && <Balance gems={s.gems} />}
     <button className="btn btn-primary btn-block" onClick={turnOff}>{t("sheet.dropsOffContinue")}</button>
     <button className="btn btn-danger btn-block" onClick={() => buy("refill", 350)}>{t("sheet.refillFor", { count: 350 })}</button>
     <button className="btn btn-ghost btn-block" onClick={onEnd}>{t("sheet.endLesson")}</button>

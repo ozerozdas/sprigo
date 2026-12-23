@@ -80,14 +80,14 @@ export function Garden() {
           </div>
           <p className="muted small">{t("garden.fruitDesc")}</p>
         </div>
-        <div className="card od-row" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties}>
+        {s.gameOn && <div className="card od-row" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties}>
           <Icon name="greenhouse" />
           <span className="od-field od-fill">
             <b>{t("shop.freeze")} · {s.streakFreeze}</b>
             <span className="muted small">{t("shop.freezeDesc")}</span>
           </span>
           {!s.streakFreeze && <button className="btn btn-ghost" onClick={() => go("shop")}>{t("garden.toShop")}</button>}
-        </div>
+        </div>}
         {course && <GardenNote info={{
           name: profile?.name ?? "", course: course.name, level, mood: moodOf(s.streak, tree.dry),
           roots: s.streak, bestRoots: s.bestStreak, xp, lessons: tree.lessons, stage: STAGE_EN[tree.stage], fruit, greenhouses: s.streakFreeze,

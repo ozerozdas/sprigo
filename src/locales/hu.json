@@ -712,7 +712,9 @@
     "surveys": "Kérdőívek keresése",
     "surveysDesc": "Amikor megnyitod a Tanulás képernyőt, a Sprigo legfeljebb egy rövid kérdést kér, és ott megjeleníti. Kapcsold ki, ha soha ne induljon ez a kérés.",
     "sendFeedback": "Visszajelzés",
-    "sendFeedbackDesc": "Ötlet, hiba, valami hiányzó. Névtelen, és csak a Küldés gombra kattintva megy el."
+    "sendFeedbackDesc": "Ötlet, hiba, valami hiányzó. Névtelen, és csak a Küldés gombra kattintva megy el.",
+    "gameElements": "Játék elemek",
+    "gameElementsDesc": "Érmék, cseppek, szüreti kosarak, ligák és a bolt. Kikapcsolva elrejti őket, de az XP, a gyökerek és a napi haladás megmarad."
   },
   "devLogs": {
     "title": "Logs",
@@ -770,7 +772,8 @@
     "quitDesc": "Elveszíted a leckében elért haladásodat.",
     "quit": "Kilépés",
     "keepGoing": "Tanulok tovább",
-    "close": "Bezárás"
+    "close": "Bezárás",
+    "gameOffAll": "Minden játék elem kikapcsolása"
   },
   "lesson": {
     "dialog": "Lecke",
@@ -1547,5 +1550,14 @@
     "questionN": "{{n}}. kérdés / {{total}}",
     "transcript": "Átirat",
     "done": "Hallgatás kész!"
+  },
+  "game": {
+    "title": "Válaszd ki a tanulási stílusodat",
+    "playful": "Játékos",
+    "playfulDesc": "Érmék, cseppek, szüreti kosarak, ligák és a bolt.",
+    "plain": "Egyszerű",
+    "plainDesc": "Csak leckék, XP és a napi haladásod.",
+    "note": "Ezt bármikor módosíthatod a Beállításokban.",
+    "confirm": "Folytatás"
   }
 }

@@ -80,12 +80,13 @@ function UnitSection({ u, level, subs, native }: { u: PathUnit; level: Cefr; sub
     setS((s) => s.legendTickets ? { ...s, legendTickets: s.legendTickets - 1 } : { ...s, gems: s.gems - LEGEND_PRICE });
     start(`legend:${id}`);
   };
-  // Done steps: review, or the Mastery version (gold once passed).
+  // Done steps: review, or the Mastery version (gold once passed); game elements off hides Mastery.
   const doneStep = (n: PathNode) => openSheet(<>
-    <h3>{n.title}</h3><p>{t(legendary.has(n.id) ? "learn.legendDone" : "learn.legendDesc", { score: LEGEND_PASS })}</p>
-    <button className="btn btn-gold btn-block" onClick={() => startLegend(n.id)}>
+    <h3>{n.title}</h3>
+    {s.gameOn && <p>{t(legendary.has(n.id) ? "learn.legendDone" : "learn.legendDesc", { score: LEGEND_PASS })}</p>}
+    {s.gameOn && <button className="btn btn-gold btn-block" onClick={() => startLegend(n.id)}>
       <Icon name="star" /> {t("learn.legendary")} · {s.legendTickets ? t("learn.legendTicket", { count: s.legendTickets }) : <><Icon name="gem" />{LEGEND_PRICE}</>}
-    </button>
+    </button>}
     <button className="btn btn-ghost btn-block" onClick={() => { closeSheet(); start(n.id); }}>{t("learn.review")}</button>
   </>);
   const openChest = async (id: string) => {
@@ -114,8 +115,9 @@ function UnitSection({ u, level, subs, native }: { u: PathUnit; level: Cefr; sub
       <div className="path">
         <PathLines />
         {u.nodes.map((n, ni) => {
+          if (!s.gameOn && n.kind === "chest") return null;
           const off = PATH_OFF[((u.index - 1) * 3 + ni) % PATH_OFF.length];
-          const gold = n.kind === "step" && legendary.has(n.id);
+          const gold = s.gameOn && n.kind === "step" && legendary.has(n.id);
           const cls = n.kind === "step" ? `${n.state}${gold ? " legendary" : ""}` : `${n.kind} ${n.state}`;
           const name = n.kind === "chest" ? t("learn.chest") : n.title;
           const onClick =

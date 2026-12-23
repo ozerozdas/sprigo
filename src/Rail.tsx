@@ -8,6 +8,7 @@ import { useLeague } from "./screens/Screens";
 import { CourseFlag, CourseSheet } from "./screens/Profiles";
 import { WrappedCard } from "./WrappedCard";
 import { DropsSheet } from "./Drops";
+import { dropsActive } from "./progress";
 
 const QUEST_KEY = { q1: "rail.qXp", q2: "rail.qLessons", q3: "rail.qPractice" } as const;
 
@@ -36,8 +37,8 @@ export function Rail() {
           aria-label={`${t("garden.open")} · ${t("profile.streakDays", { count: s.streak })}`}>
           <span style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: treeSvg(tree, true) }} />{s.streak}
         </button>
-        <span className="stat-chip" role="img" aria-label={t("rail.gems", { count: s.gems })} style={{ color: "var(--gold-dark)" }}><Icon name="gem" />{s.gems}</span>
-        {s.heartsOn && <button type="button" className="stat-chip" onClick={() => openSheet(<DropsSheet />)} aria-label={`${t("rail.hearts", { count: s.hearts })} · ${t("sheet.dropsTitle")}`} style={{ color: "var(--blue)" }}><Icon name="drop" />{s.hearts}</button>}
+        {s.gameOn && <span className="stat-chip" role="img" aria-label={t("rail.gems", { count: s.gems })} style={{ color: "var(--gold-dark)" }}><Icon name="gem" />{s.gems}</span>}
+        {dropsActive(s) && <button type="button" className="stat-chip" onClick={() => openSheet(<DropsSheet />)} aria-label={`${t("rail.hearts", { count: s.hearts })} · ${t("sheet.dropsTitle")}`} style={{ color: "var(--blue)" }}><Icon name="drop" />{s.hearts}</button>}
       </div></div>
 
       <WrappedCard className="rail-wrapped" />
@@ -62,7 +63,7 @@ export function Rail() {
 
       {route === "learn" && <SurveyCard inRail onActive={setSurveyOn} />}
 
-      {surveyOn && route === "learn" ? (
+      {s.gameOn && (surveyOn && route === "learn" ? (
         <div className="rail-card" style={{ padding: 0, overflow: "hidden" }}>
           <button className="league-slim" onClick={() => go("league")}>
             <b className="od-fill">{t("league.title", { name: league.name })}</b>
@@ -83,9 +84,9 @@ export function Rail() {
             <span className="league-xp">{p.xp} XP</span>
           </div>
         ))}
-      </div>}
+      </div>)}
 
-      {s.chests > 0 && (
+      {s.gameOn && s.chests > 0 && (
         <div className="rail-card" style={{ textAlign: "center" }}>
           <h3 style={{ marginBottom: "var(--s-4)" }}>{t("rail.chestTitle")}</h3>
           <div style={{ display: "flex", justifyContent: "center" }}>

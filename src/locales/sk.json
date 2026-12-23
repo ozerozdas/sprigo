@@ -768,7 +768,9 @@
     "surveys": "Vyhľadávať ankety",
     "surveysDesc": "Pri otvorení obrazovky Učenie si Sprigo vyžiada najviac jednu krátku otázku a zobrazí ju tam. Vypnutím zastavíš tieto požiadavky.",
     "sendFeedback": "Spätná väzba",
-    "sendFeedbackDesc": "Napíš nápad, nahlás chybu alebo povedz, čo ti chýba. Správa je anonymná a odošle sa až po kliknutí na Odoslať."
+    "sendFeedbackDesc": "Napíš nápad, nahlás chybu alebo povedz, čo ti chýba. Správa je anonymná a odošle sa až po kliknutí na Odoslať.",
+    "gameElements": "Herné prvky",
+    "gameElementsDesc": "Mince, kvapky, košíky s úrodou, ligy a obchod. Po vypnutí sa skryjú, ale XP, korene a denný pokrok zostanú."
   },
   "devLogs": {
     "title": "Denníky",
@@ -834,7 +836,8 @@
     "quitDesc": "Prídeš o pokrok v tejto lekcii.",
     "quit": "Ukončiť",
     "keepGoing": "Pokračovať v učení",
-    "close": "Zavrieť"
+    "close": "Zavrieť",
+    "gameOffAll": "Vypnúť všetky herné prvky"
   },
   "lesson": {
     "dialog": "Lekcia",
@@ -1621,5 +1624,14 @@
     "questionN": "Otázka {{n}} z {{total}}",
     "transcript": "Prepis",
     "done": "Počúvanie dokončené!"
+  },
+  "game": {
+    "title": "Vyber si štýl učenia",
+    "playful": "Hravý",
+    "playfulDesc": "Mince, kvapky, košíky s úrodou, ligy a obchod.",
+    "plain": "Jednoduchý",
+    "plainDesc": "Len lekcie, XP a tvoj denný pokrok.",
+    "note": "Môžeš to kedykoľvek zmeniť v Nastaveniach.",
+    "confirm": "Pokračovať"
   }
 }

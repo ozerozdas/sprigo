@@ -42,7 +42,9 @@ export function Switch({ checked, onChange, labelledBy, disabled }: {
   );
 }
 
-export function ToggleRow({ k, initial, onChange }: { k: string; initial: boolean; onChange?: (on: boolean) => void }) {
+export function ToggleRow({ k, initial, onChange, disabled }: {
+  k: string; initial: boolean; onChange?: (on: boolean) => void; disabled?: boolean;
+}) {
   const { t } = useTranslation();
   const id = useId();
   // ponytail: rows without onChange are visual only, as in the design; wired when each feature lands.
@@ -53,7 +55,7 @@ export function ToggleRow({ k, initial, onChange }: { k: string; initial: boolea
     <div className="od-row" style={gap("var(--s-4)")}>
       <b className="od-fill" id={id}>{t(`settings.${k}`)}</b>
       <InfoTip label={t("voice.about", { name: t(`settings.${k}`) })}>{t(`settings.${k}Desc`)}</InfoTip>
-      <Switch checked={on} onChange={setOn} labelledBy={id} />
+      <Switch checked={on} onChange={setOn} labelledBy={id} disabled={disabled} />
     </div>
   );
 }
@@ -638,7 +640,10 @@ export function Settings() {
 
         {tab === "prefs" && <>
           <Group>
-            <ToggleRow k="hearts" initial={s.heartsOn} onChange={(heartsOn) => setS((s) => ({ ...s, heartsOn }))} />
+            <ToggleRow k="gameElements" initial={s.gameOn} onChange={(gameOn) => setS((s) => ({ ...s, gameOn }))} />
+            <div style={{ paddingLeft: "calc(var(--s-5) * 2)" }}>
+              <ToggleRow k="hearts" initial={s.heartsOn} onChange={(heartsOn) => setS((s) => ({ ...s, heartsOn }))} disabled={!s.gameOn} />
+            </div>
             <ToggleRow k="sound" initial={s.soundOn} onChange={(soundOn) => setS((s) => ({ ...s, soundOn }))} />
             <ToggleRow k="speaking" initial={s.speakOn} onChange={(speakOn) => setS((s) => ({ ...s, speakOn }))} />
             <ToggleRow k="bargeIn" initial={s.bargeIn} onChange={(bargeIn) => setS((s) => ({ ...s, bargeIn }))} />

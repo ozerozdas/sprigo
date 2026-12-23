@@ -426,7 +426,7 @@ export function Shop() {
       {item("refill", "drop", "var(--sky)", "var(--blue-dark)", 350)}
       {item("doubleXp", "clock", "var(--sky)", "var(--blue-dark)", 120)}
       {item("legendary", "spark", "var(--purple-tint)", "var(--purple-dark)", LEGEND_PRICE)}
-      {s.legendTickets > 0 && <p className="muted small">{t("learn.legendTicket", { count: s.legendTickets })}</p>}
+      {s.gameOn && s.legendTickets > 0 && <p className="muted small">{t("learn.legendTicket", { count: s.legendTickets })}</p>}
     </>
   );
 }
@@ -521,8 +521,8 @@ export function Profile() {
       <div className="od-grid profile-stats" style={{ "--od-gap": "var(--s-3)", marginTop: "var(--s-5)" } as React.CSSProperties}>
         {stat(t("profile.streakDays", { count: s.streak }), t("profile.streak"), "var(--green)", () => go("garden"))}
         {stat(xp, t("profile.totalXp"), "var(--gold-dark)")}
-        {stat(league.name, t("profile.currentLeague"), "var(--blue)")}
-        {stat(t("profile.top3"), t("profile.bestLeague"), "var(--green-dark)")}
+        {s.gameOn && stat(league.name, t("profile.currentLeague"), "var(--blue)")}
+        {s.gameOn && stat(t("profile.top3"), t("profile.bestLeague"), "var(--green-dark)")}
       </div>
       <h2 className="section-title">{t("goals.title")}</h2>
       <GoalsCard goals={goalsOf(s)} day={today()} xpDays={{ [s.day]: s.todayXp, ...s.xpDays }} wordDays={profileWords} speechMs={speechMs}

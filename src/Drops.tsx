@@ -15,6 +15,11 @@ export function DropsSheet() {
       <b className="od-fill" id={id}>{t("settings.hearts")}</b>
       <Switch checked={s.heartsOn} onChange={(heartsOn) => setS((s) => ({ ...s, heartsOn }))} labelledBy={id} />
     </div>
+    <p className="muted small" style={{ marginBottom: "var(--s-4)" }}>
+      <button type="button" className="link-btn" onClick={() => { setS((s) => ({ ...s, gameOn: false })); closeSheet(); }}>
+        {t("sheet.gameOffAll")}
+      </button>
+    </p>
     <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.close")}</button>
   </>;
 }

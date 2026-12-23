@@ -708,7 +708,9 @@
     "surveys": "Anketleri denetle",
     "surveysDesc": "Öğren ekranını açtığında Sprigo en fazla bir kısa soru ister ve orada gösterir. Bu isteğin hiç yapılmaması için kapat.",
     "sendFeedback": "Geri bildirim",
-    "sendFeedbackDesc": "Bir fikir, bir hata, eksik bir şey. Anonimdir ve yalnızca Gönder'e bastığında iletilir."
+    "sendFeedbackDesc": "Bir fikir, bir hata, eksik bir şey. Anonimdir ve yalnızca Gönder'e bastığında iletilir.",
+    "gameElements": "Oyun öğeleri",
+    "gameElementsDesc": "Jetonlar, damlalar, hasat sepetleri, ligler ve mağaza. Kapalıyken bunlar gizlenir; XP, kökler ve günlük ilerlemen kalır."
   },
   "devLogs": {
     "title": "Günlükler",
@@ -762,7 +764,8 @@
     "quitDesc": "Bu dersteki ilerlemen kaybolacak.",
     "quit": "Bırak",
     "keepGoing": "Devam et",
-    "close": "Kapat"
+    "close": "Kapat",
+    "gameOffAll": "Tüm oyun öğelerini kapat"
   },
   "lesson": {
     "dialog": "Ders",
@@ -1539,5 +1542,14 @@
     "questionN": "Soru {{n}} / {{total}}",
     "transcript": "Metin",
     "done": "Dinleme tamamlandı!"
+  },
+  "game": {
+    "title": "Öğrenme tarzını seç",
+    "playful": "Oyunlu",
+    "playfulDesc": "Jetonlar, damlalar, hasat sepetleri, ligler ve mağaza.",
+    "plain": "Sade",
+    "plainDesc": "Yalnızca dersler, XP ve günlük ilerlemen.",
+    "note": "Bunu istediğin zaman Ayarlar'dan değiştirebilirsin.",
+    "confirm": "Devam et"
   }
 }

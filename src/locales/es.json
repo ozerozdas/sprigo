@@ -740,7 +740,9 @@
     "surveys": "Buscar encuestas",
     "surveysDesc": "Al abrir la pantalla Aprender, Sprigo pide como mucho una pregunta breve y la muestra ahí. Desactívalo para no hacer nunca esa petición.",
     "sendFeedback": "Comentarios",
-    "sendFeedbackDesc": "Una idea, un fallo, algo que falta. Es anónimo y solo se envía cuando pulsas Enviar."
+    "sendFeedbackDesc": "Una idea, un fallo, algo que falta. Es anónimo y solo se envía cuando pulsas Enviar.",
+    "gameElements": "Elementos de juego",
+    "gameElementsDesc": "Monedas, gotas, cestas de cosecha, ligas y la tienda. Si se apagan quedan ocultos, pero conservas el XP, las raíces y tu progreso diario."
   },
   "devLogs": {
     "title": "Logs",
@@ -802,7 +804,8 @@
     "quitDesc": "Perderás tu progreso en esta lección.",
     "quit": "Salir",
     "keepGoing": "Seguir aprendiendo",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "gameOffAll": "Desactivar todos los elementos de juego"
   },
   "lesson": {
     "dialog": "Lección",
@@ -1584,5 +1587,14 @@
     "questionN": "Pregunta {{n}} de {{total}}",
     "transcript": "Transcripción",
     "done": "¡Escucha completada!"
+  },
+  "game": {
+    "title": "Elige tu estilo de aprendizaje",
+    "playful": "Divertido",
+    "playfulDesc": "Monedas, gotas, cestas de cosecha, ligas y la tienda.",
+    "plain": "Sencillo",
+    "plainDesc": "Solo lecciones, XP y tu progreso diario.",
+    "note": "Puedes cambiarlo cuando quieras en Ajustes.",
+    "confirm": "Continuar"
   }
 }

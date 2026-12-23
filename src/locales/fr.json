@@ -740,7 +740,9 @@
     "surveys": "Rechercher des sondages",
     "surveysDesc": "Quand tu ouvres l'écran Apprendre, Sprigo demande au plus une question courte et l'affiche là. Désactive pour ne jamais faire cette requête.",
     "sendFeedback": "Retour",
-    "sendFeedbackDesc": "Une idée, un bug, quelque chose qui manque. C'est anonyme et envoyé seulement quand tu appuies sur Envoyer."
+    "sendFeedbackDesc": "Une idée, un bug, quelque chose qui manque. C'est anonyme et envoyé seulement quand tu appuies sur Envoyer.",
+    "gameElements": "Éléments de jeu",
+    "gameElementsDesc": "Pièces, gouttes, paniers de récolte, ligues et boutique. Désactivés, ils sont masqués, mais l'XP, les racines et ta progression quotidienne restent."
   },
   "devLogs": {
     "title": "Logs",
@@ -802,7 +804,8 @@
     "quitDesc": "Tu perdras ta progression dans cette leçon.",
     "quit": "Quitter",
     "keepGoing": "Continuer",
-    "close": "Fermer"
+    "close": "Fermer",
+    "gameOffAll": "Désactiver tous les éléments de jeu"
   },
   "lesson": {
     "dialog": "Leçon",
@@ -1584,5 +1587,14 @@
     "questionN": "Question {{n}} sur {{total}}",
     "transcript": "Transcription",
     "done": "Écoute terminée !"
+  },
+  "game": {
+    "title": "Choisis ton style d'apprentissage",
+    "playful": "Ludique",
+    "playfulDesc": "Pièces, gouttes, paniers de récolte, ligues et boutique.",
+    "plain": "Simple",
+    "plainDesc": "Juste des leçons, de l'XP et ta progression quotidienne.",
+    "note": "Tu peux changer ça à tout moment dans les Réglages.",
+    "confirm": "Continuer"
   }
 }

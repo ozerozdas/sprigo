@@ -740,7 +740,9 @@
     "surveys": "Procurar inquéritos",
     "surveysDesc": "Ao abrir o ecrã Aprender, o Sprigo pede no máximo uma pergunta curta e mostra-a aí. Desliga para nunca fazer esse pedido.",
     "sendFeedback": "Comentários",
-    "sendFeedbackDesc": "Uma ideia, um erro, algo em falta. É anónimo e só é enviado quando carregas em Enviar."
+    "sendFeedbackDesc": "Uma ideia, um erro, algo em falta. É anónimo e só é enviado quando carregas em Enviar.",
+    "gameElements": "Elementos de jogo",
+    "gameElementsDesc": "Moedas, gotas, cestos da colheita, ligas e loja. Desligados ficam ocultos, mas o XP, as raízes e o progresso diário mantêm-se."
   },
   "devLogs": {
     "title": "Logs",
@@ -802,7 +804,8 @@
     "quitDesc": "Vais perder o teu progresso nesta lição.",
     "quit": "Sair",
     "keepGoing": "Continuar a aprender",
-    "close": "Fechar"
+    "close": "Fechar",
+    "gameOffAll": "Desativar todos os elementos de jogo"
   },
   "lesson": {
     "dialog": "Lição",
@@ -1584,5 +1587,14 @@
     "questionN": "Pergunta {{n}} de {{total}}",
     "transcript": "Transcrição",
     "done": "Escuta concluída!"
+  },
+  "game": {
+    "title": "Escolhe o teu estilo de aprendizagem",
+    "playful": "Divertido",
+    "playfulDesc": "Moedas, gotas, cestos da colheita, ligas e loja.",
+    "plain": "Simples",
+    "plainDesc": "Só lições, XP e o teu progresso diário.",
+    "note": "Podes mudar isto a qualquer momento nas Definições.",
+    "confirm": "Continuar"
   }
 }

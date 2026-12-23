@@ -4,7 +4,8 @@ import { Icon, type IconName } from "./icons";
 import { useApp, type BootError, type Route } from "./store";
 import { Rail } from "./Rail";
 import { Lesson, sfxState } from "./Lesson";
-import { today } from "./progress";
+import { today, gameOff } from "./progress";
+import { GameChoiceSheet } from "./GameChoice";
 import { goalsOf, metricTotals, reportDue } from "./goals";
 import { ReportSheet } from "./GoalsCard";
 import { nudgeDue, nudgeMessage } from "./nudge";
@@ -56,6 +57,9 @@ const SCREENS: Record<Route, () => React.ReactNode> = {
   stories: Stories, roleplay: Roleplay, friends: Friends, notifications: Notifications, settings: Settings,
   garden: Garden, grammar: Grammar, notes: Notes,
 };
+/** 1.21: game elements off removes the league and shop from navigation. */
+const visibleNav = (items: { id: Route; icon: IconName }[], gameOn: boolean) =>
+  items.filter((n) => gameOn || (n.id !== "shop" && n.id !== "league"));
 
 /** Text size (#34): the webview's own zoom in the app, so vh and px scale together. Zoom hotkeys stay off (tauri.conf default), so nothing fights it.
  *  ponytail: in a browser (phone, dev) CSS zoom on <html>; fine in Chromium, unchecked in mobile Safari. */
@@ -78,7 +82,7 @@ function NavBtn({ id, icon, onGo }: { id: Route; icon: IconName; onGo?: () => vo
 /** Phone bottom bar: the main tabs, then "…" opening the rest upwards. */
 function BottomNav({ inert }: { inert: boolean }) {
   const { t } = useTranslation();
-  const { route } = useApp();
+  const { route, s } = useApp();
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -86,14 +90,14 @@ function BottomNav({ inert }: { inert: boolean }) {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
-  const rest = [...MORE, ...AUX];
+  const rest = visibleNav([...MORE, ...AUX], s.gameOn);
   const inMore = rest.some((n) => n.id === route);
   return (
     <>
       {open && <div className="more-backdrop" onClick={() => setOpen(false)} />}
       {open && <div className="more-menu" id="more-menu" inert={inert}>{rest.map((n) => <NavBtn key={n.id} {...n} onGo={() => setOpen(false)} />)}</div>}
       <nav className="bottom-nav" aria-label={t("nav.bottom")} inert={inert}>
-        {NAV.map((n) => <NavBtn key={n.id} {...n} onGo={() => setOpen(false)} />)}
+        {visibleNav(NAV, s.gameOn).map((n) => <NavBtn key={n.id} {...n} onGo={() => setOpen(false)} />)}
         <button className={`nav-item ${inMore || open ? "active" : ""}`} onClick={() => setOpen((o) => !o)}
           aria-expanded={open} aria-controls="more-menu">
           <Icon name="dots" /><span>{t("nav.more")}</span>
@@ -213,7 +217,7 @@ function FutureOrFailed({ e, future }: { e: BootError; future: boolean }) {
 
 export default function App() {
   const { t, i18n } = useTranslation();
-  const { ready, bootError, profile, enrollment, route, sheet, openSheet, closeSheet, toastMsg, toastOn, lessonId, endLesson, s, setS, course, tutors } = useApp();
+  const { ready, bootError, profile, enrollment, route, sheet, openSheet, closeSheet, toastMsg, toastOn, lessonId, endLesson, s, setS, course, tutors, go } = useApp();
   const { wrappedEntry, wrappedYear, openWrapped, closeWrapped } = useApp();
   const splash = useSplash(ready);
   const langName = useLangName();
@@ -245,6 +249,8 @@ export default function App() {
   const back = useRef<{ sheet?: HTMLElement; lesson?: HTMLElement }>({});
   // #43: the launch sheets and the weekly report each open on their own; the report must yield to them.
   const launchSheet = useRef(false);
+  // 1.21: the one-time game style choice is the first launch sheet; on a first run it waits for the AI setup sheet.
+  const [choicePending, setChoicePending] = useState(false);
   // 1.17: the launch check settles here, so the Year in Review can await a slow update check instead of guessing.
   const launchCheck = useRef<Promise<void>>(Promise.resolve());
   const launchSettled = useRef(true);
@@ -293,14 +299,19 @@ export default function App() {
   }, [s.soundOn, s.reduceMotion, s.readableFont, s.highContrast]);
   useEffect(() => { textSize(s.textSize).catch((e) => log.warn("text size", "failed", e)); }, [s.textSize]);
 
-  // Once per launch, after sign-in so the sheet has somewhere to show: what's new after an update, else a quiet update check.
+  // Once per launch, after sign-in so the sheet has somewhere to show: the game style until chosen, else
+  // what's new after an update, else a quiet update check.
   useEffect(() => {
-    if (!profile) return;
+    if (!profile) { setChoicePending(false); return; }
     launchSheet.current = true; // until this check settles, the launch sheet is "open or opening"
     launchSettled.current = false;
     let live = true;
     launchCheck.current = (async () => {
       try {
+        if (profile.stats.gameAsked === false) {
+          if (live) setChoicePending(true);
+          return; // the choice is the one launch sheet; What's New waits for the next launch
+        }
         const n = await whatsNew();
         const sheet = n ? <WhatsNewSheet {...n} /> : await findUpdate().then((u) => (u ? <UpdateSheet update={u} /> : null));
         if (!live) return;
@@ -315,6 +326,16 @@ export default function App() {
     })();
     return () => { live = false; };
   }, [!!profile]);
+
+  useEffect(() => {
+    if (!choicePending || !ready || !profile || sheet || wrappedYear !== null) return;
+    setChoicePending(false);
+    if (profile.stats.gameAsked) return;
+    openSheet(<GameChoiceSheet />);
+  }, [choicePending, ready, profile?.id, profile?.stats.gameAsked, sheet, wrappedYear]);
+
+  // 1.21: the league and shop have no page while game elements are off.
+  useEffect(() => { if (gameOff(s) && (route === "shop" || route === "league")) go("learn"); }, [s.gameOn, route]);
 
   // ponytail: a PIN-locked profile never auto-signs in, so its reminder only fires once someone signs in
   useEffect(() => { keepInBackground(!!profile && s.reminderOn); }, [profile?.id, s.reminderOn]);
@@ -343,10 +364,10 @@ export default function App() {
   const reportOpened = useRef(false);
   // A closed sheet frees its slot: the report and the deck retry then, instead of being cancelled for the launch.
   useEffect(() => {
-    if (sheet) return;
+    if (sheet || choicePending) return;
     if (launchSettled.current) launchSheet.current = false;
     reportOpened.current = false;
-  }, [sheet]);
+  }, [sheet, choicePending]);
   useEffect(() => {
     if (!ready || !profile) return; // the sheet box and its heading observer only exist once the app has rendered
     reportDone.current = Promise.resolve();
@@ -403,11 +424,11 @@ export default function App() {
           <div className="logo has-mascot"><img className="logo-mascot" src={MASCOT.mark} alt="" aria-hidden="true" width={36} height={48} />sprigo</div>
           <nav>
             <LiveButton />
-            {NAV.map((n) => <NavBtn key={n.id} {...n} />)}
+            {visibleNav(NAV, s.gameOn).map((n) => <NavBtn key={n.id} {...n} />)}
             <div className="nav-group-label">
               {t("nav.more")}
             </div>
-            {MORE.map((n) => <NavBtn key={n.id} {...n} />)}
+            {visibleNav(MORE, s.gameOn).map((n) => <NavBtn key={n.id} {...n} />)}
           </nav>
           <ProfileMenu />
         </aside>
