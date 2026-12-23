@@ -1,6 +1,6 @@
 // M2: repo tutor import (root index or manifest, direct URL) and manual update, with raw.githubusercontent.com mocked.
 import initSqlJs from "sql.js";
-import { expect, test, type Page } from "./fixtures/test";
+import { expect, test, type Locator, type Page } from "./fixtures/test";
 import { mockOllama } from "./mockAi";
 
 const RAW = "https://raw.githubusercontent.com";
@@ -69,6 +69,12 @@ async function openImport(page: Page) {
   return { list, sheet };
 }
 
+/** The row's ⋯ menu holds Update, so the row itself stays as compact as a local tutor's. */
+async function updateTutor(list: Locator, name: string) {
+  await list.getByRole("button", { name: `Options for ${name}` }).click();
+  await list.getByRole("menuitem", { name: `Update ${name}` }).click();
+}
+
 /** Reads the tutor rows from the saved browser-preview DB (sql.js), so repeated reads never share a cached page module. */
 async function storedTutors(page: Page) {
   const raw = await page.evaluate(() => localStorage.getItem("sprigo.devdb"));
@@ -124,8 +130,11 @@ test("a GitHub index lists two tutors with previews and imports both with repo o
   const list = page.getByRole("dialog", { name: "My tutors" });
   await expect(list.getByText("Nils", { exact: true })).toBeVisible();
   await expect(list.getByText("Ada", { exact: true })).toBeVisible();
-  await expect(list.getByRole("button", { name: "Update Nils" })).toBeVisible();
-  await expect(list.getByRole("button", { name: "Update Ada" })).toBeVisible();
+  for (const name of ["Nils", "Ada"]) {
+    await list.getByRole("button", { name: `Options for ${name}` }).click();
+    await expect(list.getByRole("menuitem", { name: `Update ${name}` })).toBeVisible();
+    await list.getByRole("button", { name: `Options for ${name}` }).click();
+  }
 
   const rows = await storedTutors(page);
   expect(rows).toHaveLength(2);
@@ -173,7 +182,7 @@ test("a repo tutor falls back to the root manifest, checks updates and updates i
   const before = (await storedTutors(page))[0];
 
   // Up to date: nothing to apply, just the stored version.
-  await list.getByRole("button", { name: "Update Nils" }).click();
+  await updateTutor(list, "Nils");
   let update = page.getByRole("dialog", { name: "Update Nils?" });
   await expect(update.getByText("Already up to date (v1.0.0).")).toBeVisible();
   await expect(update.getByRole("button", { name: "Update tutor" })).toHaveCount(0);
@@ -197,7 +206,7 @@ test("a repo tutor falls back to the root manifest, checks updates and updates i
   version = "1.1.0";
   name = "Nils Two";
   fill = "#123456";
-  await list2.getByRole("button", { name: "Update Nils Berg" }).click();
+  await updateTutor(list2, "Nils Berg");
   update = page.getByRole("dialog", { name: "Update Nils Berg?" });
   await expect(update.getByText("v1.0.0 → v1.1.0")).toBeVisible();
   await expect(update.getByText("You edited this tutor. Updating replaces your edits with the repository version.")).toBeVisible();
@@ -215,7 +224,7 @@ test("a repo tutor falls back to the root manifest, checks updates and updates i
     kind: "github", owner: "acme", repo: "one", ref: "HEAD", path: "", id: "nils", version: "1.1.0", customized: false,
   });
 
-  await listAgain.getByRole("button", { name: "Update Nils Two" }).click();
+  await updateTutor(listAgain, "Nils Two");
   update = page.getByRole("dialog", { name: "Update Nils Two?" });
   await expect(update.getByText("Already up to date (v1.1.0).")).toBeVisible();
 });
@@ -257,7 +266,7 @@ test("a direct https manifest URL imports with url origin, png scene and updates
 
   version = "1.2.0";
   failNextManifest = true;
-  await list.getByRole("button", { name: "Update Nils" }).click();
+  await updateTutor(list, "Nils");
   const update = page.getByRole("dialog", { name: "Update Nils?" });
   await expect(update.getByText("Could not reach the server. Check your connection and try again.")).toBeVisible();
   failNextManifest = false;
@@ -410,4 +419,43 @@ test("repo import shows localized errors for unsupported URLs, 404, rate limits,
   await sheet.getByRole("button", { name: "Import selected (1)" }).click();
   await expect(sheet.getByText("This tutor or one of its files is too large to import.")).toBeVisible();
   expect(await storedTutors(page)).toHaveLength(0);
+});
+
+test("a repo tutor row keeps the name visible and its actions inside the row on a narrow screen", async ({ page }) => {
+  const longName = "Moss Alexander Montgomery-Wellington";
+  await mockRaw(page, {
+    "acme/long/HEAD/sprigo-tutor.json": manifest({ id: "moss", name: longName, version: "1.0.0", art: { character: "character.svg" } }),
+    "acme/long/HEAD/character.svg": CHARACTER(),
+  });
+  const { sheet } = await openImport(page);
+  await sheet.getByLabel("GitHub repository or manifest URL").fill("https://github.com/acme/long");
+  await sheet.getByRole("button", { name: "Find tutors" }).click();
+  await sheet.getByRole("checkbox", { name: `${longName} v1.0.0` }).check();
+  await sheet.getByRole("button", { name: "Import selected (1)" }).click();
+  const consent = page.getByRole("dialog", { name: "Import a tutor" });
+  await consent.getByLabel("I am responsible for this content").check();
+  await consent.getByRole("button", { name: "Import tutor" }).click();
+
+  const list = page.getByRole("dialog", { name: "My tutors" });
+  await page.setViewportSize({ width: 360, height: 800 });
+  const row = list.locator(".card.od-row").filter({ hasText: longName });
+  await expect(row.getByRole("button", { name: `Options for ${longName}` })).toBeVisible();
+  const layout = await row.evaluate((el) => {
+    const rowBox = el.getBoundingClientRect();
+    const name = el.querySelector("b")!;
+    const line = name.parentElement!;
+    const lineBox = line.getBoundingClientRect();
+    const badge = el.querySelector(".soon-tag")!;
+    const menu = el.querySelector(".menu-wrap button")!;
+    const inside = (box: DOMRect) =>
+      box.left >= rowBox.left - 0.5 && box.right <= rowBox.right + 0.5 && box.top >= rowBox.top - 0.5 && box.bottom <= rowBox.bottom + 0.5;
+    return {
+      nameVisible: lineBox.width > 0 && lineBox.height > 0 && line.scrollWidth > line.clientWidth,
+      nameInRow: inside(lineBox),
+      badgeInRow: inside(badge.getBoundingClientRect()),
+      actionsInRow: inside(menu.getBoundingClientRect()),
+      rowOverflows: el.scrollWidth > el.clientWidth + 1,
+    };
+  });
+  expect(layout).toEqual({ nameVisible: true, nameInRow: true, badgeInRow: true, actionsInRow: true, rowOverflows: false });
 });
