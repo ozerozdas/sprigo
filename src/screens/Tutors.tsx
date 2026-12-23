@@ -750,13 +750,17 @@ function TutorMenu({ tutor }: { tutor: db.Tutor }) {
     }
   };
   return (
-    <div className="menu-wrap" ref={wrap} onBlur={(e) => wrap.current?.contains(e.relatedTarget) || setOpen(false)}>
+    <div className="menu-wrap" style={{ flexShrink: 0 }} ref={wrap} onBlur={(e) => wrap.current?.contains(e.relatedTarget) || setOpen(false)}>
       <button className="btn btn-ghost" aria-label={t("tutorManage.more", { name: tutor.name })} aria-haspopup="menu" aria-expanded={open}
         onClick={() => setOpen((o) => !o)}><Icon name="dots" /></button>
       {open && (
         <div className="menu" role="menu" onMouseDown={(e) => e.preventDefault()}
           onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } }}>
-          <button role="menuitem" className="menu-item" autoFocus onClick={exportTutor}>{t("tutorManage.export")}</button>
+          {tutor.origin?.kind && (
+            <button role="menuitem" className="menu-item" autoFocus aria-label={t("tutorManage.updateName", { name: tutor.name })}
+              onClick={() => { setOpen(false); openSheet(<UpdateTutorSheet tutor={tutor} />); }}>{t("tutorManage.update")}</button>
+          )}
+          <button role="menuitem" className="menu-item" autoFocus={!tutor.origin?.kind} onClick={exportTutor}>{t("tutorManage.export")}</button>
           <button role="menuitem" className="menu-item" onClick={() => { setOpen(false); openSheet(<TutorForm initial={tutor} />); }}>{t("tutorManage.edit")}</button>
           <button role="menuitem" className="menu-item danger" onClick={() => { setOpen(false); openSheet(<DeleteTutorSheet tutor={tutor} />); }}>{t("tutorManage.delete")}</button>
         </div>
@@ -777,16 +781,17 @@ export function TutorsSheet() {
       {tutors.map((tutor) => (
         <div key={tutor.id} className="card od-row" style={{ ...gap("var(--s-4)"), padding: "var(--s-3) var(--s-4)" }}>
           <Face spec={tutor.face ?? TUTOR_FACE} color={tutor.color} size={36} label={tutor.name} image={tutor.avatar} art={tutor.art} />
-          <span className="od-fill" title={`${tutor.name}${tutor.topics[0] ? ` · ${tutor.topics[0].goal}` : ""}`}
-            style={{ minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            <b>{tutor.name}</b>
-            {tutor.topics[0] && <span className="muted small"> · {tutor.topics[0].goal}</span>}
+          <span className="od-field od-fill" title={`${tutor.name}${tutor.topics[0] ? ` · ${tutor.topics[0].goal}` : ""}`} style={{ minWidth: 0 }}>
+            <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              <b>{tutor.name}</b>
+              {tutor.topics[0] && <span className="muted small"> · {tutor.topics[0].goal}</span>}
+            </span>
+            {tutor.source === "imported" && (
+              <span className="soon-tag" style={{ justifySelf: "start", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {t("tutorManage.imported")}
+              </span>
+            )}
           </span>
-          {tutor.origin?.kind && (
-            <button className="btn btn-ghost" style={{ flexShrink: 0 }} aria-label={t("tutorManage.updateName", { name: tutor.name })}
-              onClick={() => openSheet(<UpdateTutorSheet tutor={tutor} />)}>{t("tutorManage.update")}</button>
-          )}
-          {tutor.source === "imported" && <span className="soon-tag" style={{ flexShrink: 0 }}>{t("tutorManage.imported")}</span>}
           <TutorMenu tutor={tutor} />
         </div>
       ))}
