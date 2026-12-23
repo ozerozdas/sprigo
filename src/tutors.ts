@@ -225,6 +225,7 @@ export function parseTutorManifest(input: unknown): { ok: true; tutor: TutorMani
 /** Where a tutor came from; `kind` is absent for a file bundle (only `version`/`customized` are known). */
 export const tutorOriginSchema = z.object({
   kind: z.enum(["github", "url"]).optional(),
+  id: z.string().max(64).regex(SLUG).optional(),
   owner: z.string().optional(), repo: z.string().optional(), ref: z.string().optional(), path: z.string().optional(),
   url: z.string().regex(/^https:\/\//, "must be an https URL").optional(),
   version: z.string().regex(VERSION).optional(),
@@ -264,7 +265,7 @@ export function tutorPackageOf(t: TutorPackage & { art?: string; origin?: TutorO
     if (t.art) art.character = svgDataUrl(t.art);
     if (scene) art.scene = scene;
     return {
-      format: TUTOR_FORMAT, id: tutorSlug(name), version: t.origin?.version ?? "1.0.0",
+      format: TUTOR_FORMAT, id: t.origin?.id ?? tutorSlug(name), version: t.origin?.version ?? "1.0.0",
       name, gender, color, kokoroVoice, persona, topics: topics.map(({ id, goal }) => ({ id, goal })),
       ...(face ? { face } : {}), ...(story ? { story } : {}), art,
     };

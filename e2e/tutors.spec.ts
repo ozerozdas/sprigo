@@ -155,7 +155,7 @@ test("a format 2 bundle imports with an animated preview and its mouth frames fo
   expect(stored?.art).toContain('data-mouth-frame="3"');
   expect(stored?.scene).toMatch(/^data:image\/svg\+xml;base64,/);
   expect(stored?.source).toBe("imported");
-  expect(stored?.origin).toMatchObject({ version: "1.0.0", customized: false });
+  expect(stored?.origin).toMatchObject({ id: "nils-the-baker", version: "1.0.0", customized: false });
 
   await list.getByRole("button", { name: "Close" }).click();
   const card = page.locator(".rp-card", { hasText: "Nils" });
@@ -238,7 +238,7 @@ test("editing an SVG tutor keeps its art locked, marks it customized and exports
   });
   expect(stored?.art).toContain("<svg");
   expect(stored?.source).toBe("imported");
-  expect(stored?.origin).toMatchObject({ version: "1.4.0", customized: true });
+  expect(stored?.origin).toMatchObject({ id: "nils-the-baker", version: "1.4.0", customized: true });
 
   await list.getByRole("button", { name: "Options for Nils Berg" }).click();
   const download = page.waitForEvent("download");
@@ -246,11 +246,28 @@ test("editing an SVG tutor keeps its art locked, marks it customized and exports
   const file = await download;
   expect(file.suggestedFilename()).toBe("nils-berg.sprigo-tutor.json");
   const pkg = JSON.parse(readFileSync((await file.path())!, "utf8"));
-  expect(pkg).toMatchObject({ format: 2, id: "nils-berg", version: "1.4.0", name: "Nils Berg" });
+  expect(pkg).toMatchObject({ format: 2, id: "nils-the-baker", version: "1.4.0", name: "Nils Berg" });
   expect(pkg.art.character).toMatch(/^data:image\/svg\+xml;base64,/);
   expect(pkg).not.toHaveProperty("avatar");
   expect(pkg).not.toHaveProperty("origin");
   for (const rowOnly of ["profile_id", "source", "created_at"]) expect(pkg).not.toHaveProperty(rowOnly);
+});
+
+
+test("with reduced motion the import preview does not run demo timers", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await stubVoice(page);
+  const list = await openImport(page);
+  await page.getByRole("dialog").locator('input[type="file"]').setInputFiles(fileOf(CHARACTER));
+  const imported = page.getByRole("dialog", { name: "Import a tutor" });
+  const preview = imported.locator(".face-svg");
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveAttribute("data-reduced", "");
+  await page.waitForTimeout(1700);
+  await expect(preview).toHaveAttribute("data-state", "idle");
+  await expect(preview).toHaveAttribute("data-mouth", "0");
+  await imported.getByRole("button", { name: "Cancel" }).click();
+  await expect(imported).toBeHidden();
 });
 
 test("a format 2 SVG that breaks the character contract is rejected with its error", async ({ page }) => {

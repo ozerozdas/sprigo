@@ -288,11 +288,14 @@ test("repo manifest art paths are relative, stay inside the folder and reject UR
 });
 
 test("a tutor with SVG art exports as a format 2 bundle; v1 export stays v1", () => {
-  const row = { ...valid, id: "custom:ada", source: "imported" as const, art: characterSvg, origin: { version: "2.1.0", customized: false } };
+  const row = { ...valid, id: "custom:ada", source: "imported" as const, art: characterSvg, origin: { id: "ada-teacher", version: "2.1.0", customized: false } };
   const pkg = tutorPackageOf(row);
   assert.ok("format" in pkg && pkg.format === 2);
   if (!("format" in pkg)) return;
-  assert.equal(pkg.id, "ada");
+  assert.equal(pkg.id, "ada-teacher", "the stored package id wins over the name slug");
+  const noId = tutorPackageOf({ ...row, origin: { version: "2.1.0", customized: false } });
+  assert.ok("format" in noId && noId.format === 2);
+  if ("format" in noId) assert.equal(noId.id, "ada", "an older origin without id falls back to the name slug");
   assert.equal(pkg.version, "2.1.0");
   assert.equal(pkg.art.character, svgUrl(characterSvg));
   assert.equal(pkg.art.scene, undefined);
@@ -317,11 +320,13 @@ test("format 2 JSON Schemas include the new fields alongside the v1 package", ()
 });
 
 test("origin JSON parses only recognised source metadata", () => {
-  assert.deepEqual(parseTutorOrigin(JSON.stringify({ kind: "github", owner: "o", repo: "r", ref: "HEAD", path: "tutors/nils", version: "1.0.0", customized: true })),
-    { kind: "github", owner: "o", repo: "r", ref: "HEAD", path: "tutors/nils", version: "1.0.0", customized: true });
+  assert.deepEqual(parseTutorOrigin(JSON.stringify({ kind: "github", owner: "o", repo: "r", ref: "HEAD", path: "tutors/nils", id: "nils-the-baker", version: "1.0.0", customized: true })),
+    { kind: "github", owner: "o", repo: "r", ref: "HEAD", path: "tutors/nils", id: "nils-the-baker", version: "1.0.0", customized: true });
+  assert.deepEqual(parseTutorOrigin(JSON.stringify({ id: "nils-the-baker", version: "1.0.0", customized: false })), { id: "nils-the-baker", version: "1.0.0", customized: false });
   assert.deepEqual(parseTutorOrigin(JSON.stringify({ version: "1.0.0", customized: false })), { version: "1.0.0", customized: false });
   assert.equal(parseTutorOrigin("{"), undefined);
   assert.equal(parseTutorOrigin(JSON.stringify({ version: "nope" })), undefined);
+  assert.equal(parseTutorOrigin(JSON.stringify({ id: "Nils!" })), undefined);
   assert.equal(parseTutorOrigin(null), undefined);
 });
 

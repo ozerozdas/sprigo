@@ -465,7 +465,7 @@ function toTutor(r: Row): Tutor | null {
     ...(parsedOrigin ? { origin: parsedOrigin } : {}), ...rest,
   } as Tutor;
 }
-type CheckedTutor = { profile: TutorProfile; avatar?: string; scene?: string; art?: string; version?: string };
+type CheckedTutor = { profile: TutorProfile; avatar?: string; scene?: string; art?: string; version?: string; id?: string };
 /** The package written by us and checked again on its way in; throws with the same readable lines the import screen shows. */
 function checkedTutor(pkg: TutorImport): CheckedTutor {
   const parsed = parseTutorAny(pkg);
@@ -479,7 +479,7 @@ function checkedTutor(pkg: TutorImport): CheckedTutor {
       ...(b.face ? { face: b.face } : {}), ...(b.story ? { story: b.story } : {}),
     };
     return {
-      profile, version: b.version, ...(prepared.character ? { art: prepared.character } : {}),
+      profile, version: b.version, id: b.id, ...(prepared.character ? { art: prepared.character } : {}),
       ...(prepared.scene ? { scene: prepared.scene } : {}),
     };
   }
@@ -494,8 +494,8 @@ export async function listTutors(profileId: number) {
 /** A new `custom:<uuid>` tutor; `source` says whether it was written here or imported. */
 export async function createTutor(profileId: number, pkg: TutorImport, source: TutorSource = "local") {
   const id = newTutorId();
-  const { profile, avatar, scene, art, version } = checkedTutor(pkg);
-  const origin: TutorOrigin | null = version ? { version, customized: false } : null;
+  const { profile, avatar, scene, art, version, id: packageId } = checkedTutor(pkg);
+  const origin: TutorOrigin | null = version ? { ...(packageId ? { id: packageId } : {}), version, customized: false } : null;
   await (await db()).execute("INSERT INTO tutors(id, profile_id, data, avatar, scene, art, origin, source) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
     [id, profileId, JSON.stringify(profile), avatar ?? null, scene ?? null, art ?? null, origin ? JSON.stringify(origin) : null, source]);
   return id;
@@ -506,10 +506,10 @@ export async function updateTutor(profileId: number, id: string, pkg: TutorImpor
   const d = await db();
   const [row] = await d.select<{ origin: string | null }>("SELECT origin FROM tutors WHERE id = $1 AND profile_id = $2", [id, profileId]);
   const prev = parseTutorOrigin(row?.origin);
-  const { profile, avatar, scene, art, version } = checkedTutor(pkg);
+  const { profile, avatar, scene, art, version, id: packageId } = checkedTutor(pkg);
   const origin: TutorOrigin | null = prev
-    ? { ...prev, ...(version ? { version } : {}), customized: true }
-    : version ? { version, customized: true } : null;
+    ? { ...prev, ...(packageId ? { id: packageId } : {}), ...(version ? { version } : {}), customized: true }
+    : version ? { ...(packageId ? { id: packageId } : {}), version, customized: true } : null;
   await d.execute("UPDATE tutors SET data = $1, avatar = $2, scene = $3, art = $4, origin = $5 WHERE id = $6 AND profile_id = $7",
     [JSON.stringify(profile), avatar ?? null, scene ?? null, art ?? null, origin ? JSON.stringify(origin) : null, id, profileId]);
 }

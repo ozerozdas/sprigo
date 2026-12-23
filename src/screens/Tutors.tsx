@@ -148,7 +148,7 @@ function TutorForm({ initial }: { initial?: db.Tutor }) {
     };
     const pkg: TutorImport = hasSvgArt
       ? {
-          ...fields, format: TUTOR_FORMAT, id: tutorSlug(name), version: initial?.origin?.version ?? "1.0.0",
+          ...fields, format: TUTOR_FORMAT, id: initial?.origin?.id ?? tutorSlug(name), version: initial?.origin?.version ?? "1.0.0",
           art: {
             ...(initial?.art ? { character: svgDataUrl(initial.art) } : {}),
             ...(initial?.scene ? { scene: initial.scene } : {}),
@@ -298,7 +298,7 @@ function ImportTutorSheet({ pkg, file, assets }: {
   const animated = !!assets?.character || isSvgDataUrl(assets?.scene ?? "");
   const [demoState, setDemoState] = useState<FaceState>("idle");
   useEffect(() => {
-    if (!animated) return;
+    if (!animated || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let talking = false;
     const timer = window.setInterval(() => { talking = !talking; setDemoState(talking ? "talking" : "idle"); }, 1400);
     return () => clearInterval(timer);
