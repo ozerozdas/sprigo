@@ -742,7 +742,7 @@
     "sendFeedback": "Comentários",
     "sendFeedbackDesc": "Uma ideia, um erro, algo em falta. É anónimo e só é enviado quando carregas em Enviar.",
     "gameElements": "Elementos de jogo",
-    "gameElementsDesc": "Moedas, gotas, cestos da colheita, ligas e loja. Desligados ficam ocultos, mas o XP, as raízes e o progresso diário mantêm-se."
+    "gameElementsDesc": "Moedas, gotas, cestos da colheita, ligas, Domínio e loja. Desligados ficam ocultos e pausam os objetos de estufa e as melhorias de XP; o XP, as raízes e o progresso diário mantêm-se."
   },
   "devLogs": {
     "title": "Logs",
@@ -1591,9 +1591,9 @@
   "game": {
     "title": "Escolhe o teu estilo de aprendizagem",
     "playful": "Divertido",
-    "playfulDesc": "Moedas, gotas, cestos da colheita, ligas e loja.",
+    "playfulDesc": "Moedas, gotas, cestos da colheita, ligas, Domínio e loja.",
     "plain": "Simples",
-    "plainDesc": "Só lições, XP e o teu progresso diário.",
+    "plainDesc": "Só lições, XP, raízes e o teu progresso diário.",
     "note": "Podes mudar isto a qualquer momento nas Definições.",
     "confirm": "Continuar"
   }

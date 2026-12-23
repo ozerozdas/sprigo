@@ -742,7 +742,7 @@
     "sendFeedback": "Comentarios",
     "sendFeedbackDesc": "Una idea, un fallo, algo que falta. Es anónimo y solo se envía cuando pulsas Enviar.",
     "gameElements": "Elementos de juego",
-    "gameElementsDesc": "Monedas, gotas, cestas de cosecha, ligas y la tienda. Si se apagan quedan ocultos, pero conservas el XP, las raíces y tu progreso diario."
+    "gameElementsDesc": "Monedas, gotas, cestas de cosecha, ligas, Maestría y la tienda. Si se apagan quedan ocultos y se pausan los objetos de invernadero y las mejoras de XP; conservas el XP, las raíces y tu progreso diario."
   },
   "devLogs": {
     "title": "Logs",
@@ -1591,9 +1591,9 @@
   "game": {
     "title": "Elige tu estilo de aprendizaje",
     "playful": "Divertido",
-    "playfulDesc": "Monedas, gotas, cestas de cosecha, ligas y la tienda.",
+    "playfulDesc": "Monedas, gotas, cestas de cosecha, ligas, Maestría y la tienda.",
     "plain": "Sencillo",
-    "plainDesc": "Solo lecciones, XP y tu progreso diario.",
+    "plainDesc": "Solo lecciones, XP, raíces y tu progreso diario.",
     "note": "Puedes cambiarlo cuando quieras en Ajustes.",
     "confirm": "Continuar"
   }

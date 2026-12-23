@@ -37,6 +37,7 @@ quota, saving fails with a warning in the console and the app keeps running with
 |---|---|
 | Progress | `progress-new`, `progress-streak`, `progress-level`, `progress-achievements`, `progress-roll` |
 | Drops | `drops-empty`, `drops-off`, `drops-rich` |
+| Game | `game-off` |
 | Course | `course-none`, `course-picker`, `course-midlesson` |
 | Boot | `boot-future`, `boot-corrupt`, `boot-locked`, `boot-unreachable` |
 | AI | `ai-none`, `ai-ok`, `ai-error`, `ai-slow`, `ai-nokey` |

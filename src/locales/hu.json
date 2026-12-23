@@ -714,7 +714,7 @@
     "sendFeedback": "Visszajelzés",
     "sendFeedbackDesc": "Ötlet, hiba, valami hiányzó. Névtelen, és csak a Küldés gombra kattintva megy el.",
     "gameElements": "Játék elemek",
-    "gameElementsDesc": "Érmék, cseppek, szüreti kosarak, ligák és a bolt. Kikapcsolva elrejti őket, de az XP, a gyökerek és a napi haladás megmarad."
+    "gameElementsDesc": "Érmék, cseppek, szüreti kosarak, ligák, Mesterszint és a bolt. Kikapcsolva elrejti őket, és szünetelnek az üvegházi tárgyak és az XP-erősítők; az XP, a gyökerek és a napi haladás megmarad."
   },
   "devLogs": {
     "title": "Logs",
@@ -1554,9 +1554,9 @@
   "game": {
     "title": "Válaszd ki a tanulási stílusodat",
     "playful": "Játékos",
-    "playfulDesc": "Érmék, cseppek, szüreti kosarak, ligák és a bolt.",
+    "playfulDesc": "Érmék, cseppek, szüreti kosarak, ligák, Mesterszint és a bolt.",
     "plain": "Egyszerű",
-    "plainDesc": "Csak leckék, XP és a napi haladásod.",
+    "plainDesc": "Csak leckék, XP, gyökerek és a napi haladásod.",
     "note": "Ezt bármikor módosíthatod a Beállításokban.",
     "confirm": "Folytatás"
   }

@@ -714,7 +714,7 @@
     "sendFeedback": "Feedback",
     "sendFeedbackDesc": "Eine Idee, ein Fehler, etwas Fehlendes. Anonym, und nur gesendet, wenn du auf Senden drückst.",
     "gameElements": "Spielelemente",
-    "gameElementsDesc": "Münzen, Tropfen, Erntekörbe, Ligen und der Shop. Ausgeblendet bleiben XP, Wurzeln und dein täglicher Fortschritt erhalten."
+    "gameElementsDesc": "Münzen, Tropfen, Erntekörbe, Ligen, Meisterschaft und der Shop. Ausgeblendet pausieren Gewächshausartikel und XP-Boosts; XP, Wurzeln und dein täglicher Fortschritt bleiben."
   },
   "devLogs": {
     "title": "Logs",
@@ -1554,9 +1554,9 @@
   "game": {
     "title": "Wähle deinen Lernstil",
     "playful": "Verspielt",
-    "playfulDesc": "Münzen, Tropfen, Erntekörbe, Ligen und der Shop.",
+    "playfulDesc": "Münzen, Tropfen, Erntekörbe, Ligen, Meisterschaft und der Shop.",
     "plain": "Schlicht",
-    "plainDesc": "Nur Lektionen, XP und dein täglicher Fortschritt.",
+    "plainDesc": "Nur Lektionen, XP, Wurzeln und dein täglicher Fortschritt.",
     "note": "Du kannst das jederzeit in den Einstellungen ändern.",
     "confirm": "Weiter"
   }

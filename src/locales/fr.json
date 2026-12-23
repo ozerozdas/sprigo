@@ -742,7 +742,7 @@
     "sendFeedback": "Retour",
     "sendFeedbackDesc": "Une idée, un bug, quelque chose qui manque. C'est anonyme et envoyé seulement quand tu appuies sur Envoyer.",
     "gameElements": "Éléments de jeu",
-    "gameElementsDesc": "Pièces, gouttes, paniers de récolte, ligues et boutique. Désactivés, ils sont masqués, mais l'XP, les racines et ta progression quotidienne restent."
+    "gameElementsDesc": "Pièces, gouttes, paniers de récolte, ligues, Maîtrise et boutique. Désactivés, ils sont masqués et les objets de serre et bonus d'XP se mettent en pause ; l'XP, les racines et ta progression quotidienne restent."
   },
   "devLogs": {
     "title": "Logs",
@@ -1591,9 +1591,9 @@
   "game": {
     "title": "Choisis ton style d'apprentissage",
     "playful": "Ludique",
-    "playfulDesc": "Pièces, gouttes, paniers de récolte, ligues et boutique.",
+    "playfulDesc": "Pièces, gouttes, paniers de récolte, ligues, Maîtrise et boutique.",
     "plain": "Simple",
-    "plainDesc": "Juste des leçons, de l'XP et ta progression quotidienne.",
+    "plainDesc": "Juste des leçons, de l'XP, des racines et ta progression quotidienne.",
     "note": "Tu peux changer ça à tout moment dans les Réglages.",
     "confirm": "Continuer"
   }

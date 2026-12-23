@@ -15,12 +15,13 @@ export const OPENAI_NO_KEY = { provider: "openai", model: "gpt-4o-mini" } as con
 const BASE_PROFILE = { name: "Dev", color: "#467e39", uiLang: "en", nativeLang: "en", theme: "system" };
 
 const PROGRESS_IDS: ScenarioId[] = ["progress-new", "progress-streak", "progress-level", "progress-achievements", "progress-roll"];
-const DROPS_IDS: ScenarioId[] = ["drops-empty", "drops-off", "drops-rich", "game-off"];
+const DROPS_IDS: ScenarioId[] = ["drops-empty", "drops-off", "drops-rich"];
+const GAME_IDS: ScenarioId[] = ["game-off"];
 const COURSE_IDS: ScenarioId[] = ["course-none", "course-picker", "course-midlesson"];
 const AI_IDS: ScenarioId[] = ["ai-none", "ai-ok", "ai-error", "ai-slow", "ai-nokey"];
 const TTS_IDS: ScenarioId[] = ["tts-nokey", "tts-slow"];
 const NET_IDS: ScenarioId[] = ["net-offline", "net-online"];
-const SEEDED = new Set<ScenarioId>([...PROGRESS_IDS, ...DROPS_IDS, ...COURSE_IDS, ...AI_IDS, ...TTS_IDS, ...NET_IDS]);
+const SEEDED = new Set<ScenarioId>([...PROGRESS_IDS, ...DROPS_IDS, ...GAME_IDS, ...COURSE_IDS, ...AI_IDS, ...TTS_IDS, ...NET_IDS]);
 
 /** True when the scenario DB has no profiles yet (the seed-on-empty guard). */
 export async function isDevDbEmpty(sql: SqlDb): Promise<boolean> {
@@ -199,11 +200,15 @@ export async function seedDrops(sql: SqlDb, courses: Course[], id: ScenarioId) {
     await baseProfile(sql, courses, { gems: 1000, chests: 3, legendTickets: 2, hearts: 5 });
     return;
   }
+  throw new Error(`dev seed: unknown drops scenario ${id}`);
+}
+
+export async function seedGame(sql: SqlDb, courses: Course[], id: ScenarioId) {
   if (id === "game-off") {
     await baseProfile(sql, courses, { gameOn: false, gameAsked: true, streak: 12, bestStreak: 20, gems: 250, chests: 2, hearts: 5 });
     return;
   }
-  throw new Error(`dev seed: unknown drops scenario ${id}`);
+  throw new Error(`dev seed: unknown game scenario ${id}`);
 }
 
 export async function seedCourse(sql: SqlDb, courses: Course[], id: ScenarioId) {
@@ -273,6 +278,7 @@ export async function applyScenario(sql: SqlDb, courses: Course[], id: ScenarioI
   if (!(await isDevDbEmpty(sql))) return false;
   if (PROGRESS_IDS.includes(id)) await seedProgress(sql, courses, id);
   else if (DROPS_IDS.includes(id)) await seedDrops(sql, courses, id);
+  else if (GAME_IDS.includes(id)) await seedGame(sql, courses, id);
   else if (COURSE_IDS.includes(id)) await seedCourse(sql, courses, id);
   else if (AI_IDS.includes(id)) await seedAi(sql, courses, id);
   else if (TTS_IDS.includes(id)) await seedTts(sql, courses, id);

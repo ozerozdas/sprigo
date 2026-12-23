@@ -714,7 +714,7 @@
     "sendFeedback": "Feedback",
     "sendFeedbackDesc": "An idea, a bug, something missing. It is anonymous and only sent when you press Send.",
     "gameElements": "Game elements",
-    "gameElementsDesc": "Coins, drops, harvest baskets, leagues and the shop. Off hides them but keeps your XP, roots and daily progress."
+    "gameElementsDesc": "Coins, drops, harvest baskets, leagues, Mastery and the shop. Off hides them and pauses greenhouse items and XP boosts; XP, roots and daily progress stay."
   },
   "devLogs": {
     "title": "Logs",
@@ -1554,9 +1554,9 @@
   "game": {
     "title": "Choose your learning style",
     "playful": "Playful",
-    "playfulDesc": "Coins, drops, harvest baskets, leagues and the shop.",
+    "playfulDesc": "Coins, drops, harvest baskets, leagues, Mastery and the shop.",
     "plain": "Plain",
-    "plainDesc": "Just lessons, XP and your daily progress.",
+    "plainDesc": "Just lessons, XP, roots and your daily progress.",
     "note": "You can change this anytime in Settings.",
     "confirm": "Continue"
   }

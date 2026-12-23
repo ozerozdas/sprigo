@@ -733,7 +733,7 @@
     "sendFeedback": "Feedback",
     "sendFeedbackDesc": "Un'idea, un bug, qualcosa che manca. È anonimo e viene inviato solo quando premi Invia.",
     "gameElements": "Elementi di gioco",
-    "gameElementsDesc": "Monete, gocce, cesti del raccolto, leghe e negozio. Se disattivati vengono nascosti, ma XP, radici e progressi quotidiani restano."
+    "gameElementsDesc": "Monete, gocce, cesti del raccolto, leghe, Padronanza e negozio. Se disattivati vengono nascosti e si mettono in pausa oggetti da serra e potenziamenti XP; XP, radici e progressi quotidiani restano."
   },
   "devLogs": {
     "title": "Logs",
@@ -1591,9 +1591,9 @@
   "game": {
     "title": "Scegli il tuo stile di apprendimento",
     "playful": "Giocoso",
-    "playfulDesc": "Monete, gocce, cesti del raccolto, leghe e negozio.",
+    "playfulDesc": "Monete, gocce, cesti del raccolto, leghe, Padronanza e negozio.",
     "plain": "Semplice",
-    "plainDesc": "Solo lezioni, XP e i tuoi progressi quotidiani.",
+    "plainDesc": "Solo lezioni, XP, radici e i tuoi progressi quotidiani.",
     "note": "Puoi cambiarlo quando vuoi nelle Impostazioni.",
     "confirm": "Continua"
   }

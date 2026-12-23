@@ -770,7 +770,7 @@
     "sendFeedback": "Spätná väzba",
     "sendFeedbackDesc": "Napíš nápad, nahlás chybu alebo povedz, čo ti chýba. Správa je anonymná a odošle sa až po kliknutí na Odoslať.",
     "gameElements": "Herné prvky",
-    "gameElementsDesc": "Mince, kvapky, košíky s úrodou, ligy a obchod. Po vypnutí sa skryjú, ale XP, korene a denný pokrok zostanú."
+    "gameElementsDesc": "Mince, kvapky, košíky s úrodou, ligy, Majstrovská výzva a obchod. Po vypnutí sa skryjú a pozastavia sa skleníkové predmety a posilnenia XP; XP, korene a denný pokrok zostanú."
   },
   "devLogs": {
     "title": "Denníky",
@@ -1628,9 +1628,9 @@
   "game": {
     "title": "Vyber si štýl učenia",
     "playful": "Hravý",
-    "playfulDesc": "Mince, kvapky, košíky s úrodou, ligy a obchod.",
+    "playfulDesc": "Mince, kvapky, košíky s úrodou, ligy, Majstrovská výzva a obchod.",
     "plain": "Jednoduchý",
-    "plainDesc": "Len lekcie, XP a tvoj denný pokrok.",
+    "plainDesc": "Len lekcie, XP, korene a tvoj denný pokrok.",
     "note": "Môžeš to kedykoľvek zmeniť v Nastaveniach.",
     "confirm": "Pokračovať"
   }

@@ -710,7 +710,7 @@
     "sendFeedback": "Geri bildirim",
     "sendFeedbackDesc": "Bir fikir, bir hata, eksik bir şey. Anonimdir ve yalnızca Gönder'e bastığında iletilir.",
     "gameElements": "Oyun öğeleri",
-    "gameElementsDesc": "Jetonlar, damlalar, hasat sepetleri, ligler ve mağaza. Kapalıyken bunlar gizlenir; XP, kökler ve günlük ilerlemen kalır."
+    "gameElementsDesc": "Jetonlar, damlalar, hasat sepetleri, ligler, Ustalık ve mağaza. Kapalıyken bunlar gizlenir; sera öğeleri ve XP artırıcıları duraklar, XP, kökler ve günlük ilerlemen kalır."
   },
   "devLogs": {
     "title": "Günlükler",
@@ -1546,9 +1546,9 @@
   "game": {
     "title": "Öğrenme tarzını seç",
     "playful": "Oyunlu",
-    "playfulDesc": "Jetonlar, damlalar, hasat sepetleri, ligler ve mağaza.",
+    "playfulDesc": "Jetonlar, damlalar, hasat sepetleri, ligler, Ustalık ve mağaza.",
     "plain": "Sade",
-    "plainDesc": "Yalnızca dersler, XP ve günlük ilerlemen.",
+    "plainDesc": "Yalnızca dersler, XP, kökler ve günlük ilerlemen.",
     "note": "Bunu istediğin zaman Ayarlar'dan değiştirebilirsin.",
     "confirm": "Devam et"
   }
