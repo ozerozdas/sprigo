@@ -26,6 +26,7 @@
 - **Live lessons** with an animated AI tutor: a video-call style conversation with live captions, and you can interrupt any time. A hands-free mode runs on voice alone ("repeat", "slower", "what does … mean", "stop") and ends with a short spoken recap of your corrections.
 - **Speaking and listening** with local speech recognition (whisper.cpp) and natural local voices (Piper, Kokoro). Practise with a two-voice dialogue or a graded 3–5 minute episode, each with comprehension questions; episodes keep playing in the background.
 - **Stories, roleplay and a practice hub** for mistakes, words and timed challenges. Rehearse a real situation with your own material (paste text or pick a PDF), and grow a relationship with each tutor: levels, and story moments the character shares as you go.
+- **Custom tutors:** create your own tutor in the app (name, persona, voice, look and topics), or import one someone shared as a `.sprigo-tutor.json` file. Browse community tutors under the [`sprigo-tutor`](https://github.com/topics/sprigo-tutor) topic on GitHub.
 - **Gamification:** a garden that grows with your streak, XP, quests, a shop and a local league. Spri, the moon rabbit, greets you at launch, sits beside the logo and celebrates your results.
 - **Private by default:** local SQLite database, keys in the system keychain. On your phone over Tailscale, the computer keeps your data and keys and relays speech recognition and the AI.
 
@@ -79,6 +80,8 @@ Model sizes, hardware and the cloud options are explained in [AI Model Setup](ht
 ## Contributing
 
 Sprigo is built in the open, and the easiest way to help needs no code: courses are plain YAML files in [`courses/`](courses/) that list units, vocabulary and grammar, and the AI writes the exercises. Adding A2 to Spanish, French, German or Turkish, or starting a new language, is a great first contribution. See [Writing a Course](https://github.com/ozerozdas/sprigo/wiki/Writing-a-Course).
+
+You can also share a tutor: create a repository from the [tutor template](https://github.com/ozerozdas/sprigo-tutor-template), describe your character in `sprigo-tutor.json`, and add the `sprigo-tutor` topic so others can find it under [github.com/topics/sprigo-tutor](https://github.com/topics/sprigo-tutor).
 
 Pick a [good first issue](https://github.com/ozerozdas/sprigo/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), and read [CONTRIBUTING.md](CONTRIBUTING.md) for setup and workflow. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
