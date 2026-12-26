@@ -860,6 +860,19 @@
       "modelsNote": "Örneklenen alıştırmalarda otomatik kural denetimi; insan değerlendirmesi değil."
     }
   },
+  "learningGoal": {
+    "title": "Öğrenme hedefi",
+    "desc": "Bu dili neden öğrendiğin. Cümlelerinin ne kadar sıkı düzeltileceğini belirler.",
+    "unset": "Henüz seçilmedi — düzeltmeler amacına uysun diye bir hedef seç.",
+    "everyday": "Günlük",
+    "everydayDesc": "Günlük konuşma: önce anlaşılmak gelir. Anlamı bozmayan küçük hatalar olduğu gibi bırakılır.",
+    "travel": "Seyahat",
+    "travelDesc": "Pratik kalıplar ve nezaket önce gelir. Dilbilgisi hatalarına göz yumulur.",
+    "work": "İş",
+    "workDesc": "Profesyonel üslup ve net ifade. Resmi olmayan kullanım sıkıca düzeltilir.",
+    "exam": "Sınav",
+    "examDesc": "Her hata önemlidir. Dilbilgisi, yazım ve doğruluk sıkıca düzeltilir."
+  },
   "ai": {
     "title": "Yapay zekâ sağlayıcısı",
     "provider": "Sağlayıcı",

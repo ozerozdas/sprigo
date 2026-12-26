@@ -891,6 +891,19 @@
       "modelsNote": "Controlli automatici su esercizi campione, non una valutazione umana."
     }
   },
+  "learningGoal": {
+    "title": "Obiettivo di apprendimento",
+    "desc": "Perché stai imparando questa lingua. Cambia quanto severamente vengono corrette le tue frasi.",
+    "unset": "Non ancora scelto — scegli un obiettivo per correzioni su misura.",
+    "everyday": "Quotidiano",
+    "everydayDesc": "Conversazione di tutti i giorni: prima l'essere capiti. Le piccole sviste che non cambiano il senso restano.",
+    "travel": "Viaggio",
+    "travelDesc": "Contano soprattutto frasi pratiche e cortesia. Gli errori di grammatica sono tollerati.",
+    "work": "Lavoro",
+    "workDesc": "Registro professionale e parole chiare. Le espressioni informali vengono corrette con rigore.",
+    "exam": "Esame",
+    "examDesc": "Ogni errore conta. Grammatica, ortografia e precisione vengono corrette con rigore."
+  },
   "ai": {
     "title": "Fornitore AI",
     "provider": "Fornitore",

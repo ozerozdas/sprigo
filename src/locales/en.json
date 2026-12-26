@@ -868,6 +868,19 @@
       "modelsNote": "Automatic rule checks over sampled exercises, not human grading."
     }
   },
+  "learningGoal": {
+    "title": "Learning goal",
+    "desc": "What you're learning this language for. It sets how strictly your sentences are corrected.",
+    "unset": "Not chosen yet — pick a goal so corrections match why you learn.",
+    "everyday": "Everyday",
+    "everydayDesc": "Everyday conversation: being understood comes first. Small slips that don't change the meaning are left alone.",
+    "travel": "Travel",
+    "travelDesc": "Practical phrases and politeness matter most. Grammar mistakes are tolerated.",
+    "work": "Work",
+    "workDesc": "Professional register and clear wording. Informal wording is corrected strictly.",
+    "exam": "Exam",
+    "examDesc": "Every error counts. Grammar, spelling and accuracy are corrected strictly."
+  },
   "ai": {
     "title": "AI provider",
     "provider": "Provider",

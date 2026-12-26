@@ -482,7 +482,7 @@ button[aria-busy="true"]{cursor:progress}
 .course-card::after{content:"";position:absolute;inset:-2px -2px -4px;border:inherit;border-radius:inherit;pointer-events:none}
 .course-card .course-art{margin:-2px -2px 0;width:calc(100% + 4px);max-width:none}
 .course-card:hover{background:var(--surface)}
-.course-card[aria-current="true"]{border-color:var(--green)}
+.course-card[aria-current="true"],.course-card[aria-expanded="true"]{border-color:var(--green)}
 .course-art{display:block;width:100%;height:auto;aspect-ratio:16/9;border-bottom:2px solid var(--border)}
 /* ⓘ model scores: sits beside the course name (the art is 16:9 of the cell width, hence 56.25cqw) */
 .course-cell{position:relative;container-type:inline-size;display:flex}

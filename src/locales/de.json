@@ -868,6 +868,19 @@
       "modelsNote": "Automatische Regelprüfungen an Stichproben, keine menschliche Bewertung."
     }
   },
+  "learningGoal": {
+    "title": "Lernziel",
+    "desc": "Wofür du diese Sprache lernst. Es bestimmt, wie streng deine Sätze korrigiert werden.",
+    "unset": "Noch nicht gewählt — wähle ein Ziel, damit die Korrekturen zu deinem Lernziel passen.",
+    "everyday": "Alltag",
+    "everydayDesc": "Alltagsgespräch: zuerst verstanden werden. Kleine Fehler, die die Bedeutung nicht stören, bleiben stehen.",
+    "travel": "Reise",
+    "travelDesc": "Praktische Wendungen und Höflichkeit zählen am meisten. Grammatikfehler werden toleriert.",
+    "work": "Beruf",
+    "workDesc": "Professioneller Ton und klare Formulierungen. Umgangssprache wird streng korrigiert.",
+    "exam": "Prüfung",
+    "examDesc": "Jeder Fehler zählt. Grammatik, Rechtschreibung und Genauigkeit werden streng korrigiert."
+  },
   "ai": {
     "title": "KI-Anbieter",
     "provider": "Anbieter",
