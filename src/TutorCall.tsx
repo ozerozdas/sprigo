@@ -156,6 +156,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     clearSilence();
     const sec = c.micOn && !c.over && !c.failed && !c.paused ? typingSilenceDelay(c.last, c.nudges, c.draft) : null;
     if (sec) silence.current = setTimeout(() => {
+      if (c.draft.trim()) return; // a draft arrived meanwhile: the timer is held, not fired (#279)
       c.nudges++; c.silences++;
       const stuck = !!c.pr && !!currentItem(c.pr) && !c.pr.last;
       fire(stuck ? { kind: "practice_stuck" } : { kind: "silence", seconds: sec });
@@ -315,6 +316,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
         case "drop": if (!c.running) armSilence(); return; // never a learner turn, and the call must not go quiet
       }
     }
+    if (kind === "user_said") { c.draft = ""; setText(""); } // a voice answer supersedes a typed draft: keep the timer in step (#279)
     const via = kind === "user_said" ? "voice" : "text";
     push({ from: "me", text, via });
     const i = c.hist.length - 1;
