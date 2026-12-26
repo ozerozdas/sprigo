@@ -74,7 +74,12 @@ export const REGISTRY: Partial<Record<string, Def>> = {
   match: {
     guide: "4–5 pairs of a target-language word and its native-language translation, all from this step.",
     schema: z.object({ pairs: z.array(z.object({ target: s, native: s })).min(3).max(5) }),
-    toItem: (g) => ({ kind: "match", pairs: g.pairs.map((p: any) => [p.target, p.native]) }),
+    toItem: (g, lang) => {
+      const pairs: [string, string][] = g.pairs.map((p: any) => [p.target, p.native]);
+      const t = pairs.map(([x]) => normalize(x, lang)), n = pairs.map(([, y]) => normalize(y, lang));
+      if (new Set(t).size !== t.length || new Set(n).size !== n.length) return null;
+      return { kind: "match", pairs };
+    },
   },
   // speak / story / roleplay / video_call: not generated in v1 (DECISIONS D2, E1) — skipped.
 };
@@ -337,11 +342,32 @@ export function speakItems(words: PracticeWord[], n = 3): Item[] {
 }
 
 export function madnessItems(words: PracticeWord[], boards = 20): Item[] {
-  if (words.length < MADNESS_MIN_WORDS) return [];
+  const seenT = new Set<string>(), seenN = new Set<string>();
+  const pool = words.filter((w) => {
+    const t = normalize(w.word), n = normalize(w.translation);
+    if (seenT.has(t) || seenN.has(n)) return false;
+    seenT.add(t); seenN.add(n);
+    return true;
+  });
+  if (pool.length < MADNESS_MIN_WORDS) return [];
   return Array.from({ length: boards }, () => ({
     kind: "match" as const, // ponytail: sort-shuffle, bias is fine for a game
-    pairs: [...words].sort(() => Math.random() - 0.5).slice(0, MADNESS_MIN_WORDS).map((w): [string, string] => [w.word, w.translation]),
+    pairs: [...pool].sort(() => Math.random() - 0.5).slice(0, MADNESS_MIN_WORDS).map((w): [string, string] => [w.word, w.translation]),
   }));
+}
+
+/** Match board state by index: left indices done, rendered right positions done, picked left index, and last wrong click. */
+export type MatchState = { doneL: number[]; doneR: number[]; left: number | null; wrongL: number | null; wrongR: number | null; misses: number };
+export const MATCH_START: MatchState = { doneL: [], doneR: [], left: null, wrongL: null, wrongR: null, misses: 0 };
+
+/** One click on a match board: `right` maps each rendered right position to its pair index. A right click is
+ *  correct when its text equals the picked left pair's native text, so repeated translations both stay matchable. */
+export function pickMatch(state: MatchState, pairs: [string, string][], right: number[], side: "l" | "r", index: number): MatchState {
+  if (side === "l") return state.doneL.includes(index) ? state : { ...state, left: index, wrongL: null, wrongR: null };
+  if (state.doneR.includes(index) || state.left === null) return state;
+  if (pairs[right[index]][1] === pairs[state.left][1])
+    return { ...state, doneL: [...state.doneL, state.left], doneR: [...state.doneR, index], left: null, wrongL: null, wrongR: null };
+  return { ...state, left: null, wrongL: state.left, wrongR: index, misses: state.misses + 1 };
 }
 
 /** Weakest words first: hear the word, pick it among 3 other known words (from `pool`, by default the same words). */
