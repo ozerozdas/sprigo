@@ -60,7 +60,7 @@ export type TutorReply = z.infer<typeof tutorSchema>;
 
 export const HISTORY_IN_PROMPT = 12; // ponytail: older turns live only in `notes`; summarise them if long lessons lose the thread
 export const NOTES_MAX = 300;
-export const SILENCE_S = 20, WAIT_S = 60, MAX_NUDGES = 2;
+export const SILENCE_S = 20, WAIT_S = 60, MAX_NUDGES = 2, TYPING_IDLE_S = 60;
 
 export function tutorSystem(c: TutorCtx): string {
   // A custom tutor's name is a data block, so it follows the sentence rather than sitting inside it.
@@ -132,6 +132,13 @@ export function silenceDelay(last: TutorReply | null, nudges: number): number | 
   if (!last || last.action === "end" || nudges >= MAX_NUDGES) return null;
   if (last.action === "wait") return WAIT_S;
   return last.say.trim().endsWith("?") ? SILENCE_S : null;
+}
+
+/** Same as `silenceDelay`, but a non-empty chat draft means the learner is typing (#279): hold the check-in off to a
+ *  longer idle wait instead of nudging after SILENCE_S. */
+export function typingSilenceDelay(last: TutorReply | null, nudges: number, draft: string): number | null {
+  if (!last || last.action === "end" || nudges >= MAX_NUDGES) return null;
+  return draft.trim() ? TYPING_IDLE_S : silenceDelay(last, nudges);
 }
 
 /** Learner input queued while the tutor was busy, as one event; null when there is none. */
