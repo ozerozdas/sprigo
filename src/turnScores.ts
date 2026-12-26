@@ -2,27 +2,28 @@
 // Split from src/db.ts so the real SQL is exercised without the browser/Tauri module scope (src/contentCache.ts, #192).
 import type { SqlDb } from "./migrate";
 import type { TurnScore } from "./turnScore";
+import type { LearningGoal } from "./learningGoal";
 
 export type TurnScoreSource = "chat" | "rehearsal" | "tutor";
 export type TurnScoreRow = {
   id: string; profile_id: number; enrollment_id: number | null; source: TurnScoreSource;
   talk_id: string; turn_index: number; character: string | null;
   text: string; corrected: string; note: string;
-  grammar: number; vocab: number; fluency: number; created_at: string;
+  grammar: number; vocab: number; fluency: number; goal: LearningGoal | null; created_at: string;
 };
 export type NewTurnScore = {
   profileId: number; enrollmentId: number | null; source: TurnScoreSource; talkId: string;
-  turnIndex: number; character: string | null; text: string; score: TurnScore;
+  turnIndex: number; character: string | null; text: string; score: TurnScore; goal: LearningGoal | null;
 };
-const TURN_SCORE_COLS = "id, profile_id, enrollment_id, source, talk_id, turn_index, character, text, corrected, note, grammar, vocab, fluency, created_at";
+const TURN_SCORE_COLS = "id, profile_id, enrollment_id, source, talk_id, turn_index, character, text, corrected, note, grammar, vocab, fluency, goal, created_at";
 
 /** Stores one scored sentence; the id is generated here like a tutor's. Returns it so a caller can point at the row. */
 export async function saveTurnScore(d: SqlDb, x: NewTurnScore) {
   const id = crypto.randomUUID();
   await d.execute(
-    `INSERT INTO turn_scores(id, profile_id, enrollment_id, source, talk_id, turn_index, character, text, corrected, note, grammar, vocab, fluency) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+    `INSERT INTO turn_scores(id, profile_id, enrollment_id, source, talk_id, turn_index, character, text, corrected, note, grammar, vocab, fluency, goal) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
     [id, x.profileId, x.enrollmentId, x.source, x.talkId, x.turnIndex, x.character, x.text,
-      x.score.corrected, x.score.note, x.score.grammar, x.score.vocab, x.score.fluency]);
+      x.score.corrected, x.score.note, x.score.grammar, x.score.vocab, x.score.fluency, x.goal]);
   return id;
 }
 /**

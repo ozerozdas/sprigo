@@ -16,7 +16,7 @@ export type Voice = { gender: "f" | "m"; kokoro?: string };
 export type TtsProvider = "system" | "piper" | "kokoro" | "elevenlabs" | "local";
 type Engine = "piper" | "kokoro"; // the worker engines
 type Chunk = { audio: Float32Array; rate: number };
-type Msg = { type: string; id?: number; p?: number; message?: string; voice?: string } & Partial<Chunk>;
+type Msg = { type: string; id?: number; p?: number; message?: string; voice?: string; data?: unknown } & Partial<Chunk>;
 
 // The phone shares the desktop's database but has its own voice: Kokoro runs out of memory in iOS Safari (docs/MOBILE.md §3).
 export const TTS_KEY = isCompanion ? "tts.phone" : "tts";
@@ -117,6 +117,18 @@ function worker(e: Engine) {
 }
 
 const loads = new Map<string, Promise<void>>();
+let persisted = false;
+/** Asks the webview not to evict the OPFS Piper model after a successful first load (#282), once per session. */
+function persistPiper() {
+  if (persisted) return;
+  persisted = true;
+  const req = navigator.storage?.persist?.();
+  if (!req) { log.info("tts", "Piper model storage persistence unavailable"); return; }
+  req.then(
+    (granted) => log.info("tts", `Piper model storage persistence ${granted ? "granted" : "denied"}`, { granted }),
+    (e) => log.warn("tts", "Piper model storage persistence request failed", e),
+  );
+}
 /** Loads (downloads on first use, then cached) an engine's model; `onProgress` gets 0..1 of the first load. */
 function load(e: Engine, voice: string, onProgress: (p: number) => void = () => {}) {
   const key = `${e}:${voice}`;
@@ -129,8 +141,9 @@ function load(e: Engine, voice: string, onProgress: (p: number) => void = () => 
     p = new Promise<void>((ok, no) => {
       const f = (m: Msg) => {
         if (!mine(m)) return;
-        if (m.type === "ready") { loadListeners[e].delete(f); ok(); }
+        if (m.type === "ready") { if (e === "piper") persistPiper(); loadListeners[e].delete(f); ok(); }
         else if (m.type === "error") { loadListeners[e].delete(f); no(new Error(m.message)); }
+        else if (m.type === "warn") log.warn("tts", m.message ?? `${e} warning`, m.data);
       };
       loadListeners[e].add(f);
       worker(e).postMessage({ type: "load", voice });
@@ -142,8 +155,10 @@ function load(e: Engine, voice: string, onProgress: (p: number) => void = () => 
 
 export const loadKokoro = (onProgress?: (p: number) => void) => load("kokoro", "", onProgress);
 /** Loads the Piper voice for a language (the female one unless told otherwise). */
-export const loadPiper = async (lang: string, onProgress?: (p: number) => void, gender?: "f" | "m") =>
-  load("piper", piperVoice(lang, gender, await ttsAccent(lang)) ?? PIPER.en.f, onProgress);
+export const loadPiper = async (lang: string, onProgress?: (p: number) => void, gender?: "f" | "m") => {
+  persistPiper(); // selecting or downloading Piper is the user gesture: ask for persistence before the model lands
+  return load("piper", piperVoice(lang, gender, await ttsAccent(lang)) ?? PIPER.en.f, onProgress);
+};
 
 /** Starts loading the local voice this language will use, so the first line is not waiting on the model. */
 export async function prewarm(lang: string, voice?: Voice) {

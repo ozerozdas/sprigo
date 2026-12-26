@@ -900,6 +900,19 @@
       "modelsNote": "Vérifications automatiques sur des exercices échantillonnés, pas une évaluation humaine."
     }
   },
+  "learningGoal": {
+    "title": "Objectif d'apprentissage",
+    "desc": "Pourquoi tu apprends cette langue. Cela détermine la sévérité de la correction de tes phrases.",
+    "unset": "Pas encore choisi — choisis un objectif pour que les corrections te correspondent.",
+    "everyday": "Quotidien",
+    "everydayDesc": "Conversation quotidienne : être compris d'abord. Les petites fautes sans effet sur le sens ne sont pas corrigées.",
+    "travel": "Voyage",
+    "travelDesc": "Les phrases utiles et la politesse priment. Les fautes de grammaire sont tolérées.",
+    "work": "Travail",
+    "workDesc": "Registre professionnel et formulation claire. Les tournures familières sont corrigées avec rigueur.",
+    "exam": "Examen",
+    "examDesc": "Chaque erreur compte. La grammaire, l'orthographe et la précision sont corrigées avec rigueur."
+  },
   "ai": {
     "title": "Fournisseur d'IA",
     "provider": "Fournisseur",

@@ -5,7 +5,7 @@ import { useApp } from "./store";
 import { useBuy } from "./screens/Screens";
 import * as db from "./db";
 import { log } from "./devlog";
-import { SPEECH_PASS, hideAnswer, listenItems, madnessItems, matchesAnswer, normalize, sameWords, speakItems, speechMisses, speechScore, type Item } from "./activities";
+import { MATCH_START, SPEECH_PASS, hideAnswer, listenItems, madnessItems, matchesAnswer, normalize, pickMatch, sameWords, shuffle, speakItems, speechMisses, speechScore, type Item, type MatchState } from "./activities";
 import { MicButton } from "./Mic";
 import { answerLang } from "./evalRules";
 import { sttReady } from "./stt";
@@ -119,14 +119,14 @@ export function Lesson({ id }: { id: string }) {
   const [text, setText] = useState("");
   const [typed, setTyped] = useState(""); // bank: letters typed to pick a word
   const [micPress, setMicPress] = useState(0); // speak: Space bumps this to press the mic
-  const [matched, setMatched] = useState<{ done: string[]; left: string | null; wrong: string[]; misses: number }>({ done: [], left: null, wrong: [], misses: 0 });
+  const [matched, setMatched] = useState<MatchState>(MATCH_START);
   const [heard, setHeard] = useState<string | null>(null); // speak: last transcript ("" = nothing heard)
   const [stt, setStt] = useState(false);
   useEffect(() => { sttReady().then(setStt); }, []);
   const limit = TIME_LIMIT[id];
   const [left, setLeft] = useState(limit ?? 0);
 
-  function reset() { picked.current = null; setSel(null); setBankSel([]); setText(""); setTyped(""); setHeard(null); setFb(null); setMatched({ done: [], left: null, wrong: [], misses: 0 }); }
+  function reset() { picked.current = null; setSel(null); setBankSel([]); setText(""); setTyped(""); setHeard(null); setFb(null); setMatched(MATCH_START); }
 
   useEffect(() => {
     if (!enrollment || (!ctx && !practice)) return;
@@ -260,28 +260,24 @@ export function Lesson({ id }: { id: string }) {
   };
 
   const matchCols = useMemo(() => it?.kind === "match"
-    ? { l: it.pairs.map((p) => p[0]), r: it.pairs.map((p) => p[1]).sort(() => Math.random() - 0.5) } : null, [it]);
-  const pickMatch = (side: "l" | "r", v: string) => {
-    if (fb || it?.kind !== "match" || matched.done.includes(v)) return;
-    if (side === "l") return setMatched((m) => ({ ...m, left: v, wrong: [] }));
-    if (!matched.left) return;
-    const pair = it.pairs.find((p) => p[0] === matched.left)!;
-    if (pair[1] !== v) return setMatched((m) => ({ ...m, left: null, wrong: [pair[0], v], misses: m.misses + 1 }));
-    const done = [...matched.done, pair[0], pair[1]];
-    setMatched((m) => ({ ...m, done, left: null, wrong: [] }));
-    if (done.length === it.pairs.length * 2) {
-      if (id === "practice-madness") { // speed game: misses only cost time, next board right away
-        setScore((sc) => ({ correct: sc.correct + 1, xp: sc.xp + 10 }));
-        sfx("ok");
-        if (i + 1 >= list.length) return setLeft(0); // out of boards: let the clock effect finish with the updated score
-        return next();
-      }
-      const ok = matched.misses <= 1; // ponytail: one slip allowed, no heart loss inside match
-      setS((x) => ({ ...x, accuracy: tally(x.accuracy, "match", ok) }));
-      if (ok) setScore((sc) => ({ correct: sc.correct + 1, xp: sc.xp + 10 }));
-      sfx(ok ? "ok" : "bad");
-      setFb({ ok, correct: it.pairs.map((p) => `${p[0]} = ${p[1]}`).join(", "), given: "" });
+    ? { l: it.pairs.map((p) => p[0]), r: shuffle(it.pairs.map((_, i) => i)) } : null, [it]);
+  const matchClick = (side: "l" | "r", index: number) => {
+    if (fb || it?.kind !== "match" || !matchCols) return;
+    const m = pickMatch(matched, it.pairs, matchCols.r, side, index);
+    if (m === matched) return;
+    setMatched(m);
+    if (m.doneL.length !== it.pairs.length || matched.doneL.length === it.pairs.length) return;
+    if (id === "practice-madness") { // speed game: misses only cost time, next board right away
+      setScore((sc) => ({ correct: sc.correct + 1, xp: sc.xp + 10 }));
+      sfx("ok");
+      if (i + 1 >= list.length) return setLeft(0); // out of boards: let the clock effect finish with the updated score
+      return next();
     }
+    const ok = m.misses <= 1; // ponytail: one slip allowed, no heart loss inside match
+    setS((x) => ({ ...x, accuracy: tally(x.accuracy, "match", ok) }));
+    if (ok) setScore((sc) => ({ correct: sc.correct + 1, xp: sc.xp + 10 }));
+    sfx(ok ? "ok" : "bad");
+    setFb({ ok, correct: it.pairs.map((p) => `${p[0]} = ${p[1]}`).join(", "), given: "" });
   };
 
   const canCheck = !!it && !checking && (it.kind === "choice" ? sel !== null : it.kind === "bank" ? bankSel.length > 0 : it.kind === "input" ? text.trim().length > 0 : false);
@@ -318,7 +314,7 @@ export function Lesson({ id }: { id: string }) {
     switch (a.do) {
       case "primary": return primary();
       case "pick": return setSel(a.index);
-      case "match": return matchCols && pickMatch(a.side, matchCols[a.side][a.index]);
+      case "match": if (matchCols) matchClick(a.side, a.index); return;
       case "bankType": return setTyped(a.text);
       case "bankAdd": setBankSel([...bankSel, a.index]); return setTyped("");
       case "bankUndo": return setBankSel(bankSel.slice(0, -1));
@@ -472,10 +468,13 @@ export function Lesson({ id }: { id: string }) {
       <div className="od-grid" style={{ "--od-cols": 2, "--od-gap": "var(--s-4)" } as React.CSSProperties}>
         {(["l", "r"] as const).map((side) => (
           <div className="opt-grid" key={side} style={{ gridTemplateColumns: "1fr" }}>
-            {matchCols![side].map((v, vi) => {
-              const cls = matched.done.includes(v) ? "correct" : matched.wrong.includes(v) ? "wrong" : matched.left === v ? "sel" : "";
+            {matchCols![side].map((_, vi) => {
+              const v = side === "l" ? matchCols!.l[vi] : it.pairs[matchCols!.r[vi]][1];
+              const done = (side === "l" ? matched.doneL : matched.doneR).includes(vi);
+              const wrong = (side === "l" ? matched.wrongL : matched.wrongR) === vi;
+              const cls = done ? "correct" : wrong ? "wrong" : side === "l" && matched.left === vi ? "sel" : "";
               const n = (side === "l" ? vi : matchCols!.l.length + vi) + 1;
-              return <button key={v} className={`opt ${cls}`} disabled={matched.done.includes(v) || !!fb} onClick={() => pickMatch(side, v)}>
+              return <button key={vi} className={`opt ${cls}`} disabled={done || !!fb} onClick={() => matchClick(side, vi)}>
                 {matchCols!.l.length + matchCols!.r.length <= 10 && <span className="opt-num">{n % 10}</span>}<span>{v}</span></button>;
             })}
           </div>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { REGISTRY, faLetters, givesAway, hasArabicInPersian, hideAnswer, matchesAnswer, persianItem, persianText, plannedActivities, lessonSchema, checkPrompt, rejected, sameWords, solvePrompt, toItems, translationFor, validTranslation, isEchoCorrection, speechMisses, type Item } from "./activities.ts";
+import { MATCH_START, REGISTRY, faLetters, givesAway, hasArabicInPersian, hideAnswer, matchesAnswer, persianItem, persianText, pickMatch, plannedActivities, lessonSchema, checkPrompt, rejected, sameWords, solvePrompt, toItems, translationFor, validTranslation, isEchoCorrection, speechMisses, type Item } from "./activities.ts";
 
 test("answer check ignores case, punctuation and curly quotes; accepts variants", () => {
   const item = { answer: "I'm fine, thank you.", accepted: ["I am fine, thanks"] };
@@ -23,6 +23,14 @@ test("lesson plan skips v1-unsupported types, applies default count, validates a
   assert.throws(() => lessonSchema(acts).parse({ a0: [{ prompt: "x", options: ["a", "b", "c"], answer_index: 7 }], a1: [] }));
   // Out-of-range index slips past the schema when options < 4: toItems drops it instead of crashing.
   assert.equal(toItems(acts, { a0: [{ prompt: "x", options: ["a", "b", "c"], answer_index: 3 }], a1: [] }, ["en", "tr"]).length, 0);
+});
+
+test("translate guide asks for every valid reading when the source leaves a distinction unmarked (#266)", () => {
+  const guide = REGISTRY.translate!.guide;
+  assert.match(guide, /gender or number/);
+  assert.match(guide, /Persian او or Turkish o/);
+  assert.match(guide, /formal vs informal you/);
+  assert.match(guide, /every valid reading is correct: list each in `accepted_answers`, or make the source unambiguous/);
 });
 
 test("an item with a letter from an alphabet neither language uses is dropped", () => {
@@ -51,6 +59,14 @@ test("the second look checks every exercise with its answer, and solves choice q
   assert.match(solve, /\nQuestion 2: Wybierz: Köszönöm, ___ vagyok\.\n  1\) enél\n  2\) jól\n  3\) hogy$/);
   assert.doesNotMatch(solve, /correct\)|Question [13]/);
   assert.equal(solvePrompt(c, [items[0], items[2]]), "");
+});
+
+test("the second look keeps a translate item that lists several correct readings (#266)", () => {
+  const c = { course: { name: "English" }, level: "A1", native: "fa", step: { title: "Introduce Yourself" } } as Parameters<typeof checkPrompt>[0];
+  const item: Item = { kind: "input", prompt: "Translate", context: "او دوست من است.", listen: "", answer: "He is my friend.", accepted: ["She is my friend."] };
+  const check = checkPrompt(c, [item]);
+  assert.match(check, /\n1\. Translate او دوست من است\. Answer: He is my friend\. \/ She is my friend\.$/m);
+  assert.ok(check.includes("\nA translate item may legitimately list several correct readings in its answers (e.g. he/she for an unmarked pronoun): they are all right, and that alone is not \"another option also fits\".\n"));
 });
 
 test("an exercise is rejected when its check fails or its right options are not just its key", () => {
@@ -93,13 +109,19 @@ test("what is known about the learner reaches the lesson prompt only when there 
   assert.ok(!lessonPrompt(c, []).includes("About the learner"));
 });
 
-test("word rush boards have 5 distinct pairs and need 5 words", async () => {
+test("word rush boards have 5 pairs and need 5 words", async () => {
   const { madnessItems } = await import("./activities.ts");
   const words = Array.from({ length: 12 }, (_, i) => ({ word: `w${i}`, translation: `t${i}`, strength: 1 }));
   const items = madnessItems(words, 3);
   assert.equal(items.length, 3);
   for (const it of items) assert.ok(it.kind === "match" && new Set(it.pairs.map((p) => p[0])).size === 5 && it.pairs.every(([w, t]) => t === w.replace("w", "t")));
   assert.equal(madnessItems(words.slice(0, 4)).length, 0);
+  // Repeated translations stay on the board: matching by index makes both words winnable (#269).
+  const dup = [...words.slice(0, 4), { word: "w0b", translation: "t0", strength: 1 }];
+  const board = madnessItems(dup, 1)[0];
+  assert.ok(board.kind === "match");
+  assert.equal(board.pairs.length, 5);
+  assert.deepEqual(new Set(board.pairs.map((p) => p[0])), new Set(dup.map((w) => w.word)));
 });
 
 test("speaking check forgives order, case and punctuation but not missing words", async () => {
@@ -300,4 +322,64 @@ test("isEchoCorrection preserves genuine corrections and needs a learner message
   assert.equal(isEchoCorrection("Bună", "Bună ziua! “Bună” alone is casual."), false);
   assert.equal(isEchoCorrection("", "Anything."), false); // empty history, or the last message is the AI's
   assert.equal(isEchoCorrection("anything", ""), false);
+});
+
+test("match items drop repeated targets or translations after normalization (#269)", () => {
+  const pair = (target: string, native: string) => ({ target, native });
+  const toItem = (pairs: object[]) => REGISTRY.match!.toItem({ pairs }, "en");
+  assert.equal(toItem([pair("good evening", "buenas noches"), pair("good night", "buenas noches"), pair("hello", "hola")]), null);
+  assert.equal(toItem([pair("hello", "hola"), pair("hello", "saludos"), pair("bye", "adiós")]), null);
+  assert.equal(toItem([pair("good evening", "Buenas noches."), pair("good night", "buenas  noches"), pair("hello", "hola")]), null);
+  const clean = toItem([pair("good evening", "buenas tardes"), pair("good night", "buenas noches"), pair("hello", "hola")]);
+  assert.deepEqual(clean, { kind: "match", pairs: [["good evening", "buenas tardes"], ["good night", "buenas noches"], ["hello", "hola"]] });
+});
+
+test("match clicks work by index so repeated translations can both be matched (#269)", () => {
+  const pairs: [string, string][] = [["good evening", "buenas noches"], ["good night", "buenas noches"], ["hello", "hola"]];
+  const right = [1, 2, 0]; // rendered right column: pair 1, pair 2, pair 0
+  let m = pickMatch(MATCH_START, pairs, right, "l", 0);
+  assert.equal(m.left, 0);
+  m = pickMatch(m, pairs, right, "r", 0); // pair 1's text equals pair 0's native text
+  assert.deepEqual(m.doneL, [0]);
+  assert.deepEqual(m.doneR, [0]); // only the clicked right button is disabled; position 2 (also "buenas noches") stays open
+  m = pickMatch(m, pairs, right, "l", 1);
+  m = pickMatch(m, pairs, right, "r", 2); // pair 0's text equals pair 1's native text
+  assert.deepEqual(m.doneR, [0, 2]);
+  m = pickMatch(m, pairs, right, "l", 2);
+  m = pickMatch(m, pairs, right, "r", 1);
+  assert.equal(m.doneL.length, pairs.length);
+  assert.deepEqual(m.doneR, [0, 2, 1]);
+  assert.equal(pickMatch(m, pairs, right, "l", 2), m, "a done left button ignores clicks");
+  assert.equal(pickMatch(m, pairs, right, "r", 0), m, "a done right button ignores clicks");
+
+  let w = pickMatch(MATCH_START, pairs, right, "l", 0);
+  w = pickMatch(w, pairs, right, "r", 1); // hola is not buenas noches
+  assert.equal(w.left, null);
+  assert.equal(w.misses, 1);
+  assert.deepEqual([w.wrongL, w.wrongR], [0, 1]);
+  assert.equal(pickMatch(MATCH_START, pairs, right, "r", 0), MATCH_START, "right click with no left selected is ignored");
+});
+
+test("a Word Rush board whose words share a translation can still be completed (#269)", async () => {
+  const { madnessItems } = await import("./activities.ts");
+  const words = [
+    { word: "hello", translation: "hola", strength: 1 },
+    { word: "hi", translation: "hola", strength: 1 },
+    { word: "bye", translation: "adiós", strength: 1 },
+    { word: "please", translation: "por favor", strength: 1 },
+    { word: "thanks", translation: "gracias", strength: 1 },
+  ];
+  const board = madnessItems(words, 1)[0];
+  assert.ok(board.kind === "match");
+  const right = [...board.pairs.keys()].reverse(); // rendered right column: last pair first
+  let m = MATCH_START;
+  for (const li of board.pairs.keys()) {
+    m = pickMatch(m, board.pairs, right, "l", li);
+    const ri = right.findIndex((pairIndex, pos) => !m.doneR.includes(pos) && board.pairs[pairIndex][1] === board.pairs[li][1]);
+    assert.ok(ri >= 0, `pair ${li} has a right tile left to match`);
+    m = pickMatch(m, board.pairs, right, "r", ri);
+  }
+  assert.equal(m.doneL.length, board.pairs.length);
+  assert.equal(m.doneR.length, board.pairs.length);
+  assert.equal(m.misses, 0);
 });

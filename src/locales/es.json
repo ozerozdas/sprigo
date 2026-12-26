@@ -900,6 +900,19 @@
       "modelsNote": "Comprobaciones automáticas de reglas sobre ejercicios de muestra, no evaluación humana."
     }
   },
+  "learningGoal": {
+    "title": "Objetivo de aprendizaje",
+    "desc": "Para qué aprendes este idioma. Determina lo estrictas que son las correcciones de tus frases.",
+    "unset": "Aún sin elegir: elige un objetivo para que las correcciones se adapten a ti.",
+    "everyday": "Cotidiano",
+    "everydayDesc": "Conversación diaria: que te entiendan primero. Los pequeños fallos que no cambian el sentido no se corrigen.",
+    "travel": "Viaje",
+    "travelDesc": "Las frases prácticas y la cortesía son lo más importante. Se toleran los errores de gramática.",
+    "work": "Trabajo",
+    "workDesc": "Registro profesional y lenguaje claro. Las expresiones informales se corrigen con rigor.",
+    "exam": "Examen",
+    "examDesc": "Cada error cuenta. La gramática, la ortografía y la precisión se corrigen con rigor."
+  },
   "ai": {
     "title": "Proveedor de IA",
     "provider": "Proveedor",

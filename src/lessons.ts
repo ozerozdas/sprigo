@@ -22,6 +22,7 @@ import { feedbackPrompt, feedbackSchema, looseFeedback, taskPrompt, taskSchema, 
 import { cleanNote, noteFor, noteFresh, notePrompt, noteSystem, NOTE_KEY, type GardenNote, type NoteInfo } from "./gardenNote";
 import { goalInPrompt, inlineName, nameInPrompt, personaInPrompt, storyInPrompt } from "./tutors";
 import { levelOf, nextMoment } from "./relationship";
+import { appealPrompt, judgePrompt } from "./judge";
 
 const langsOf = (c: { course: { iso: string }; native: string }) => [c.course.iso, c.native];
 
@@ -186,11 +187,7 @@ export async function judge(c: Base, question: string, expected: string, given: 
   const run = () => generate(
     z.object({ feedback: z.string(), correct: z.boolean() }), // feedback first: the model reasons before it decides
     systemPrompt(c),
-    `Exercise: ${question}\nExpected answer: ${expected}\nLearner's answer: ${given}\n` +
-      "Mark it correct if it conveys the same meaning and is grammatical — other wording, word order, synonyms or contractions are fine; " +
-      "the expected answer is only one example. British and American usage are both correct. " +
-      "Capitalization and punctuation (including a missing final period) never make an answer wrong; accept a single-letter typo but mention it. " +
-      "`feedback`: one short sentence.",
+    judgePrompt(question, expected, given),
     "check",
   );
   const clean = (r: { feedback: string; correct: boolean }) => ({ ...r, feedback: persianText(r.feedback, langsOf(c)) ?? "" });
@@ -202,10 +199,7 @@ export async function appeal(c: LessonContext, question: string, expected: strin
   const run = () => generate(
     z.object({ reason: z.string(), accepted: z.boolean() }), // reason first, like judge: the model reasons before it decides
     systemPrompt(c),
-    `Exercise: ${question}\nExpected answer: ${expected}\nLearner's answer: ${given}\nThe answer was marked wrong. The learner appeals: ${reason}\n` +
-      "Be fair but not a pushover: accept only if the learner's answer is genuinely correct or acceptable for this exercise " +
-      "(same meaning, grammatical, natural); reject if it is wrong, off-topic, or the argument is merely persuasive. " +
-      `\`reason\`: one sentence in ${langEn(c.native)} explaining the decision.`,
+    appealPrompt(question, expected, given, reason, langEn(c.native)),
     "check",
   );
   const clean = (r: { reason: string; accepted: boolean }) => ({ ...r, reason: persianText(r.reason, langsOf(c)) ?? "" });

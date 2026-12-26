@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanScore, looseScore, overallScore, scoreLabel, scorePrompt, scoreSchema, scoreSystem, scoreTurn, SCORE_GOOD, SCORE_NOTE_MAX, SCORE_TEXT_MAX } from "./turnScore.ts";
 import { extractJson } from "./json.ts";
+import { LEARNING_GOALS, goalSystemLine } from "./learningGoal.ts";
 
 const ok = { grammar: 80, vocab: 65, fluency: 90, corrected: "Yo fui al mercado.", note: "Bien." };
 const input = { text: "Yo tengo un perro.", target: "Spanish", native: "tr", level: "A2", before: "¿Tienes mascotas?" };
@@ -56,6 +57,23 @@ test("the system prompt is short, names both languages and asks for 0–100", ()
   for (const x of ["Spanish", "Turkish", "0–100", "corrected", "note", "JSON"]) assert.ok(s.includes(x), x);
   assert.ok(s.includes("No numbers or scores"), "the note stays free of scores and numbers");
   assert.ok(s.split("\n").length <= 8, "short enough for small local models");
+});
+
+test("no goal and general give the same prompt as before, byte for byte", () => {
+  const base = scoreSystem("Spanish", "tr");
+  assert.equal(scoreSystem("Spanish", "tr", undefined), base);
+  assert.equal(scoreSystem("Spanish", "tr", "general"), base);
+  assert.equal(base.split("\n").length, 6, "the original six lines, no goal line");
+  for (const goal of LEARNING_GOALS) assert.ok(!base.includes(goalSystemLine(goal)), goal);
+});
+
+test("each goal adds its own line and stays within the line budget", () => {
+  const base = scoreSystem("Spanish", "tr");
+  for (const goal of LEARNING_GOALS) {
+    const s = scoreSystem("Spanish", "tr", goal);
+    assert.equal(s, base.replace("Respond only with JSON matching the schema.", `${goalSystemLine(goal)}\nRespond only with JSON matching the schema.`), goal);
+    assert.ok(s.split("\n").length <= 8, `${goal} stays short enough for small local models`);
+  }
 });
 
 test("the user prompt carries the sentence, level and the tutor's previous line", () => {

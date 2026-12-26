@@ -60,7 +60,7 @@ test("fill_blank needs exactly one blank", () => {
 
 test("match: a repeated target word", () => {
   const pairs = [{ target: "hi", native: "selam" }, { target: "Hi!", native: "merhaba" }, { target: "bye", native: "hoşça kal" }];
-  assert.deepEqual(checkItem("match", { pairs }, EN_TR), ["distinct_options"]);
+  assert.deepEqual(checkItem("match", { pairs }, EN_TR), ["distinct_options", "dropped"]);
 });
 
 test("target text in another language; native text in the target language", () => {
@@ -144,7 +144,7 @@ test("Persian is guessed and Arabic in a Persian field is flagged (#235)", () =>
   assert.deepEqual(checkItem("translate", { prompt: "به انگلیسی ترجمه کنید.", source_sentence: "کتاب", answer: "هذا كتاب", accepted_answers: [] }, EN_FA), ["arabic_in_persian"]);
   assert.deepEqual(checkItem("translate", { prompt: "به انگلیسی ترجمه کنید.", source_sentence: "کتاب", answer: "book", accepted_answers: ["هذا كتاب"] }, EN_FA), ["arabic_in_persian"]);
   assert.deepEqual(checkItem("multiple_choice", { prompt: "کدام گزینه درست است؟", options: ["کتاب", "هذا كتاب", "دفتر", "قلم"], answer_index: 0 }, EN_FA), ["arabic_in_persian"]);
-  assert.deepEqual(checkItem("match", { pairs: [{ target: "كتاب", native: "book" }, { target: "کتاب", native: "book" }, { target: "قلم", native: "pen" }] }, FA_EN), ["distinct_options"]);
+  assert.deepEqual(checkItem("match", { pairs: [{ target: "كتاب", native: "book" }, { target: "کتاب", native: "book" }, { target: "قلم", native: "pen" }] }, FA_EN), ["distinct_options", "dropped"]);
   assert.equal(answerLang({ answer: "کتاب", context: "book" }, "en", "fa"), "fa");
   assert.equal(answerLang({ answer: "book", context: "کتاب" }, "fa", "en"), "fa");
 });
@@ -153,7 +153,7 @@ test("Russian ё and е fold in the rule checks", () => {
   const RU_EN = { target: "ru", native: "en" } as const;
   assert.deepEqual(checkItem("translate", { prompt: "Переведите.", source_sentence: "Ещё раз.", answer: "Еще раз.", accepted_answers: [] }, RU_EN), ["no_leak"]);
   assert.deepEqual(checkItem("multiple_choice", { prompt: "Выберите слово.", options: ["Ещё", "Еще", "Да", "Нет"], answer_index: 0 }, RU_EN), ["distinct_options"]);
-  assert.deepEqual(checkItem("match", { pairs: [{ target: "ещё", native: "more" }, { target: "Ещё", native: "still" }, { target: "да", native: "yes" }] }, RU_EN), ["distinct_options"]);
+  assert.deepEqual(checkItem("match", { pairs: [{ target: "ещё", native: "more" }, { target: "Ещё", native: "still" }, { target: "да", native: "yes" }] }, RU_EN), ["distinct_options", "dropped"]);
   assert.equal(lessonMetrics(["ещё"], [{ type: "speak", raw: { sentence: "Еще раз, пожалуйста.", translation: "Again, please." } }], "en", "ru").vocab_coverage, 100);
 });
 

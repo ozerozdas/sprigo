@@ -54,6 +54,14 @@ test("a correct gold item is one whose correction is the sentence itself", () =>
   assert.equal(itemKey(correct), "A1|I am fine.");
 });
 
+test("the same sentence under two goals is two gold items, not one item's repeats", () => {
+  const everyday: GoldItem = { ...correct, goal: "everyday" };
+  const exam: GoldItem = { ...correct, goal: "exam" };
+  assert.equal(itemKey(everyday), "A1|everyday|I am fine.");
+  assert.notEqual(itemKey(everyday), itemKey(exam));
+  assert.notEqual(itemKey(everyday), itemKey(correct));
+});
+
 test("level means keep CEFR order and drop empty levels", () => {
   assert.deepEqual(levelMeans([{ level: "B1", score: 80 }, { level: "A1", score: 60 }, { level: "A1", score: 70 }]),
     [{ level: "A1", n: 2, mean: 65 }, { level: "B1", n: 1, mean: 80 }]);

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CourseLevel } from "./course.ts";
-import { currentUnit, cutLine, describeEvent, filler, HISTORY_IN_PROMPT, isNoise, looseTutor, mergeInput, partialSay, sentences, silenceDelay, spokenText, tutorPrompt, tutorSystem, type TutorMsg, type TutorReply } from "./tutor.ts";
+import { currentUnit, cutLine, describeEvent, filler, HISTORY_IN_PROMPT, isNoise, looseTutor, mergeInput, partialSay, sentences, silenceDelay, spokenText, tutorPrompt, tutorSystem, typingSilenceDelay, type TutorMsg, type TutorReply } from "./tutor.ts";
 
 const ctx = { name: "Mia", persona: "Cheerful barista.", target: "English", native: "Turkish", level: "A2", unit: "Food", words: ["apple", "bread"], grammar: ["I like + noun"], about: [] as string[] };
 
@@ -85,6 +85,23 @@ test("silence delay: questions 20 s, after wait 60 s, none for statements or an 
   assert.equal(silenceDelay(r("end", "Bye?"), 0), null);
   assert.equal(silenceDelay(r("check_in", "Are you there?"), 2), null);
   assert.equal(silenceDelay(null, 0), null);
+});
+
+test("typing delay (#279): a non-empty chat draft holds the silence timer off; no draft matches silenceDelay", () => {
+  const r = (action: TutorReply["action"], say: string): TutorReply => ({ action, say, translation: "", correction: "", notes: "", answer: "" });
+  const asked = r("speak", "How are you?");
+  assert.equal(typingSilenceDelay(asked, 0, ""), 20); // no draft: unchanged
+  assert.equal(typingSilenceDelay(asked, 0, "   "), 20); // whitespace only: not a draft
+  assert.equal(typingSilenceDelay(asked, 0, "I am fin"), null); // a draft holds the question check-in
+  assert.equal(typingSilenceDelay(r("wait", "Take your time."), 0, "I am fin"), null); // and the wait check-in
+  assert.equal(typingSilenceDelay(r("speak", "Great."), 0, "I am fin"), null); // a statement: none either way
+  assert.equal(typingSilenceDelay(asked, 2, "I am fin"), null); // nudge cap
+  assert.equal(typingSilenceDelay(asked, 2, ""), null); // nudge cap without a draft
+  assert.equal(typingSilenceDelay(null, 0, "I am fin"), null); // nothing asked yet
+  assert.equal(typingSilenceDelay(r("end", "Bye?"), 0, "I am fin"), null); // call ended
+  assert.equal(typingSilenceDelay(r("end", "Bye?"), 0, ""), null); // call ended, no draft
+  assert.equal(typingSilenceDelay(r("speak", "Great."), 0, ""), null); // a statement, no draft: no timer
+  assert.equal(typingSilenceDelay(r("wait", "Take your time."), 0, ""), 60); // wait unchanged
 });
 
 test("mergeInput joins queued learner input and drops the rest", () => {

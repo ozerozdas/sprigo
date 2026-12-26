@@ -13,6 +13,7 @@ import { DataDirError, LockedError, startHeartbeat } from "./datadir";
 import { onHandoff } from "./companion";
 import { wrappedWindow } from "./wrapped";
 import { loadRecap, type LoadedRecap } from "./recapData";
+import type { LearningGoal } from "./learningGoal";
 
 export type Route = "learn" | "practice" | "league" | "shop" | "profile" | "stories" | "roleplay" | "friends" | "notifications" | "settings" | "garden" | "grammar" | "notes";
 const ROUTES: Route[] = ["learn", "practice", "league", "shop", "profile", "stories", "roleplay", "friends", "notifications", "settings", "garden", "grammar", "notes"];
@@ -60,9 +61,11 @@ type Ctx = {
   relationships: Record<string, db.CharacterRelationship>; reloadRelationships: () => Promise<void>;
   enrollment: Enrollment | null; course: Course | null; done: Set<string>; legendary: Set<string>;
   login: (p: Profile) => Promise<void>; logout: () => Promise<void>;
-  createProfile: (p: db.NewProfile, courseIso: string) => Promise<void>;
+  createProfile: (p: db.NewProfile, courseIso: string, goal?: LearningGoal) => Promise<void>;
   updateProfile: (patch: Parameters<typeof db.updateProfile>[1]) => Promise<void>;
-  switchCourse: (iso: string) => Promise<void>;
+  switchCourse: (iso: string, goal?: LearningGoal) => Promise<void>;
+  /** Changes the signed-in enrollment's learning goal (#283). */
+  updateEnrollmentGoal: (goal: LearningGoal) => Promise<void>;
   completeStep: (stepId: string | string[], xp: number) => Promise<void>;
   gainXp: (xp: number) => Promise<void>;
   /** Mastery lesson passed: the (done) step turns gold. */
@@ -247,8 +250,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setProfile(null); setEnrollments([]); setTutors([]); setSheet(null); setLessonId(null); setWrappedYear(null);
       location.hash = "learn";
     },
-    createProfile: async (p, iso) => {
-      const id = await db.createProfile(p, iso, firstLevel(iso));
+    createProfile: async (p, iso, goal) => {
+      const id = await db.createProfile(p, iso, firstLevel(iso), goal);
       await login((await db.getProfile(id))!);
       location.hash = ai ? "learn" : "settings";
     },
@@ -257,12 +260,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await db.updateProfile(profile.id, patch);
       setProfile((await db.getProfile(profile.id))!);
     },
-    switchCourse: async (iso) => {
+    switchCourse: async (iso, goal) => {
       if (!profile) return;
-      const id = await db.enroll(profile.id, iso, firstLevel(iso));
+      const id = await db.enroll(profile.id, iso, firstLevel(iso), goal);
       setEnrollments(await db.listEnrollments(profile.id));
       setViewLevel(null);
       setProfile((p) => p && { ...p, active_enrollment_id: id });
+    },
+    updateEnrollmentGoal: async (goal) => {
+      if (!enrollment || !profile) return;
+      await db.setEnrollmentGoal(enrollment.id, goal);
+      setEnrollments(await db.listEnrollments(profile.id));
     },
     completeStep: async (stepId, xp) => {
       if (!enrollment) return;

@@ -22,6 +22,7 @@ import { mergedTutorOrigin, newTutorId, parseTutorAny, parseTutorOrigin, type Cu
 import { prepareTutorAssets } from "./tutorArt";
 import { addCharacterXp as addCharacterXpDb, listRelationships as listRelationshipsDb, markMomentsSeen as markMomentsSeenDb, relationshipFor as relationshipForDb, type AwardedXp, type CharacterRelationship } from "./relationshipStore";
 import { cleanEntry, cleanNote, isDayKey } from "./notes";
+import type { LearningGoal } from "./learningGoal";
 export { NEW_STATS, type Stats };
 
 type Row = Record<string, any>;
@@ -123,7 +124,7 @@ export type Profile = {
   id: number; name: string; color: string; pin_hash: string | null; ui_lang: string; theme: ThemePref;
   native_lang: string; active_enrollment_id: number | null; stats: Stats; created_at: string;
 };
-export type Enrollment = { id: number; profile_id: number; course_iso: string; level: Cefr; xp: number };
+export type Enrollment = { id: number; profile_id: number; course_iso: string; level: Cefr; xp: number; goal: LearningGoal };
 
 const toProfile = (r: Row): Profile => ({ ...(r as Profile), stats: { ...NEW_STATS, ...JSON.parse(r.stats) } });
 
@@ -148,13 +149,13 @@ export async function getProfile(id: number) {
 }
 
 export type NewProfile = Pick<Profile, "name" | "color" | "ui_lang" | "theme" | "native_lang"> & { pin: string | null };
-export async function createProfile(p: NewProfile, courseIso: string, level: Cefr) {
+export async function createProfile(p: NewProfile, courseIso: string, level: Cefr, goal: LearningGoal = "general") {
   const d = await db();
   const { lastInsertId: id } = await d.execute(
     "INSERT INTO profiles(name, color, pin_hash, ui_lang, theme, native_lang, stats) VALUES ($1, $2, $3, $4, $5, $6, $7)",
     [p.name, p.color, p.pin ? await hashPin(p.pin) : null, p.ui_lang, p.theme, p.native_lang, JSON.stringify(NEW_STATS)],
   );
-  await enroll(id!, courseIso, level);
+  await enroll(id!, courseIso, level, goal);
   return id!;
 }
 
@@ -183,15 +184,19 @@ export async function deleteProfile(id: number) {
 // ---- Enrollments (profile × course) ----
 
 export async function listEnrollments(profileId: number) {
-  return (await db()).select<Enrollment>("SELECT id, profile_id, course_iso, level, xp FROM enrollments WHERE profile_id = $1 ORDER BY id", [profileId]);
+  return (await db()).select<Enrollment>("SELECT id, profile_id, course_iso, level, xp, goal FROM enrollments WHERE profile_id = $1 ORDER BY id", [profileId]);
 }
 /** Enrolls (or reuses the existing enrollment) and makes it the profile's active course. */
-export async function enroll(profileId: number, courseIso: string, level: Cefr) {
+export async function enroll(profileId: number, courseIso: string, level: Cefr, goal: LearningGoal = "general") {
   const d = await db();
-  await d.execute("INSERT INTO enrollments(profile_id, course_iso, level) VALUES ($1, $2, $3) ON CONFLICT(profile_id, course_iso) DO NOTHING", [profileId, courseIso, level]);
+  await d.execute("INSERT INTO enrollments(profile_id, course_iso, level, goal) VALUES ($1, $2, $3, $4) ON CONFLICT(profile_id, course_iso) DO NOTHING", [profileId, courseIso, level, goal]);
   const [{ id }] = await d.select<{ id: number }>("SELECT id FROM enrollments WHERE profile_id = $1 AND course_iso = $2", [profileId, courseIso]);
   await updateProfile(profileId, { active_enrollment_id: id });
   return id;
+}
+/** Changes the learning goal of one enrollment (#283); scoring reads it on the next sentence. */
+export async function setEnrollmentGoal(id: number, goal: LearningGoal) {
+  await (await db()).execute("UPDATE enrollments SET goal = $1 WHERE id = $2", [goal, id]);
 }
 export async function addXp(enrollmentId: number, xp: number) {
   await (await db()).execute("UPDATE enrollments SET xp = xp + $1 WHERE id = $2", [xp, enrollmentId]);

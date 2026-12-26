@@ -932,6 +932,19 @@
     "deleted": "Profil {{name}} bol vymazaný",
     "deleteFailed": "Profil sa nepodarilo vymazať"
   },
+  "learningGoal": {
+    "title": "Cieľ učenia",
+    "desc": "Prečo sa učíš tento jazyk. Určuje, ako prísne sa opravujú tvoje vety.",
+    "unset": "Zatiaľ nevybrané — vyber cieľ, aby opravy sedeli tvojmu učeniu.",
+    "everyday": "Každodenné",
+    "everydayDesc": "Každodenný rozhovor: najprv porozumieť. Malé chyby, ktoré nemenia zmysel, sa neopravujú.",
+    "travel": "Cestovanie",
+    "travelDesc": "Najviac záleží na praktických frázach a slušnosti. Gramatické chyby sa tolerujú.",
+    "work": "Práca",
+    "workDesc": "Profesionálny štýl a jasné formulácie. Neformálne výrazy sa opravujú prísne.",
+    "exam": "Skúška",
+    "examDesc": "Každá chyba sa počíta. Gramatika, pravopis a presnosť sa opravujú prísne."
+  },
   "ai": {
     "guide": {
       "good": "Meranie ukázalo, že model je vhodný na živé lekcie.",

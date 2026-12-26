@@ -1,9 +1,10 @@
 // Local multi-profile (DECISIONS E4–E5). Not in the design: built from its cards, avatars and sheet.
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../icons";
 import { useApp } from "../store";
 import { languages } from "../i18n";
+import { LEARNING_GOALS, type LearningGoal } from "../learningGoal";
 import * as db from "../db";
 import { log } from "../devlog";
 import type { Profile } from "../db";
@@ -32,6 +33,27 @@ export function CourseFlag({ c }: { c: Course }) {
   return <span aria-hidden="true">{c.flag ?? c.iso.toUpperCase()}</span>;
 }
 
+/** Why the learner studies a course (#283); `value` may be "general" (legacy default), which selects no option. */
+export function LearningGoalPicker({ value, onChange }: { value: LearningGoal | null; onChange: (g: LearningGoal) => void }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const set = LEARNING_GOALS.find((g) => g === value);
+  return (
+    <div className="od-field">
+      <b id={`${id}-label`}>{t("learningGoal.title")}</b>
+      <span className="muted small">{t("learningGoal.desc")}</span>
+      <div className="seg" role="radiogroup" aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`}>
+        {LEARNING_GOALS.map((g) => (
+          <button type="button" key={g} role="radio" aria-checked={value === g} className={`btn ${value === g ? "btn-blue" : "btn-ghost"}`} onClick={() => onChange(g)}>
+            {t(`learningGoal.${g}`)}
+          </button>
+        ))}
+      </div>
+      <span id={`${id}-hint`} className="muted small">{set ? t(`learningGoal.${set}Desc`) : t("learningGoal.unset")}</span>
+    </div>
+  );
+}
+
 /** Create (no `initial`) or edit the signed-in profile. */
 export function ProfileForm({ initial, onDone }: { initial?: Profile; onDone?: () => void }) {
   const { t, i18n } = useTranslation();
@@ -41,6 +63,7 @@ export function ProfileForm({ initial, onDone }: { initial?: Profile; onDone?: (
   const [color, setColor] = useState(initial?.color ?? COLORS[0]);
   const [native, setNative] = useState(initial?.native_lang ?? (NATIVE.includes(i18n.language) ? i18n.language : "en"));
   const [courseIso, setCourseIso] = useState(courses.find((c) => c.iso !== native)?.iso ?? courses[0]?.iso ?? "");
+  const [goal, setGoal] = useState<LearningGoal>("everyday");
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const valid = name.trim().length > 0 && /^(\d{4})?$/.test(pin) && (initial || courseIso);
@@ -54,7 +77,7 @@ export function ProfileForm({ initial, onDone }: { initial?: Profile; onDone?: (
         await updateProfile({ name: name.trim(), color, ...(pin ? { pin } : {}) });
         toast(t("profiles.saved"));
       } else {
-        await createProfile({ name: name.trim(), color, native_lang: native, ui_lang: i18n.language, theme, pin: pin || null }, courseIso);
+        await createProfile({ name: name.trim(), color, native_lang: native, ui_lang: i18n.language, theme, pin: pin || null }, courseIso, goal);
       }
       onDone?.();
     } finally { setBusy(false); }
@@ -113,6 +136,7 @@ export function ProfileForm({ initial, onDone }: { initial?: Profile; onDone?: (
           ) : <span className="small" style={{ color: "var(--red)" }}>{t("profiles.noCourses")}</span>}
         </div>
       )}
+      {!initial && <LearningGoalPicker value={goal} onChange={setGoal} />}
       <label className="od-field"><b>{t(initial?.pin_hash ? "profiles.pinChange" : "profiles.pin")}</b><span className="muted small">{t("profiles.pinDesc")}</span>
         <input className="input" type="password" inputMode="numeric" autoComplete="off" maxLength={4} value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="••••" style={{ maxWidth: 140, letterSpacing: 6 }} />
@@ -293,10 +317,23 @@ export function CourseSheet() {
   const { t, i18n } = useTranslation();
   const { courses, enrollments, enrollment, switchCourse, closeSheet, toast } = useApp();
   const langName = useLangName();
+  // A new course asks for its goal first (#283); re-picking an enrolled one keeps its goal.
+  const [pending, setPending] = useState<string | null>(null);
+  const [goal, setGoal] = useState<LearningGoal>("everyday");
+  // Every new-course card starts from the default goal; switching cards or closing resets it (#283).
+  const toggle = (iso: string) => {
+    setPending(pending === iso ? null : iso);
+    setGoal("everyday");
+  };
   const pick = async (c: Course) => {
     await switchCourse(c.iso);
     closeSheet();
     toast(t("profiles.switched", { course: langName(c.iso) }));
+  };
+  const add = async (iso: string) => {
+    await switchCourse(iso, goal);
+    closeSheet();
+    toast(t("profiles.switched", { course: langName(iso) }));
   };
   // My courses: most XP first. Add a language: A–Z by the name shown in the interface language.
   const enrolled = enrollments.map((e) => ({ e, c: courses.find((c) => c.iso === e.course_iso) })).filter((x) => x.c)
@@ -323,18 +360,29 @@ export function CourseSheet() {
     <h3>{t("profiles.addCourse")}</h3>
     {others.length ? <div className="course-grid">
       {others.map((c) => (
-        <div key={c.iso} className="course-cell">
-        <button className="card course-card" onClick={() => pick(c)}>
-          <CourseArt iso={c.iso} flag={c.flag} />
-          <span className="course-card-body">
-            <b>{langName(c.iso)}</b>
-            <span className="muted small">{c.native_name} · {levelRange(c)}</span>
-            <CourseBadges c={c} accuracy={false} />
-            <span className="btn btn-ghost course-card-cta">{t("profiles.start")}</span>
-          </span>
-        </button>
-        <CourseModelsInfo c={c} />
-        </div>
+        <Fragment key={c.iso}>
+          <div className="course-cell">
+            <button className="card course-card" onClick={() => toggle(c.iso)} aria-expanded={pending === c.iso} aria-controls={pending === c.iso ? `add-goal-${c.iso}` : undefined}>
+              <CourseArt iso={c.iso} flag={c.flag} />
+              <span className="course-card-body">
+                <b>{langName(c.iso)}</b>
+                <span className="muted small">{c.native_name} · {levelRange(c)}</span>
+                <CourseBadges c={c} accuracy={false} />
+                <span className="btn btn-ghost course-card-cta">{t("profiles.start")}</span>
+              </span>
+            </button>
+            <CourseModelsInfo c={c} />
+          </div>
+          {pending === c.iso && (
+            <div id={`add-goal-${c.iso}`} className="card od-stack" style={{ ...gap("var(--s-4)"), gridColumn: "1 / -1" }}>
+              <LearningGoalPicker value={goal} onChange={setGoal} />
+              <div className="od-row" style={gap("var(--s-3)")}>
+                <button type="button" className="btn btn-ghost od-fill" onClick={() => setPending(null)}>{t("sheet.cancel")}</button>
+                <button type="button" className="btn btn-primary od-fill" onClick={() => add(c.iso)}>{t("profiles.start")}</button>
+              </div>
+            </div>
+          )}
+        </Fragment>
       ))}
     </div> : <p className="muted small">{t("profiles.noMoreCourses")}</p>}
     <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>

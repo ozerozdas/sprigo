@@ -1,6 +1,7 @@
 // Piper runs here for the same reason as Kokoro (src/kokoro.worker.ts): onnx inference would block the UI thread.
 // Same messages as the Kokoro worker, plus the voice id in "load"; one sentence per chunk.
 import { TtsSession } from "@mintplex-labs/piper-tts-web";
+import { ensurePiperModel } from "./piperCache";
 
 const post = (m: unknown, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer);
 // Shipped with the app instead of the library's CDN defaults (~29 MB a cold start, #74). Only the voice model is downloaded.
@@ -13,13 +14,33 @@ const wasmPaths = {
 const sessions = new Map<string, Promise<TtsSession>>();
 let current = 0;
 
+async function storageEstimate() {
+  try { return await navigator.storage?.estimate?.(); }
+  catch { return undefined; }
+}
+
 function load(voice: string) {
   let s = sessions.get(voice);
   if (!s) {
-    // The library keeps one session and would only swap the voice id, not the model: start a fresh one per voice.
-    (TtsSession as unknown as { _instance: unknown })._instance = null;
     const progress = (p: { loaded: number; total: number }) => { if (p.total) post({ type: "progress", voice, p: p.loaded / p.total }); };
-    s = TtsSession.create({ voiceId: voice as never, progress, wasmPaths: wasmPaths as never });
+    s = (async () => {
+      try {
+        await ensurePiperModel(voice, { onProgress: (p) => post({ type: "progress", voice, p }) });
+      } catch (e) {
+        // Caching is best effort: the library can still fetch for this session, and TTS keeps working.
+        const err = e as Error & { diagnostics?: Record<string, unknown> };
+        const estimate = await storageEstimate();
+        post({
+          type: "warn",
+          voice,
+          message: `Piper model cache failed: ${String(err?.message ?? e)}`,
+          data: { ...(err?.diagnostics ?? {}), ...(estimate ? { estimate } : {}) },
+        });
+      }
+      // The library keeps one session and would only swap the voice id, not the model: start a fresh one per voice.
+      (TtsSession as unknown as { _instance: unknown })._instance = null;
+      return TtsSession.create({ voiceId: voice as never, progress, wasmPaths: wasmPaths as never });
+    })();
     s.catch(() => sessions.delete(voice));
     sessions.set(voice, s);
   }

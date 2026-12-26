@@ -62,7 +62,7 @@ export const REGISTRY: Partial<Record<string, Def>> = {
     toItem: (g) => ({ kind: "bank", prompt: g.prompt, answer: g.answer_words, bank: shuffle([...g.answer_words, ...g.distractor_words]) }),
   },
   translate: {
-    guide: "The learner types a translation of `source_sentence` (native → target or target → native). `answer` is the best translation; `accepted_answers` lists other correct variants (may be empty).",
+    guide: "The learner types a translation of `source_sentence` (native → target or target → native). `answer` is the best translation; `accepted_answers` lists other correct variants (may be empty). If the source does not mark a distinction the target language forces (e.g. a pronoun's gender or number, Persian او or Turkish o, or formal vs informal you), every valid reading is correct: list each in `accepted_answers`, or make the source unambiguous.",
     schema: z.object({ prompt: s, source_sentence: s, answer: s, accepted_answers: z.array(s) }),
     toItem: (g) => ({ kind: "input", prompt: g.prompt, context: g.source_sentence, listen: "", answer: g.answer, accepted: g.accepted_answers }),
   },
@@ -74,7 +74,12 @@ export const REGISTRY: Partial<Record<string, Def>> = {
   match: {
     guide: "4–5 pairs of a target-language word and its native-language translation, all from this step.",
     schema: z.object({ pairs: z.array(z.object({ target: s, native: s })).min(3).max(5) }),
-    toItem: (g) => ({ kind: "match", pairs: g.pairs.map((p: any) => [p.target, p.native]) }),
+    toItem: (g, lang) => {
+      const pairs: [string, string][] = g.pairs.map((p: any) => [p.target, p.native]);
+      const t = pairs.map(([x]) => normalize(x, lang)), n = pairs.map(([, y]) => normalize(y, lang));
+      if (new Set(t).size !== t.length || new Set(n).size !== n.length) return null;
+      return { kind: "match", pairs };
+    },
   },
   // speak / story / roleplay / video_call: not generated in v1 (DECISIONS D2, E1) — skipped.
 };
@@ -196,6 +201,7 @@ export function checkPrompt(c: Reviewed, items: Item[], text = "") {
     "- a translation, pair or grammar note is wrong;",
     `- an instruction is not in ${native}, or the exercise makes no sense.`,
     "Wrong options and wrong tiles are meant to be wrong: never count an exercise as wrong only because a wrong option is wrong.",
+    "A translate item may legitimately list several correct readings in its answers (e.g. he/she for an unmarked pronoun): they are all right, and that alone is not \"another option also fits\".",
     "An exercise that is correct is ok, even if you would word it differently.",
     "",
     ...items.map((it, i) => `${i + 1}. ${describeItem(it)}`),
@@ -342,6 +348,20 @@ export function madnessItems(words: PracticeWord[], boards = 20): Item[] {
     kind: "match" as const, // ponytail: sort-shuffle, bias is fine for a game
     pairs: [...words].sort(() => Math.random() - 0.5).slice(0, MADNESS_MIN_WORDS).map((w): [string, string] => [w.word, w.translation]),
   }));
+}
+
+/** Match board state by index: left indices done, rendered right positions done, picked left index, and last wrong click. */
+export type MatchState = { doneL: number[]; doneR: number[]; left: number | null; wrongL: number | null; wrongR: number | null; misses: number };
+export const MATCH_START: Readonly<MatchState> = Object.freeze<MatchState>({ doneL: [], doneR: [], left: null, wrongL: null, wrongR: null, misses: 0 });
+
+/** One click on a match board: `right` maps each rendered right position to its pair index. A right click is
+ *  correct when its text equals the picked left pair's native text, so repeated translations both stay matchable. */
+export function pickMatch(state: MatchState, pairs: [string, string][], right: number[], side: "l" | "r", index: number): MatchState {
+  if (side === "l") return state.doneL.includes(index) ? state : { ...state, left: index, wrongL: null, wrongR: null };
+  if (state.doneR.includes(index) || state.left === null) return state;
+  if (pairs[right[index]][1] === pairs[state.left][1])
+    return { ...state, doneL: [...state.doneL, state.left], doneR: [...state.doneR, index], left: null, wrongL: null, wrongR: null };
+  return { ...state, left: null, wrongL: state.left, wrongR: index, misses: state.misses + 1 };
 }
 
 /** Weakest words first: hear the word, pick it among 3 other known words (from `pool`, by default the same words). */
