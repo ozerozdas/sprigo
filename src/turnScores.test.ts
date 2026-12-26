@@ -18,19 +18,28 @@ async function seeded() {
 }
 const row = (over: Partial<NewTurnScore> = {}): NewTurnScore => ({
   profileId: 1, enrollmentId: 10, source: "chat", talkId: "talk:1", turnIndex: 0, character: "Mia",
-  text: "hola", score: { grammar: 90, vocab: 90, fluency: 90, corrected: "", note: "" }, ...over,
+  text: "hola", score: { grammar: 90, vocab: 90, fluency: 90, corrected: "", note: "" }, goal: null, ...over,
 });
 
 test("a saved score is stored whole and read back", async () => {
   const db = await seeded();
   const score = { grammar: 60, vocab: 85, fluency: 70, corrected: "Yo soy Ana.", note: "Ser, not es." };
-  const id = await saveTurnScore(db, row({ text: "Yo es Ana", score }));
+  const id = await saveTurnScore(db, row({ text: "Yo es Ana", score, goal: "travel" }));
   const [r] = await listTalkScores(db, "talk:1");
   assert.equal(r.id, id);
   assert.deepEqual(
-    { profile: r.profile_id, enrollment: r.enrollment_id, source: r.source, talk: r.talk_id, turn: r.turn_index, character: r.character, text: r.text, corrected: r.corrected, note: r.note, grammar: r.grammar, vocab: r.vocab, fluency: r.fluency },
-    { profile: 1, enrollment: 10, source: "chat", talk: "talk:1", turn: 0, character: "Mia", text: "Yo es Ana", corrected: "Yo soy Ana.", note: "Ser, not es.", grammar: 60, vocab: 85, fluency: 70 });
+    { profile: r.profile_id, enrollment: r.enrollment_id, source: r.source, talk: r.talk_id, turn: r.turn_index, character: r.character, text: r.text, corrected: r.corrected, note: r.note, grammar: r.grammar, vocab: r.vocab, fluency: r.fluency, goal: r.goal },
+    { profile: 1, enrollment: 10, source: "chat", talk: "talk:1", turn: 0, character: "Mia", text: "Yo es Ana", corrected: "Yo soy Ana.", note: "Ser, not es.", grammar: 60, vocab: 85, fluency: 70, goal: "travel" });
   assert.match(r.created_at, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
+});
+
+test("a score saved without a goal reads back as NULL, like the legacy rows", async () => {
+  const db = await seeded();
+  await saveTurnScore(db, row({ goal: null }));
+  assert.equal((await listTalkScores(db, "talk:1"))[0].goal, null);
+  await db.execute(`INSERT INTO turn_scores(id, profile_id, enrollment_id, source, talk_id, turn_index, text, corrected, note, grammar, vocab, fluency)
+VALUES ('legacy', 1, 10, 'chat', 'talk:old', 0, 'hola', '', '', 90, 90, 90)`);
+  assert.equal((await listTalkScores(db, "talk:old"))[0].goal, null);
 });
 
 test("a profile's history is newest first, honours the limit, and stays within one enrollment", async () => {

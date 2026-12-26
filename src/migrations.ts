@@ -217,4 +217,11 @@ ALTER TABLE memories ADD COLUMN character_id TEXT`,
 ALTER TABLE tutors ADD COLUMN art TEXT;
 ALTER TABLE tutors ADD COLUMN origin TEXT`,
   },
+  {
+    v: 17, // #283: learning goal per enrollment (src/learningGoal.ts). Existing enrollments get the neutral default 'general',
+    // which keeps today's scoring prompt. turn_scores records the goal a sentence was scored under; older rows stay NULL.
+    sql: `
+ALTER TABLE enrollments ADD COLUMN goal TEXT NOT NULL DEFAULT 'general';
+ALTER TABLE turn_scores ADD COLUMN goal TEXT`,
+  },
 ];

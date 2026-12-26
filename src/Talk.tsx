@@ -409,7 +409,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
       if (!live.current.scoreOn || live.current.profileId !== profileId) return; // withdrawn or another profile: drop it
       setScores((m) => ({ ...m, [i]: x }));
       dev.current.event("score", { index: i, ...x }); // the line's text is already in its `turn`
-      void db.saveTurnScore({ profileId, enrollmentId, source: rehearse ? "rehearsal" : "chat", talkId, turnIndex: i, character: name, text, score: x }).catch(() => {});
+      void db.saveTurnScore({ profileId, enrollmentId, source: rehearse ? "rehearsal" : "chat", talkId, turnIndex: i, character: name, text, score: x, goal: enrollment.goal }).catch(() => {});
     });
   };
   const mine = msgs.filter((m) => m.from === "me").length;

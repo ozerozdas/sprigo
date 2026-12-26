@@ -312,6 +312,33 @@ INSERT INTO tutors(id, profile_id, data, source) VALUES ('custom:1', 1, '{"name"
   assert.deepEqual(await db.select("SELECT art, origin FROM tutors"), [{ art: "<svg viewBox=\"0 0 200 200\"></svg>", origin: JSON.stringify({ kind: "url", url: "https://example.com/t.json", version: "1.0.0", customized: false }) }]);
 });
 
+test("v17: enrollments gain a goal defaulting to general and turn_scores keep the goal they were scored under", async () => {
+  const db = fresh();
+  await runMigrations(db, MIGRATIONS.filter((m) => m.v < 17));
+  await db.execute(`
+INSERT INTO profiles(id, name, color, ui_lang, native_lang, stats) VALUES (1, 'a', 'green', 'en', 'en', '{}');
+INSERT INTO enrollments(id, profile_id, course_iso, level, xp) VALUES (10, 1, 'es', 'A1', 40);
+INSERT INTO turn_scores(id, profile_id, enrollment_id, source, talk_id, turn_index, text, corrected, note, grammar, vocab, fluency)
+VALUES ('s1', 1, 10, 'chat', 'talk:1', 0, 'Hola', '', '', 90, 90, 90)`);
+  const before = (await db.select<{ name: string }>("PRAGMA table_info(enrollments)")).map((c) => c.name);
+  assert.equal(before.includes("goal"), false, "v16 has no goal column");
+
+  await runMigrations(db, MIGRATIONS);
+  const eCols = await db.select<{ name: string; notnull: number; dflt_value: string | null }>("PRAGMA table_info(enrollments)");
+  const goal = eCols.find((c) => c.name === "goal");
+  assert.equal(goal?.notnull, 1, "enrollments.goal is NOT NULL");
+  assert.equal(goal?.dflt_value, "'general'");
+  const tCols = await db.select<{ name: string; notnull: number }>("PRAGMA table_info(turn_scores)");
+  assert.equal(tCols.find((c) => c.name === "goal")?.notnull, 0, "turn_scores.goal is nullable");
+
+  assert.deepEqual(await db.select("SELECT id, level, xp, goal FROM enrollments"), [{ id: 10, level: "A1", xp: 40, goal: "general" }]);
+  assert.deepEqual(await db.select("SELECT id, goal FROM turn_scores"), [{ id: "s1", goal: null }], "a legacy score keeps no goal");
+
+  await db.execute("UPDATE enrollments SET goal = 'travel' WHERE id = 10");
+  assert.deepEqual(await db.select("SELECT goal FROM enrollments"), [{ goal: "travel" }]);
+  await assert.rejects(db.execute("UPDATE enrollments SET goal = NULL WHERE id = 10"), "a goal is always set");
+});
+
 test("v11: a v10 database with no orphans comes through untouched", async () => {
   const db = fresh();
   await runMigrations(db, MIGRATIONS.filter((m) => m.v < 11));

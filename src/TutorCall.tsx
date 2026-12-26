@@ -138,7 +138,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
       if (!live.current.scoreOn || live.current.profileId !== profileId) return; // withdrawn or another profile: drop it
       setScores((m) => ({ ...m, [i]: x }));
       talk.current.event("score", { index: i, ...x }); // the line's text is already in its `turn`
-      void db.saveTurnScore({ profileId, enrollmentId, source: "tutor", talkId, turnIndex: i, character: ch.name, text, score: x }).catch(() => {});
+      void db.saveTurnScore({ profileId, enrollmentId, source: "tutor", talkId, turnIndex: i, character: ch.name, text, score: x, goal: enrollment.goal }).catch(() => {});
     });
   };
   /** Rate the learner lines whose reply just arrived: after tutorTurn, never awaited, so speech is not delayed. */
