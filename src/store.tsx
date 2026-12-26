@@ -64,6 +64,8 @@ type Ctx = {
   createProfile: (p: db.NewProfile, courseIso: string, goal?: LearningGoal) => Promise<void>;
   updateProfile: (patch: Parameters<typeof db.updateProfile>[1]) => Promise<void>;
   switchCourse: (iso: string, goal?: LearningGoal) => Promise<void>;
+  /** Changes the signed-in enrollment's learning goal (#283). */
+  updateEnrollmentGoal: (goal: LearningGoal) => Promise<void>;
   completeStep: (stepId: string | string[], xp: number) => Promise<void>;
   gainXp: (xp: number) => Promise<void>;
   /** Mastery lesson passed: the (done) step turns gold. */
@@ -264,6 +266,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setEnrollments(await db.listEnrollments(profile.id));
       setViewLevel(null);
       setProfile((p) => p && { ...p, active_enrollment_id: id });
+    },
+    updateEnrollmentGoal: async (goal) => {
+      if (!enrollment || !profile) return;
+      await db.setEnrollmentGoal(enrollment.id, goal);
+      setEnrollments(await db.listEnrollments(profile.id));
     },
     completeStep: async (stepId, xp) => {
       if (!enrollment) return;

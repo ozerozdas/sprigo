@@ -14,7 +14,7 @@ import { DEV_MODE, devModeOn, log, setDevMode } from "../devlog";
 import { DevLogsSheet } from "./DevLogs";
 import { monthOf, summarize, type UsageMonth, type UsageRow } from "../usage";
 import { setCompanion, tailscaleStatus, type TailscaleStatus } from "../companion";
-import { CourseFlag, CourseSheet, NATIVE, ProfileForm, useLangName } from "./Profiles";
+import { CourseFlag, CourseSheet, LearningGoalPicker, NATIVE, ProfileForm, useLangName } from "./Profiles";
 import { notifyAllowed } from "../notify";
 import { betaOn, findUpdate, UpdateSheet } from "../Update";
 import { DataRow } from "./DataSettings";
@@ -583,7 +583,7 @@ type Tab = "profile" | "prefs" | "ai" | "privacy";
 
 export function Settings() {
   const { t, i18n } = useTranslation();
-  const { theme, setTheme, course, enrollment, profile, updateProfile, openSheet, closeSheet, logout, ai, s, setS, toast } = useApp();
+  const { theme, setTheme, course, enrollment, profile, updateProfile, updateEnrollmentGoal, openSheet, closeSheet, logout, ai, s, setS, toast } = useApp();
   const langName = useLangName();
   const themes: ThemePref[] = ["system", "light", "dark"];
   const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -613,6 +613,7 @@ export function Settings() {
                 })}</span></span>
               <button className="btn btn-ghost" onClick={() => openSheet(<CourseSheet />)}>{t("settings.change")}</button>
             </div>
+            {enrollment && <LearningGoalPicker value={enrollment.goal} onChange={updateEnrollmentGoal} />}
             <div className="od-row" style={gap("var(--s-4)")}>
               <label className="od-field od-fill" htmlFor="native-lang"><b>{t("profiles.native")}</b><span className="muted small">{t("profiles.nativeDesc")}</span></label>
               <select id="native-lang" className="select" value={profile!.native_lang} onChange={(e) => updateProfile({ native_lang: e.target.value })}>
