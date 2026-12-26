@@ -25,6 +25,14 @@ test("lesson plan skips v1-unsupported types, applies default count, validates a
   assert.equal(toItems(acts, { a0: [{ prompt: "x", options: ["a", "b", "c"], answer_index: 3 }], a1: [] }, ["en", "tr"]).length, 0);
 });
 
+test("translate guide asks for every valid reading when the source leaves a distinction unmarked (#266)", () => {
+  const guide = REGISTRY.translate!.guide;
+  assert.match(guide, /gender or number/);
+  assert.match(guide, /Persian او or Turkish o/);
+  assert.match(guide, /formal vs informal you/);
+  assert.match(guide, /every valid reading is correct: list each in `accepted_answers`, or make the source unambiguous/);
+});
+
 test("an item with a letter from an alphabet neither language uses is dropped", () => {
   const acts = plannedActivities([{ type: "translate", count: 3 }]);
   const item = (answer: string, prompt = "Translate") => ({ prompt, source_sentence: "In ten minutes.", answer, accepted_answers: [] });
@@ -51,6 +59,14 @@ test("the second look checks every exercise with its answer, and solves choice q
   assert.match(solve, /\nQuestion 2: Wybierz: Köszönöm, ___ vagyok\.\n  1\) enél\n  2\) jól\n  3\) hogy$/);
   assert.doesNotMatch(solve, /correct\)|Question [13]/);
   assert.equal(solvePrompt(c, [items[0], items[2]]), "");
+});
+
+test("the second look keeps a translate item that lists several correct readings (#266)", () => {
+  const c = { course: { name: "English" }, level: "A1", native: "fa", step: { title: "Introduce Yourself" } } as Parameters<typeof checkPrompt>[0];
+  const item: Item = { kind: "input", prompt: "Translate", context: "او دوست من است.", listen: "", answer: "He is my friend.", accepted: ["She is my friend."] };
+  const check = checkPrompt(c, [item]);
+  assert.match(check, /\n1\. Translate او دوست من است\. Answer: He is my friend\. \/ She is my friend\.$/m);
+  assert.ok(check.includes("\nA translate item may legitimately list several correct readings in its answers (e.g. he/she for an unmarked pronoun): they are all right, and that alone is not \"another option also fits\".\n"));
 });
 
 test("an exercise is rejected when its check fails or its right options are not just its key", () => {

@@ -62,7 +62,7 @@ export const REGISTRY: Partial<Record<string, Def>> = {
     toItem: (g) => ({ kind: "bank", prompt: g.prompt, answer: g.answer_words, bank: shuffle([...g.answer_words, ...g.distractor_words]) }),
   },
   translate: {
-    guide: "The learner types a translation of `source_sentence` (native → target or target → native). `answer` is the best translation; `accepted_answers` lists other correct variants (may be empty).",
+    guide: "The learner types a translation of `source_sentence` (native → target or target → native). `answer` is the best translation; `accepted_answers` lists other correct variants (may be empty). If the source does not mark a distinction the target language forces (e.g. a pronoun's gender or number, Persian او or Turkish o, or formal vs informal you), every valid reading is correct: list each in `accepted_answers`, or make the source unambiguous.",
     schema: z.object({ prompt: s, source_sentence: s, answer: s, accepted_answers: z.array(s) }),
     toItem: (g) => ({ kind: "input", prompt: g.prompt, context: g.source_sentence, listen: "", answer: g.answer, accepted: g.accepted_answers }),
   },
@@ -201,6 +201,7 @@ export function checkPrompt(c: Reviewed, items: Item[], text = "") {
     "- a translation, pair or grammar note is wrong;",
     `- an instruction is not in ${native}, or the exercise makes no sense.`,
     "Wrong options and wrong tiles are meant to be wrong: never count an exercise as wrong only because a wrong option is wrong.",
+    "A translate item may legitimately list several correct readings in its answers (e.g. he/she for an unmarked pronoun): they are all right, and that alone is not \"another option also fits\".",
     "An exercise that is correct is ok, even if you would word it differently.",
     "",
     ...items.map((it, i) => `${i + 1}. ${describeItem(it)}`),
