@@ -8,15 +8,14 @@ export const LEARNING_GOALS = ["everyday", "travel", "work", "exam"] as const sa
 /** Every stored goal value, "general" first; the gold eval schema validates `goal` against this list. */
 export const GOALS = ["general", ...LEARNING_GOALS] as const satisfies readonly LearningGoal[];
 
-export const isLearningGoal = (v: unknown): v is LearningGoal =>
-  v === "general" || (typeof v === "string" && (LEARNING_GOALS as readonly string[]).includes(v));
-
+// Each line works inside the base `corrected` contract in src/turnScore.ts: only real mistakes are fixed, the
+// correction keeps the same meaning, length and register and never rewrites a sentence that is acceptable as it is.
 const GOAL_LINES: Record<LearningGoal, string> = {
   general: "",
-  everyday: "The learner's goal is everyday conversation: intelligibility comes first. Leave errors that do not hurt meaning (small article, inflection or register slips) uncorrected; mention at most one gently in the note.",
-  travel: "The learner's goal is travel: practical phrases and being understood matter most. Correct what would block communication or sound impolite, and prefer useful set phrases and polite forms.",
-  work: "The learner's goal is work: expect a professional register, clear wording and formal address. Correct informal wording, slang and register slips strictly.",
-  exam: "The learner's goal is an exam: be strict about grammar, spelling and accuracy. Correct every error, however small.",
+  everyday: "The learner's goal is everyday conversation: intelligibility comes first. Treat small article or inflection slips that do not change the meaning as acceptable: leave them uncorrected and mention at most one gently in the note.",
+  travel: "The learner's goal is travel: practical phrases and being understood matter most. Correct only what would block communication or sound impolite; where the sentence is already acceptable, leave it unchanged, and when correcting prefer the natural, polite form of the same sentence.",
+  work: "The learner's goal is work: expect a professional register and clear wording. Treat informal wording, slang and register slips as mistakes worth fixing, with a minimal fix to the same sentence.",
+  exam: "The learner's goal is an exam: be strict about grammar, spelling and accuracy. Treat every error, however small, as a mistake worth fixing, with a minimal fix to the same sentence.",
 };
 
 /** The scoring instruction for a goal; "" for "general", which keeps the original scoring prompt unchanged. */

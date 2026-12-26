@@ -320,6 +320,11 @@ export function CourseSheet() {
   // A new course asks for its goal first (#283); re-picking an enrolled one keeps its goal.
   const [pending, setPending] = useState<string | null>(null);
   const [goal, setGoal] = useState<LearningGoal>("everyday");
+  // Every new-course card starts from the default goal; switching cards or closing resets it (#283).
+  const toggle = (iso: string) => {
+    setPending(pending === iso ? null : iso);
+    setGoal("everyday");
+  };
   const pick = async (c: Course) => {
     await switchCourse(c.iso);
     closeSheet();
@@ -357,7 +362,7 @@ export function CourseSheet() {
       {others.map((c) => (
         <Fragment key={c.iso}>
           <div className="course-cell">
-            <button className="card course-card" onClick={() => setPending(pending === c.iso ? null : c.iso)} aria-expanded={pending === c.iso} aria-controls={pending === c.iso ? `add-goal-${c.iso}` : undefined}>
+            <button className="card course-card" onClick={() => toggle(c.iso)} aria-expanded={pending === c.iso} aria-controls={pending === c.iso ? `add-goal-${c.iso}` : undefined}>
               <CourseArt iso={c.iso} flag={c.flag} />
               <span className="course-card-body">
                 <b>{langName(c.iso)}</b>

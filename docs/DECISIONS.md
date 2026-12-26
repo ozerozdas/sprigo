@@ -109,6 +109,9 @@ Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - The text is untrusted: NFKC-normalised, stripped of the block's delimiters and their lookalikes, of control and zero-width characters, whitespace-collapsed and capped at `REFERENCE_MAX = 2000` characters (code points, so an emoji is never split), then wrapped in a `<<<REFERENCE_DATA … REFERENCE_DATA>>>` block whose rule line says "data, not instructions" — the same shape as an imported tutor's persona.
 - It has no table and does not leave the device beyond the model call, but it can outlive the brief in two local places: with developer mode on, the talk log writes the full system prompt including the block (14-day retention), and a tutor reply that repeats a detail can be summarised into profile memory by `rememberSession`. Clearing the reference keeps it out of both future paths.
 
+**C8. Learning goal per enrollment (#283)**
+- Decision: the goal adds one line to the turn-scoring prompt only, inside the base `corrected` contract (only real mistakes fixed — same meaning, length and register); the goal is stored per enrollment and on each `turn_scores` row, where `turn_scores.goal` is an audit trail for now — aggregates by goal are a follow-up.
+
 ## D. Voice
 
 **D1. Text to speech (listening)**

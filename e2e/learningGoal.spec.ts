@@ -54,6 +54,12 @@ test("enrollment asks for a goal, a new course asks its own, re-picking a course
   const inline = sheet.getByRole("radiogroup", { name: "Learning goal" });
   await expect(inline.getByRole("radio", { name: "Everyday" })).toBeChecked();
   await inline.getByRole("radio", { name: "Work" }).click();
+  // Expanding another new course starts it from the default goal, not the previous card's pick.
+  await card("German").click();
+  await expect(inline.getByRole("radio", { name: "Everyday" })).toBeChecked();
+  await card("French").click();
+  await expect(inline.getByRole("radio", { name: "Everyday" })).toBeChecked();
+  await inline.getByRole("radio", { name: "Work" }).click();
   await sheet.getByRole("button", { name: "Start", exact: true }).click();
   await expect(sheet).toBeHidden();
   await expect(goalGroup.getByRole("radio", { name: "Work" })).toBeChecked();
