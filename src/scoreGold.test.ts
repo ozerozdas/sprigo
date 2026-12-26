@@ -35,12 +35,19 @@ for (const file of files) {
     }
   });
 
-  test(`${file}: no duplicate sentences, and every correction differs or repeats the text exactly`, () => {
+  test(`${file}: no duplicate sentences within a goal, and every correction differs or repeats the text exactly`, () => {
     const items = load(file);
-    assert.equal(new Set(items.map((i) => i.text)).size, items.length, "duplicate text");
+    assert.equal(new Set(items.map((i) => `${i.goal ?? ""}|${i.text}`)).size, items.length, "duplicate text");
     for (const i of items) {
       // A correct item repeats the sentence; an incorrect one must actually change something.
       if (!isCorrectItem(i)) assert.notEqual(i.text.trim(), i.corrected.trim(), i.text);
     }
+  });
+
+  test(`${file}: has per-goal pairs — the same sentence, a different goal, a different correction`, () => {
+    const items = load(file);
+    const paired = items.filter((a) => items.some((b) =>
+      b.text === a.text && a.goal && b.goal && a.goal !== b.goal && a.corrected.trim() !== b.corrected.trim()));
+    assert.ok(paired.length >= 2, `no per-goal pair found (${paired.length} paired items)`);
   });
 }

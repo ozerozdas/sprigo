@@ -900,6 +900,19 @@
       "modelsNote": "Verificações automáticas de regras em exercícios de amostra, não avaliação humana."
     }
   },
+  "learningGoal": {
+    "title": "Objetivo de aprendizagem",
+    "desc": "Para que estás a aprender esta língua. Muda o rigor com que as tuas frases são corrigidas.",
+    "unset": "Ainda sem escolha — escolhe um objetivo para que as correções se adaptem a ti.",
+    "everyday": "Dia a dia",
+    "everydayDesc": "Conversa do dia a dia: ser compreendido primeiro. Pequenos lapsos que não mudam o sentido ficam por corrigir.",
+    "travel": "Viagem",
+    "travelDesc": "Frases práticas e cortesia contam mais. Os erros de gramática são tolerados.",
+    "work": "Trabalho",
+    "workDesc": "Registo profissional e linguagem clara. As expressões informais são corrigidas com rigor.",
+    "exam": "Exame",
+    "examDesc": "Todos os erros contam. A gramática, a ortografia e a precisão são corrigidas com rigor."
+  },
   "ai": {
     "title": "Fornecedor de IA",
     "provider": "Fornecedor",

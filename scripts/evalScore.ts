@@ -92,9 +92,9 @@ for (const model of targets) {
   let done = 0, failures = 0, firstError = "";
   const total = itemCount * REPEATS;
   for (const set of sets) {
-    const system = scoreSystem(set.target, NATIVE);
     for (const item of set.items) {
-      const prompt = scorePrompt({ text: item.text, target: set.target, native: NATIVE, level: item.level });
+      const system = scoreSystem(set.target, NATIVE, item.goal);
+      const prompt = scorePrompt({ text: item.text, target: set.target, native: NATIVE, level: item.level, goal: item.goal });
       for (let k = 0; k < REPEATS; k++) {
         const a = await ask(model, system, prompt, item.text);
         rows.push({ item, score: a.score, ms: a.ms });

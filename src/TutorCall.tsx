@@ -134,12 +134,12 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     scored.current.add(i);
     // The learner can turn scores off in Settings mid-call: check again just before the call and when it lands.
     if (!live.current.scoreOn || live.current.profileId !== profileId) return;
-    void scoreTurn({ text, target: courseName(course), native: profile.native_lang, level: enrollment.level, before }).then((x) => {
+    void scoreTurn({ text, target: courseName(course), native: profile.native_lang, level: enrollment.level, before, goal: enrollment.goal }).then((x) => {
       if (!x) return; // a failed score only leaves the line unrated
       if (!live.current.scoreOn || live.current.profileId !== profileId) return; // withdrawn or another profile: drop it
       setScores((m) => ({ ...m, [i]: x }));
       talk.current.event("score", { index: i, ...x }); // the line's text is already in its `turn`
-      void db.saveTurnScore({ profileId, enrollmentId, source: "tutor", talkId, turnIndex: i, character: ch.name, text, score: x }).catch(() => {});
+      void db.saveTurnScore({ profileId, enrollmentId, source: "tutor", talkId, turnIndex: i, character: ch.name, text, score: x, goal: enrollment.goal }).catch(() => {});
     });
   };
   /** Rate the learner lines whose reply just arrived: after tutorTurn, never awaited, so speech is not delayed. */

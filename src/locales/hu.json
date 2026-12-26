@@ -868,6 +868,19 @@
       "modelsNote": "Automatikus szabályellenőrzés mintafeladatokon, nem emberi értékelés."
     }
   },
+  "learningGoal": {
+    "title": "Tanulási cél",
+    "desc": "Miért tanulod ezt a nyelvet. Ez szabja meg, mennyire szigorúan javítjuk a mondataidat.",
+    "unset": "Még nincs kiválasztva — válassz célt, hogy a javítások a tanulási célodhoz illjenek.",
+    "everyday": "Hétköznapi",
+    "everydayDesc": "Hétköznapi beszélgetés: elsősorban értsenek meg. A jelentést nem zavaró apró hibák maradnak.",
+    "travel": "Utazás",
+    "travelDesc": "A gyakorlati fordulatok és az udvariasság a legfontosabb. A nyelvtani hibákat elnézzük.",
+    "work": "Munka",
+    "workDesc": "Szakmai stílus és világos megfogalmazás. A kötetlen beszédet szigorúan javítjuk.",
+    "exam": "Vizsga",
+    "examDesc": "Minden hiba számít. A nyelvtant, a helyesírást és a pontosságot szigorúan javítjuk."
+  },
   "ai": {
     "title": "MI-szolgáltató",
     "provider": "Szolgáltató",

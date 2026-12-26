@@ -2,6 +2,7 @@
 // is, how stable the repeats are, whether nicer sentences score higher, and whether a model's numbers can be trusted
 // or the UI should fall back to labels. Pure, tested by src/scoreMetrics.test.ts; the runner is scripts/evalScore.ts.
 import { z } from "zod";
+import { GOALS } from "./learningGoal.ts";
 import type { TurnScore } from "./turnScore.ts";
 
 export const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
@@ -30,6 +31,7 @@ export const VERDICT = { parse: 0.9, bands: 0.6, stability: 15, monotonicity: 0.
 
 export const goldItemSchema = z.object({
   level: z.enum(LEVELS),
+  goal: z.enum(GOALS).optional(), // #283: the learning goal the expected correction is written for; omitted = general
   text: z.string().min(1),
   corrected: z.string().min(1),
   bands: z.object({ grammar: z.enum(BANDS), vocab: z.enum(BANDS), fluency: z.enum(BANDS) }),
@@ -56,8 +58,9 @@ export type EvalMetrics = {
 
 export const bandOf = (score: number): Band => (score < BAND_RANGES.low.max + 1 ? "low" : score < BAND_RANGES.mid.max + 1 ? "mid" : "high");
 
-/** Stable key for grouping one sentence's repeats (the same text can appear in two languages). */
-export const itemKey = (i: Pick<GoldItem, "level" | "text">) => `${i.level}|${i.text}`;
+/** Stable key for grouping one sentence's repeats (the same text can appear in two languages or under two goals). */
+export const itemKey = (i: Pick<GoldItem, "level" | "text" | "goal">) =>
+  `${i.level}|${i.goal ? `${i.goal}|` : ""}${i.text}`;
 
 export const mean = (v: number[]): number | null => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
 
