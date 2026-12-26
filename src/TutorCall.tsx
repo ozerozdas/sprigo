@@ -20,7 +20,7 @@ import { callRecap, judge, learnerFacts, loadPractice, rememberSession, storyCue
 import { courseName } from "./activities";
 import { inlineName, remembersLearner } from "./tutors";
 import { warmUp } from "./ai";
-import { FILLER_MS, NOTES_MAX, currentUnit, filler, isNoise, mergeInput, partialSay, sentences, silenceDelay, spokenText, type TutorEvent, type TutorMsg, type TutorReply } from "./tutor";
+import { FILLER_MS, NOTES_MAX, currentUnit, filler, isNoise, mergeInput, partialSay, sentences, spokenText, typingSilenceDelay, type TutorEvent, type TutorMsg, type TutorReply } from "./tutor";
 import { recordSession, today, xpMult } from "./progress";
 import * as db from "./db";
 import { PracticePanel } from "./PracticePanel";
@@ -44,6 +44,7 @@ const RECAP_SPEECH_MS = 12_000; // and its speech, after that: two budgets, so a
 type Call = {
   hist: TutorMsg[]; notes: string; last: TutorReply | null; queue: TutorEvent[]; fixes: string[];
   nudges: number; // silence events since the learner last said something
+  draft: string; // what is typed in the chat box and not sent yet: a non-empty draft holds the silence timer (#279)
   fills: number; // fillers played, so each turn picks the next one
   running: boolean; over: boolean; opened: boolean; micOn: boolean; paused: boolean; failed: TutorEvent | null;
   cut: (() => void) | null; // stops the reply being spoken, when the learner talks over it (SPR-17)
@@ -73,7 +74,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const cue = useMemo(() => storyCue(profile?.id, who, ch), [profile?.id]); // #225: the next unlocked moment, read once per call
   const usual = useMemo(() => (profile ? db.speechBaseline(profile.id).catch(() => null) : Promise.resolve(null)), [profile?.id]);
 
-  const c = useRef<Call>({ hist: [], notes: "", last: null, queue: [], fixes: [], nudges: 0, fills: 0, running: false, over: false, opened: false, micOn: false, paused: false, failed: null, cut: null, lastSay: "", handsfree: false, echoes: [], muted: false, asks: [], spokeAt: 0, wrapping: false, speaking: false, micStarting: false, camStarting: false, pr: null, pending: null, pxp: 0, judging: false, speech: [], silences: 0, mood: { state: "neutral", turns: 0 } }).current;
+  const c = useRef<Call>({ hist: [], notes: "", last: null, queue: [], fixes: [], nudges: 0, draft: "", fills: 0, running: false, over: false, opened: false, micOn: false, paused: false, failed: null, cut: null, lastSay: "", handsfree: false, echoes: [], muted: false, asks: [], spokeAt: 0, wrapping: false, speaking: false, micStarting: false, camStarting: false, pr: null, pending: null, pxp: 0, judging: false, speech: [], silences: 0, mood: { state: "neutral", turns: 0 } }).current;
   const voiceGen = useRef(0); // which voice() call owns the mic: a cut line must not resume it during the next one
   const micOpen = useRef<Promise<boolean> | null>(null); // a mic start in flight: a second caller shares its result
   const autoEnd = useRef<ReturnType<typeof setTimeout>>(undefined); // the ten-minute hands-free timer (#32)
@@ -153,8 +154,9 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const clearSilence = () => clearTimeout(silence.current);
   const armSilence = () => {
     clearSilence();
-    const sec = c.micOn && !c.over && !c.failed && !c.paused ? silenceDelay(c.last, c.nudges) : null;
+    const sec = c.micOn && !c.over && !c.failed && !c.paused ? typingSilenceDelay(c.last, c.nudges, c.draft) : null;
     if (sec) silence.current = setTimeout(() => {
+      if (c.draft.trim()) return; // a draft arrived meanwhile: the timer is held, not fired (#279)
       c.nudges++; c.silences++;
       const stuck = !!c.pr && !!currentItem(c.pr) && !c.pr.last;
       fire(stuck ? { kind: "practice_stuck" } : { kind: "silence", seconds: sec });
@@ -314,6 +316,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
         case "drop": if (!c.running) armSilence(); return; // never a learner turn, and the call must not go quiet
       }
     }
+    if (kind === "user_said") { c.draft = ""; setText(""); } // a voice answer supersedes a typed draft: keep the timer in step (#279)
     const via = kind === "user_said" ? "voice" : "text";
     push({ from: "me", text, via });
     const i = c.hist.length - 1;
@@ -606,7 +609,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
       return { turn: +i, text: m?.text ?? "", score, corrected: !!m && m === latestMe && !!last?.correction.trim() };
     })
     .filter((x) => x.text);
-  const send = () => { if (text.trim()) { input("user_typed", text); setText(""); } };
+  const send = () => { if (text.trim()) { c.draft = ""; input("user_typed", text); setText(""); } };
   const prLabel = t(pr ? "tutor.practiceClose" : "tutor.practice");
   const capLabel = t(captions ? "tutor.transcriptOff" : "tutor.transcriptOn");
   const hfWhy = micBlock ?? (sttOk ? null : "tutor.micChecking"); // the hands-free toggle's reason, when it can't be used
@@ -667,7 +670,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
           </div>
           <form className="od-row" style={{ "--od-gap": "var(--s-3)" } as React.CSSProperties} onSubmit={(e) => { e.preventDefault(); send(); }}>
             <input className="input od-fill" lang={lang} dir={dirOf(lang) && "auto"} value={text} autoFocus aria-label={t("roleplay.message")} placeholder={t("tutor.placeholder")}
-              onChange={(e) => setText(e.target.value)} />
+              onChange={(e) => { setText(e.target.value); c.draft = e.target.value; if (!c.running) armSilence(); }} />
             <button className="btn btn-primary" type="submit" disabled={!text.trim()} aria-label={t("tutor.send")} data-tip={t("tutor.send")}><Icon name="send" /></button>
           </form>
         </section>}

@@ -134,6 +134,12 @@ export function silenceDelay(last: TutorReply | null, nudges: number): number | 
   return last.say.trim().endsWith("?") ? SILENCE_S : null;
 }
 
+/** Same as `silenceDelay`, but a non-empty chat draft means the learner is typing (#279): hold the timer altogether,
+ *  so no check-in fires while a reply is being written; an empty draft falls back to `silenceDelay`. */
+export function typingSilenceDelay(last: TutorReply | null, nudges: number, draft: string): number | null {
+  return draft.trim() ? null : silenceDelay(last, nudges);
+}
+
 /** Learner input queued while the tutor was busy, as one event; null when there is none. */
 export function mergeInput(queue: TutorEvent[]): TutorEvent | null {
   const said = queue.flatMap((e) => (e.kind === "user_said" || e.kind === "user_typed" ? [e] : []));
