@@ -196,6 +196,7 @@ export function checkPrompt(c: Reviewed, items: Item[], text = "") {
     "- a translation, pair or grammar note is wrong;",
     `- an instruction is not in ${native}, or the exercise makes no sense.`,
     "Wrong options and wrong tiles are meant to be wrong: never count an exercise as wrong only because a wrong option is wrong.",
+    "A translate item may legitimately list several correct readings in its answers (e.g. he/she for an unmarked pronoun): they are all right, and that alone is not \"another option also fits\".",
     "An exercise that is correct is ok, even if you would word it differently.",
     "",
     ...items.map((it, i) => `${i + 1}. ${describeItem(it)}`),

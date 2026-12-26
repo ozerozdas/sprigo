@@ -61,6 +61,14 @@ test("the second look checks every exercise with its answer, and solves choice q
   assert.equal(solvePrompt(c, [items[0], items[2]]), "");
 });
 
+test("the second look keeps a translate item that lists several correct readings (#266)", () => {
+  const c = { course: { name: "English" }, level: "A1", native: "fa", step: { title: "Introduce Yourself" } } as Parameters<typeof checkPrompt>[0];
+  const item: Item = { kind: "input", prompt: "Translate", context: "او دوست من است.", listen: "", answer: "He is my friend.", accepted: ["She is my friend."] };
+  const check = checkPrompt(c, [item]);
+  assert.match(check, /\n1\. Translate او دوست من است\. Answer: He is my friend\. \/ She is my friend\.$/m);
+  assert.ok(check.includes("\nA translate item may legitimately list several correct readings in its answers (e.g. he/she for an unmarked pronoun): they are all right, and that alone is not \"another option also fits\".\n"));
+});
+
 test("an exercise is rejected when its check fails or its right options are not just its key", () => {
   const q = (answer: number): Item => ({ kind: "choice", prompt: "?", context: "", big: false, listen: "", options: ["a", "b", "c"], answer });
   const items: Item[] = [q(0), q(1), q(2), { kind: "speak", phrase: "Jó napot!", translation: "Dzień dobry!" }, q(0)];

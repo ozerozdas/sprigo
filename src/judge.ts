@@ -1,9 +1,11 @@
 // Answer judging prompts (DECISIONS C4, F): pure, tested by src/judge.test.ts. The AI calls live in lessons.ts.
 
-/** Unmarked distinctions in the source (pronoun gender/number, formal vs informal you) make every valid reading correct (#266). */
+/** Unmarked distinctions in the source (pronoun gender/number, formal vs informal you) make every valid reading correct (#266).
+ *  Scoped to translations: judge() also grades word tiles, where a reading of the source does not apply. */
 export const AMBIGUITY_CLAUSE =
-  "If the source sentence is ambiguous (for example a gender-neutral pronoun like Persian او or Turkish o, or an unmarked number or formal vs informal you), " +
-  "accept any answer that is correct for one valid reading, even if it differs from the expected answer.";
+  "Only for a translation whose source sentence leaves a distinction open (for example a gender-neutral pronoun like Persian او or Turkish o, or an unmarked number or formal vs informal you): " +
+  "accept any answer that is correct for one valid reading, even if it differs from the expected answer. " +
+  "Do not apply this to word-tile or ordering exercises.";
 
 export const judgePrompt = (question: string, expected: string, given: string) =>
   `Exercise: ${question}\nExpected answer: ${expected}\nLearner's answer: ${given}\n` +
