@@ -426,6 +426,13 @@ button[aria-busy="true"]{cursor:progress}
 .lesson-footer .foot-inner{max-width:900px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:var(--s-5)}
 .lesson-footer.ok{background:var(--green-tint);border-color:var(--green-tint-border)}
 .lesson-footer.bad{background:var(--red-tint);border-color:var(--red-tint-border)}
+/* Phones: a long judge note squeezes the feedback text into a narrow column and
+   pushes the action buttons past the right screen edge, so the row takes its own
+   line here and the buttons can wrap. */
+@media (max-width:767px){
+  .lesson-footer .foot-inner{flex-wrap:wrap;row-gap:var(--s-4)}
+  .lesson-footer .foot-inner .od-row{flex:1 1 100%;flex-wrap:wrap;justify-content:space-between;min-width:0}
+}
 .fb{display:flex;align-items:center;gap:var(--s-4);font-weight:900;font-size:var(--fs-17)}
 .fb.good{color:var(--green-dark)}
 .fb.bad{color:var(--red-dark)}
