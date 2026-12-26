@@ -14,6 +14,11 @@ const wasmPaths = {
 const sessions = new Map<string, Promise<TtsSession>>();
 let current = 0;
 
+async function storageEstimate() {
+  try { return await navigator.storage?.estimate?.(); }
+  catch { return undefined; }
+}
+
 function load(voice: string) {
   let s = sessions.get(voice);
   if (!s) {
@@ -23,7 +28,14 @@ function load(voice: string) {
         await ensurePiperModel(voice, { onProgress: (p) => post({ type: "progress", voice, p }) });
       } catch (e) {
         // Caching is best effort: the library can still fetch for this session, and TTS keeps working.
-        post({ type: "warn", voice, message: `Piper model cache failed: ${String((e as Error)?.message ?? e)}` });
+        const err = e as Error & { diagnostics?: Record<string, unknown> };
+        const estimate = await storageEstimate();
+        post({
+          type: "warn",
+          voice,
+          message: `Piper model cache failed: ${String(err?.message ?? e)}`,
+          data: { ...(err?.diagnostics ?? {}), ...(estimate ? { estimate } : {}) },
+        });
       }
       // The library keeps one session and would only swap the voice id, not the model: start a fresh one per voice.
       (TtsSession as unknown as { _instance: unknown })._instance = null;
