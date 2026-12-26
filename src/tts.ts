@@ -117,6 +117,13 @@ function worker(e: Engine) {
 }
 
 const loads = new Map<string, Promise<void>>();
+let persisted = false;
+/** Asks the webview not to evict the OPFS Piper model after a successful first load (#282), once per session. */
+function persistPiper() {
+  if (persisted) return;
+  persisted = true;
+  navigator.storage?.persist?.().catch(() => {});
+}
 /** Loads (downloads on first use, then cached) an engine's model; `onProgress` gets 0..1 of the first load. */
 function load(e: Engine, voice: string, onProgress: (p: number) => void = () => {}) {
   const key = `${e}:${voice}`;
@@ -129,8 +136,9 @@ function load(e: Engine, voice: string, onProgress: (p: number) => void = () => 
     p = new Promise<void>((ok, no) => {
       const f = (m: Msg) => {
         if (!mine(m)) return;
-        if (m.type === "ready") { loadListeners[e].delete(f); ok(); }
+        if (m.type === "ready") { if (e === "piper") persistPiper(); loadListeners[e].delete(f); ok(); }
         else if (m.type === "error") { loadListeners[e].delete(f); no(new Error(m.message)); }
+        else if (m.type === "warn") log.warn("tts", m.message ?? `${e} warning`);
       };
       loadListeners[e].add(f);
       worker(e).postMessage({ type: "load", voice });
