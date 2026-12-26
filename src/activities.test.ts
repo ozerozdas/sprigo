@@ -25,6 +25,14 @@ test("lesson plan skips v1-unsupported types, applies default count, validates a
   assert.equal(toItems(acts, { a0: [{ prompt: "x", options: ["a", "b", "c"], answer_index: 3 }], a1: [] }, ["en", "tr"]).length, 0);
 });
 
+test("translate guide asks for every valid reading when the source leaves a distinction unmarked (#266)", () => {
+  const guide = REGISTRY.translate!.guide;
+  assert.match(guide, /gender or number/);
+  assert.match(guide, /Persian او or Turkish o/);
+  assert.match(guide, /formal vs informal you/);
+  assert.match(guide, /every valid reading is correct: list each in `accepted_answers`, or make the source unambiguous/);
+});
+
 test("an item with a letter from an alphabet neither language uses is dropped", () => {
   const acts = plannedActivities([{ type: "translate", count: 3 }]);
   const item = (answer: string, prompt = "Translate") => ({ prompt, source_sentence: "In ten minutes.", answer, accepted_answers: [] });
