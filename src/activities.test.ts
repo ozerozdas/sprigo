@@ -93,18 +93,19 @@ test("what is known about the learner reaches the lesson prompt only when there 
   assert.ok(!lessonPrompt(c, []).includes("About the learner"));
 });
 
-test("word rush boards have 5 distinct pairs and need 5 words", async () => {
+test("word rush boards have 5 pairs and need 5 words", async () => {
   const { madnessItems } = await import("./activities.ts");
   const words = Array.from({ length: 12 }, (_, i) => ({ word: `w${i}`, translation: `t${i}`, strength: 1 }));
   const items = madnessItems(words, 3);
   assert.equal(items.length, 3);
   for (const it of items) assert.ok(it.kind === "match" && new Set(it.pairs.map((p) => p[0])).size === 5 && it.pairs.every(([w, t]) => t === w.replace("w", "t")));
   assert.equal(madnessItems(words.slice(0, 4)).length, 0);
-  // Repeated translations are dropped from the pool instead of blocking a board (#269).
-  const dup = [...words.slice(0, 4), { word: "w0b", translation: "T0.", strength: 1 }];
-  assert.equal(madnessItems(dup, 3).length, 0, "five words with a duplicate translation leave four unique pairs");
-  const six = [...words.slice(0, 5), { word: "w0b", translation: "T0.", strength: 1 }];
-  for (const it of madnessItems(six, 3)) assert.ok(it.kind === "match" && new Set(it.pairs.map((p) => p[1])).size === 5);
+  // Repeated translations stay on the board: matching by index makes both words winnable (#269).
+  const dup = [...words.slice(0, 4), { word: "w0b", translation: "t0", strength: 1 }];
+  const board = madnessItems(dup, 1)[0];
+  assert.ok(board.kind === "match");
+  assert.equal(board.pairs.length, 5);
+  assert.deepEqual(new Set(board.pairs.map((p) => p[0])), new Set(dup.map((w) => w.word)));
 });
 
 test("speaking check forgives order, case and punctuation but not missing words", async () => {
@@ -340,4 +341,29 @@ test("match clicks work by index so repeated translations can both be matched (#
   assert.equal(w.left, null);
   assert.equal(w.misses, 1);
   assert.deepEqual([w.wrongL, w.wrongR], [0, 1]);
+  assert.equal(pickMatch(MATCH_START, pairs, right, "r", 0), MATCH_START, "right click with no left selected is ignored");
+});
+
+test("a Word Rush board whose words share a translation can still be completed (#269)", async () => {
+  const { madnessItems } = await import("./activities.ts");
+  const words = [
+    { word: "hello", translation: "hola", strength: 1 },
+    { word: "hi", translation: "hola", strength: 1 },
+    { word: "bye", translation: "adiós", strength: 1 },
+    { word: "please", translation: "por favor", strength: 1 },
+    { word: "thanks", translation: "gracias", strength: 1 },
+  ];
+  const board = madnessItems(words, 1)[0];
+  assert.ok(board.kind === "match");
+  const right = [...board.pairs.keys()].reverse(); // rendered right column: last pair first
+  let m = MATCH_START;
+  for (const li of board.pairs.keys()) {
+    m = pickMatch(m, board.pairs, right, "l", li);
+    const ri = right.findIndex((pairIndex, pos) => !m.doneR.includes(pos) && board.pairs[pairIndex][1] === board.pairs[li][1]);
+    assert.ok(ri >= 0, `pair ${li} has a right tile left to match`);
+    m = pickMatch(m, board.pairs, right, "r", ri);
+  }
+  assert.equal(m.doneL.length, board.pairs.length);
+  assert.equal(m.doneR.length, board.pairs.length);
+  assert.equal(m.misses, 0);
 });

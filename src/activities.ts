@@ -342,23 +342,16 @@ export function speakItems(words: PracticeWord[], n = 3): Item[] {
 }
 
 export function madnessItems(words: PracticeWord[], boards = 20): Item[] {
-  const seenT = new Set<string>(), seenN = new Set<string>();
-  const pool = words.filter((w) => {
-    const t = normalize(w.word), n = normalize(w.translation);
-    if (seenT.has(t) || seenN.has(n)) return false;
-    seenT.add(t); seenN.add(n);
-    return true;
-  });
-  if (pool.length < MADNESS_MIN_WORDS) return [];
+  if (words.length < MADNESS_MIN_WORDS) return [];
   return Array.from({ length: boards }, () => ({
     kind: "match" as const, // ponytail: sort-shuffle, bias is fine for a game
-    pairs: [...pool].sort(() => Math.random() - 0.5).slice(0, MADNESS_MIN_WORDS).map((w): [string, string] => [w.word, w.translation]),
+    pairs: [...words].sort(() => Math.random() - 0.5).slice(0, MADNESS_MIN_WORDS).map((w): [string, string] => [w.word, w.translation]),
   }));
 }
 
 /** Match board state by index: left indices done, rendered right positions done, picked left index, and last wrong click. */
 export type MatchState = { doneL: number[]; doneR: number[]; left: number | null; wrongL: number | null; wrongR: number | null; misses: number };
-export const MATCH_START: MatchState = { doneL: [], doneR: [], left: null, wrongL: null, wrongR: null, misses: 0 };
+export const MATCH_START: Readonly<MatchState> = Object.freeze<MatchState>({ doneL: [], doneR: [], left: null, wrongL: null, wrongR: null, misses: 0 });
 
 /** One click on a match board: `right` maps each rendered right position to its pair index. A right click is
  *  correct when its text equals the picked left pair's native text, so repeated translations both stay matchable. */
