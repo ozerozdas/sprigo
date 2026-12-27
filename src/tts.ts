@@ -117,6 +117,13 @@ function worker(e: Engine) {
 }
 
 const loads = new Map<string, Promise<void>>();
+// 0..1 of a model download running right now, whoever started it (prewarm passes no progress callback, #291); null when none.
+let downloading: number | null = null;
+const dlSubs = new Set<() => void>();
+const setDownloading = (p: number | null) => { if (downloading !== p) { downloading = p; dlSubs.forEach((f) => f()); } };
+/** Voice settings: the progress of a local voice download already running in the background, or null. */
+export const useTtsDownload = () =>
+  useSyncExternalStore((f) => { dlSubs.add(f); return () => { dlSubs.delete(f); }; }, () => downloading);
 let persisted = false;
 /** Asks the webview not to evict the OPFS Piper model after a successful first load (#282), once per session. */
 function persistPiper() {
@@ -141,8 +148,9 @@ function load(e: Engine, voice: string, onProgress: (p: number) => void = () => 
     p = new Promise<void>((ok, no) => {
       const f = (m: Msg) => {
         if (!mine(m)) return;
-        if (m.type === "ready") { if (e === "piper") persistPiper(); loadListeners[e].delete(f); ok(); }
-        else if (m.type === "error") { loadListeners[e].delete(f); no(new Error(m.message)); }
+        if (m.type === "progress") setDownloading(m.p!);
+        else if (m.type === "ready") { setDownloading(null); if (e === "piper") persistPiper(); loadListeners[e].delete(f); ok(); }
+        else if (m.type === "error") { setDownloading(null); loadListeners[e].delete(f); no(new Error(m.message)); }
         else if (m.type === "warn") log.warn("tts", m.message ?? `${e} warning`, m.data);
       };
       loadListeners[e].add(f);
