@@ -69,6 +69,11 @@ const ICON: Record<PathNode["kind"], Record<PathNode["state"], IconName>> = {
   checkpoint: { done: "trophy", current: "trophy", locked: "trophy" },
 };
 
+const ACT_ICON: Partial<Record<NonNullable<PathNode["activity"]>, IconName>> = {
+  listen_type: "headphones", listen_select: "headphones", speak: "mic", dialogue: "chat", roleplay: "masks",
+  story: "story", video_call: "video", match: "list-check", word_bank: "list-check", translate: "swap",
+};
+
 function UnitSection({ u, level, subs, native }: { u: PathUnit; level: Cefr; subs: Record<string, string>; native?: string }) {
   const { t } = useTranslation();
   const { s, setS, completeStep, openSheet, closeSheet, legendary, ai, toast } = useApp();
@@ -133,7 +138,7 @@ function UnitSection({ u, level, subs, native }: { u: PathUnit; level: Cefr; sub
                 title={n.state === "locked" ? t("learn.lockedDesc") : undefined}
               >
                 <NodeShape />
-                <Icon name={gold ? "star" : ICON[n.kind][n.state]} />
+                <Icon name={gold ? "star" : n.kind === "step" && n.state !== "done" && n.activity ? (ACT_ICON[n.activity] ?? ICON[n.kind][n.state]) : ICON[n.kind][n.state]} />
               </button>
               {n.state === "current" && n.kind === "step" && <span className="start-tag">{t("learn.start")}</span>}
               {n.state === "current" && n.kind === "step" && <img className={`node-mascot ${off > 0 ? "left" : "right"}`} src={MASCOT.happy} alt="" aria-hidden="true" width={64} height={64} />}

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { parseCourse, buildPath, guideId, levelRange, parseGuideId, parseStoryId, storyId } from "./course.ts";
+import { ACTIVITY_TYPES, parseCourse, buildPath, guideId, levelRange, parseGuideId, parseStoryId, storyId } from "./course.ts";
 
 const en = readFileSync(new URL("../courses/en.yml", import.meta.url), "utf8");
 
@@ -13,6 +13,16 @@ test("bundled courses/en.yml is valid and builds a sequential A1 path", () => {
   assert.deepEqual(nodes.slice(0, 3).map((n) => n.state), ["done", "current", "locked"]);
   assert.equal(remaining, nodes.length - 1);
   assert.equal(units.at(-1)!.nodes.at(-1)!.kind, "checkpoint");
+});
+
+test("every step node carries a known activity, and chests and checkpoints carry none", () => {
+  const c = parseCourse(en, "en.yml");
+  const { units } = buildPath(c.levels.A1!, "A1", new Set());
+  const nodes = units.flatMap((u) => u.nodes);
+  const steps = nodes.filter((n) => n.kind === "step");
+  assert.ok(steps.length > 0);
+  for (const n of steps) assert.ok(n.activity && ACTIVITY_TYPES.includes(n.activity), `${n.id}: activity ${String(n.activity)}`);
+  for (const n of nodes.filter((n) => n.kind !== "step")) assert.equal(n.activity, undefined, `${n.id} must not carry an activity`);
 });
 
 // Grows with the course: A1-B2, then C1, then C2.

@@ -134,7 +134,7 @@ export const levelRange = (c: Course) => { const l = levelsOf(c); return l.lengt
 // ---- Learn path (DECISIONS B8): only one level's units; chest after each unit, checkpoint last. ----
 
 export type NodeState = "done" | "current" | "locked";
-export type PathNode = { id: string; kind: "step" | "chest" | "checkpoint"; title: string; state: NodeState };
+export type PathNode = { id: string; kind: "step" | "chest" | "checkpoint"; title: string; state: NodeState; activity?: (typeof ACTIVITY_TYPES)[number] };
 export type PathUnit = { id: string; index: number; title: string; nodes: PathNode[] };
 
 export const chestId = (unitId: string) => `${unitId}:chest`;
@@ -148,7 +148,7 @@ export function buildPath(level: CourseLevel, lv: Cefr, done: Set<string>): { un
       let state: NodeState = "locked";
       if (done.has(s.id)) state = "done";
       else { remaining++; if (!current) { current = true; state = "current"; } }
-      return { id: s.id, kind: "step", title: s.title, state };
+      return { id: s.id, kind: "step", title: s.title, state, activity: (s.activities.find((a) => a.type !== "learn") ?? s.activities[0]).type };
     });
     const unitDone = nodes.every((n) => n.state === "done");
     nodes.push({ id: chestId(u.id), kind: "chest", title: "", state: done.has(chestId(u.id)) ? "done" : unitDone ? "current" : "locked" });

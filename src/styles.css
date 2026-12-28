@@ -1255,3 +1255,12 @@ html[data-theme="dark"] .practice-hero-kicker{color:var(--green-bright)}
 .practice-tile > .muted{min-height:calc(2 * 1.4em);line-height:1.4}
 /* Locked: still "not yet", but not a ghost. */
 .practice-tile[data-locked] > span:first-child{filter:grayscale(.6);opacity:.7}
+/* ===== UI polish step 6: path ===== */
+.node-btn{width:76px;height:76px}
+.node-btn .ic svg{width:30px;height:30px}
+.node.current .node-btn{width:84px;height:84px}
+.node.locked .node-btn .ic{opacity:.75}
+.node-label{max-width:150px}
+/* Bigger nodes reach 42px from the centre (44px scaled on hover), so step 2's mascot moves out to 50px. */
+.node-mascot.right{left:calc(50% + 50px)}
+.node-mascot.left{right:calc(50% + 50px)}
