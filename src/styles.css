@@ -64,17 +64,17 @@
   --sidebar-w:240px; --rail-w:340px; --center-w:640px;
 }
 html[data-theme="dark"]{
-  --bg:#161a13; --surface:#21271d; --card:#1b2018; --text:#ece7da;
-  --text-muted:#a7a18f; --text-faint:#938e7c; --icon-quiet:#7b7868; /* 3.7:1 on --card, 3.2:1 on --sky */
-  --border:#2f3629; --sky:#1e2c30; --locked-shadow:#151912;
-  --green:#5e9a48; --green-dark:#406f31; --green-bright:#a9d27c;
+  --bg:#141912; --surface:#1a2017; --card:#232b1f; --text:#efeadd;
+  --text-muted:#b0aa97; --text-faint:#9c9784; --icon-quiet:#858170; /* 3.7:1 on --card, 3.2:1 on --sky */
+  --border:#3a4632; --sky:#1f3238; --locked-shadow:#11150f;
+  --green:#6aab52; --green-dark:#4a7f3a; --green-bright:#a9d27c;
   --blue-ink:#8cc4e0; /* --gold-dark stays inherited (#b98318): it is also the gold 3D edge, which must stay darker than --gold */
   --on-gold:#241b09; --on-green:#141a10; /* bright accents take dark ink in dark mode */
   --bark:#7a5a3e; --bark-dark:#5a412b;
   --leaf:#5e9a48; --leaf-dark:#3f7330; --leaf-dry:#c29b3c; --leaf-dry-dark:#93732a; --soil:#6e5640;
-  --green-tint:#223220; --green-tint-border:#3a5530;
-  --red-tint:#3b211b; --red-tint-border:#673428;
-  --gold-tint:#3a3018; --purple-tint:#33243a;
+  --green-tint:#28421f; --green-tint-border:#3f6233;
+  --red-tint:#4f251b; --red-tint-border:#743a2c;
+  --gold-tint:#3a3018; --purple-tint:#3a2842;
   --scrim:rgba(0,0,0,.6);
   color-scheme:dark;
 }
@@ -1223,3 +1223,11 @@ pre,code,kbd,samp{-webkit-user-select:text;user-select:text;cursor:text}
   .node-mascot{animation:mascot-bob 2.4s ease-in-out infinite}
   .empty-state .empty-mascot,.fb-mascot,.sheet-mascot{animation:mascot-pop .35s cubic-bezier(.2,1.4,.4,1) both}
 }
+/* ===== UI polish step 3: colour ===== */
+html[data-theme="dark"]:not([data-contrast="high"]) .btn-ghost{color:var(--blue-ink)}
+html[data-theme="dark"]:not([data-contrast="high"]) .fb.good{color:var(--green-bright)}
+html[data-theme="dark"]:not([data-contrast="high"]) .fb.bad{color:#f2a58f}
+/* Live lesson: still distinct, no longer the loudest thing in the sidebar. */
+.nav-live{background:var(--purple-tint);color:var(--purple-dark);box-shadow:0 var(--edge-2) 0 var(--border)}
+html[data-theme="dark"]:not([data-contrast="high"]) .nav-live{color:#e2c3e5}
+.nav-live:active{box-shadow:none}

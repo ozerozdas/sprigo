@@ -430,7 +430,7 @@ export function Shop() {
       <span className="s-icon" style={{ background: bg, color: fg }}><Icon name={ic} /></span>
       <span className="s-body"><h4>{t(`shop.${id}`)}</h4><p className="muted small">{t(`shop.${id}Desc`)}</p></span>
       {owned ? <span className="price-tag owned">{t("shop.owned", { count: owned })}</span> : (
-        <button className="btn btn-blue" onClick={() => buy(id, price)}>
+        <button className="btn btn-gold" onClick={() => buy(id, price)}>
           <span style={{ width: 20, height: 20, display: "inline-flex" }}><Icon name="gem" size={20} /></span>{price}
         </button>
       )}
