@@ -1695,5 +1695,20 @@
     "plainDesc": "Len lekcie, XP, korene a tvoj denný pokrok.",
     "note": "Môžeš to kedykoľvek zmeniť v Nastaveniach.",
     "confirm": "Pokračovať"
+  },
+  "quickNote": {
+    "open": "Rýchla poznámka",
+    "title": "Rýchla poznámka",
+    "close": "Zavrieť",
+    "savingTo": "Uloží sa do: {{target}}",
+    "journalTarget": "Dnešný denník",
+    "placeholder": "Poznačte si slovo, frázu alebo myšlienku…",
+    "save": "Uložiť poznámku",
+    "saved": "Uložené do {{target}}",
+    "empty": "Najprv niečo napíšte.",
+    "full": "Táto poznámka by prekročila limit {{max}} znakov. Skráťte ju, aby sa dala uložiť.",
+    "saveFailed": "Poznámku sa nepodarilo uložiť.",
+    "noteFull": "Táto poznámka je už plná. Upravte ju na stránke Poznámky, aby ste uvoľnili miesto.",
+    "openNotes": "Otvoriť poznámky"
   }
 }

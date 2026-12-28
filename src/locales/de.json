@@ -1621,5 +1621,20 @@
     "plainDesc": "Nur Lektionen, XP, Wurzeln und dein täglicher Fortschritt.",
     "note": "Du kannst das jederzeit in den Einstellungen ändern.",
     "confirm": "Weiter"
+  },
+  "quickNote": {
+    "open": "Schnellnotiz",
+    "title": "Schnellnotiz",
+    "close": "Schließen",
+    "savingTo": "Speichern in: {{target}}",
+    "journalTarget": "Heutiges Tagebuch",
+    "placeholder": "Ein Wort, eine Wendung oder einen Gedanken notieren…",
+    "save": "Notiz speichern",
+    "saved": "In {{target}} gespeichert",
+    "empty": "Schreib zuerst etwas.",
+    "full": "Diese Notiz überschreitet das Limit von {{max}} Zeichen. Kürze sie, um zu speichern.",
+    "saveFailed": "Die Notiz konnte nicht gespeichert werden.",
+    "noteFull": "Diese Notiz ist bereits voll. Kürze sie auf der Seite „Notizen“, um Platz zu schaffen.",
+    "openNotes": "Notizen öffnen"
   }
 }
