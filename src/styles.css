@@ -1232,3 +1232,15 @@ html[data-theme="dark"]:not([data-contrast="high"]) .fb.bad{color:#f2a58f}
 html:not([data-contrast="high"]) .nav-live{background:var(--purple-tint);color:var(--purple-dark);box-shadow:0 var(--edge-2) 0 var(--border)}
 html[data-theme="dark"]:not([data-contrast="high"]) .nav-live{color:#e2c3e5}
 .nav-live:active{box-shadow:none}
+/* ===== UI polish step 4: layout ===== */
+/* The right rail (quests, league) belongs to the learning screens only. */
+@media(min-width:1100px){
+  .app:is([data-route="settings"],[data-route="grammar"],[data-route="notes"],[data-route="stories"],[data-route="roleplay"],[data-route="friends"],[data-route="notifications"]) .main-inner{grid-template-columns:minmax(0,1fr);max-width:calc(var(--center-w) + 64px)}
+  .app:is([data-route="settings"],[data-route="grammar"],[data-route="notes"],[data-route="stories"],[data-route="roleplay"],[data-route="friends"],[data-route="notifications"]) .main-inner .rail{display:none}
+}
+/* Phones: the unit head's actions wrap under the title instead of being clipped. */
+@media(max-width:767px){
+  .unit-head .uh-row{flex-wrap:wrap}
+}
+.level-card .level-picker{margin-bottom:var(--s-4)}
+.learn-picker-gap{margin-top:var(--s-6)}

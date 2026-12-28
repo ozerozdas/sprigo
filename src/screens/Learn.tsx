@@ -219,7 +219,7 @@ function LevelSheet() {
   </>;
 }
 
-function LevelCard({ level, remaining, total }: { level: Cefr; remaining: number; total: number }) {
+function LevelCard({ level, remaining, total, picker }: { level: Cefr; remaining: number; total: number; picker: React.ReactNode }) {
   const { t } = useTranslation();
   const { course, done } = useApp();
   const start = useStartLesson();
@@ -237,6 +237,7 @@ function LevelCard({ level, remaining, total }: { level: Cefr; remaining: number
     : next ? t("learn.lessonsLeft", { count: remaining, level: name(next) }) : t("learn.lessonsLeftFinish", { count: remaining, level: name(level) });
   return (
     <div className="card level-card">
+      {picker}
       <div className="biome-band" aria-hidden="true" dangerouslySetInnerHTML={{ __html: biomeScene(level, 70) }} />
       <h3 style={{ fontWeight: 900, fontSize: "var(--fs-20)" }}>{title}</h3>
       <div className="progress-track" style={{ margin: "var(--s-4) 0 var(--s-4)" }}><div className="progress-fill green" style={{ width: `${((total - remaining) / total) * 100}%` }} /></div>
@@ -401,6 +402,12 @@ export function Learn() {
   const levels = levelsOf(course);
   const nextLevel = levels[levels.indexOf(level) + 1]; // the goal at the top of this path
   const levelName = (l: Cefr) => t(`levels.${l}`, { defaultValue: course.levels[l]?.title ?? l });
+  const inCard = level === enrollment.level;
+  const picker = (extra?: string) => (
+    <button className={`btn btn-ghost level-picker${extra ? ` ${extra}` : ""}`} onClick={() => openSheet(<LevelSheet />)} aria-haspopup="dialog">
+      {level} · {levelName(level)} <Icon name="down" />
+    </button>
+  );
   return (
     <>
       <LiveButton className="mobile-only" />
@@ -409,10 +416,7 @@ export function Learn() {
       <FeedbackNudge />
       <WrappedCard className="no-rail-only" />
       <SearchBox levelName={levelName} subs={shown} native={native} />
-      <button className="btn btn-ghost" style={{ marginTop: "var(--s-6)" }} onClick={() => openSheet(<LevelSheet />)} aria-haspopup="dialog">
-        {level} · {levelName(level)} <Icon name="down" />
-      </button>
-      {level === enrollment.level && <LevelCard level={level} remaining={remaining} total={total} />}
+      {inCard ? <LevelCard level={level} remaining={remaining} total={total} picker={picker()} /> : picker("learn-picker-gap")}
       <div className="path-stack" style={biomeVars(level)}>
         <div className="biome-ground" aria-hidden="true" dangerouslySetInnerHTML={{ __html: biomeScene(level, 72) }} />
         {units.map((u) => <UnitSection u={u} level={level} subs={shown} native={native} key={u.id} />)}

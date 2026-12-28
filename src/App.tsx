@@ -437,7 +437,7 @@ export default function App() {
   return (
     <>
       {!profile ? <ProfileGate /> : <>
-      <div className="app" inert={!!(lessonId || sheet || wrappedYear !== null)}>
+      <div className="app" data-route={route} inert={!!(lessonId || sheet || wrappedYear !== null)}>
         <aside className="sidebar" aria-label={t("nav.main")} inert={route === "garden"}>
           <div className="logo has-mascot"><img className="logo-mascot" src={MASCOT.mark} alt="" aria-hidden="true" width={36} height={48} />sprigo</div>
           <nav>
