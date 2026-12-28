@@ -18,7 +18,7 @@ export function parseFlowId(id: string): { level: Cefr; unit: string } | null {
   return m ? { level: m[1] as Cefr, unit: m[2] } : null;
 }
 
-const line = z.object({ speaker: z.string(), text: z.string(), translation: z.string() });
+const line = z.object({ speaker: z.string(), gender: z.enum(["f", "m"]).optional(), text: z.string(), translation: z.string() });
 const idea = z.object({ text: z.string(), translation: z.string() });
 
 export const flowSchema = z.object({
@@ -30,7 +30,7 @@ export type FlowIdea = { text: string; translation: string };
 export type FlowExercise = { title: string; lines: ListeningLine[]; ideas: FlowIdea[] };
 
 // Small local models sometimes drop a field or a whole item; cleanFlow drops what still cannot be used.
-const looseLine = z.object({ speaker: z.string().catch(""), text: z.string().catch(""), translation: z.string().catch("") });
+const looseLine = z.object({ speaker: z.string().catch(""), gender: z.enum(["f", "m"]).optional().catch(undefined), text: z.string().catch(""), translation: z.string().catch("") });
 const looseIdea = z.object({ text: z.string().catch(""), translation: z.string().catch("") });
 export const looseFlowSchema = z.object({
   title: z.string().catch(""),
@@ -41,11 +41,11 @@ export const looseFlowSchema = z.object({
 export function flowPrompt(level: Cefr, unitTitle: string, vocabulary: string[] = [], grammar: string[] = [], native = ""): string {
   const nativeLang = native ? langEn(native) : "the learner's language";
   return [
-    `Write a short natural conversation between exactly two speakers at CEFR level ${level}, on the theme of the unit "${unitTitle}".`,
+    `Write a short natural conversation between exactly two speakers, one woman and one man, at CEFR level ${level}, on the theme of the unit "${unitTitle}".`,
     vocabulary.length ? `Use vocabulary from: ${vocabulary.join(", ")}` : "",
     grammar.length ? `Grammar: ${grammar.join(" | ")}` : "",
     `\`title\`: a short title in the target language.`,
-    `\`lines\`: ${FLOW_LINES_MIN}–${FLOW_LINES_MAX} lines of 8–16 words each, alternating between the two speakers. Each line has \`speaker\` (a common name of one of the two people), \`text\` in the target language, and \`translation\` (that line in ${nativeLang}).`,
+    `\`lines\`: ${FLOW_LINES_MIN}–${FLOW_LINES_MAX} lines of 8–16 words each, alternating between the two speakers. Each line has \`speaker\` (a common name of one of the two people), \`gender\` (\`"f"\` for the woman, \`"m"\` for the man — always the same gender for the same speaker), \`text\` in the target language, and \`translation\` (that line in ${nativeLang}).`,
     `\`ideas\`: ${FLOW_IDEAS_MIN}–${FLOW_IDEAS_MAX} key ideas. Each idea must be a main point the conversation actually states, and together the ideas must cover the whole conversation. Each idea has \`text\` (one short sentence in the target language stating that idea) and \`translation\` (that idea in ${nativeLang}).`,
   ].filter(Boolean).join("\n");
 }

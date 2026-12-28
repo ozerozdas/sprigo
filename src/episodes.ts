@@ -24,7 +24,7 @@ export function episodeSpeed(rate: number): number {
   return EPISODE_SPEEDS.reduce((best, r) => (Math.abs(r - rate) < Math.abs(best - rate) ? r : best), EPISODE_SPEEDS[1]);
 }
 
-const line = z.object({ speaker: z.string(), text: z.string(), translation: z.string() });
+const line = z.object({ speaker: z.string(), gender: z.enum(["f", "m"]).optional(), text: z.string(), translation: z.string() });
 const question = z.object({ prompt: z.string(), options: z.array(z.string()).min(3).max(4), answer: z.int() });
 
 export const episodePartSchema = z.object({
@@ -35,7 +35,7 @@ export const episodeQuizSchema = z.object({
   questions: z.array(question).min(QUESTIONS_MIN).max(QUESTIONS_MAX),
 });
 
-const looseLine = z.object({ speaker: z.string().catch(""), text: z.string().catch(""), translation: z.string().catch("") });
+const looseLine = z.object({ speaker: z.string().catch(""), gender: z.enum(["f", "m"]).optional().catch(undefined), text: z.string().catch(""), translation: z.string().catch("") });
 const looseQuestion = z.object({ prompt: z.string().catch(""), options: z.array(z.string()).catch([]), answer: z.int().catch(-1) });
 export const looseEpisodePartSchema = z.object({
   title: z.string().catch(""),
@@ -60,7 +60,7 @@ export function episodePartPrompt(
   part: number, total: number, title: string, previous: string[],
 ): string {
   return [
-    `Write part ${part} of ${total} of a longer listening episode (a short podcast-style story or conversation between exactly two speakers) at CEFR level ${level}, on the theme of the unit "${unitTitle}".`,
+    `Write part ${part} of ${total} of a longer listening episode (a short podcast-style story or conversation between exactly two speakers, one woman and one man) at CEFR level ${level}, on the theme of the unit "${unitTitle}".`,
     vocabulary.length ? `Use vocabulary from: ${vocabulary.join(", ")}` : "",
     grammar.length ? `Grammar: ${grammar.join(" | ")}` : "",
     `This part is about one minute of speech: 8–12 natural lines of 8–16 words (roughly 110–160 words). Continue the story from the previous part; do not repeat lines that were already written.`,
@@ -68,7 +68,7 @@ export function episodePartPrompt(
       ? `\`title\`: a short title in the target language.`
       : title ? `\`title\`: repeat the same title: "${title}".` : `\`title\`: a short title in the target language.`,
     previous.length ? `What happened so far:\n${previous.join("\n")}` : "",
-    `Each line has \`speaker\` (one of the two common names that speak in the whole episode), \`text\` in the target language, and \`translation\` (that line in the learner's language).`,
+    `Each line has \`speaker\` (one of the two common names that speak in the whole episode), \`gender\` (\`"f"\` for the woman, \`"m"\` for the man), \`text\` in the target language, and \`translation\` (that line in the learner's language). Keep the same two speaker names and the same gender for each speaker in every part.`,
   ].filter(Boolean).join("\n");
 }
 

@@ -16,7 +16,7 @@ export function parseListeningId(id: string): { level: Cefr; unit: string } | nu
   return m ? { level: m[1] as Cefr, unit: m[2] } : null;
 }
 
-const line = z.object({ speaker: z.string(), text: z.string(), translation: z.string() });
+const line = z.object({ speaker: z.string(), gender: z.enum(["f", "m"]).optional(), text: z.string(), translation: z.string() });
 const question = z.object({ prompt: z.string(), options: z.array(z.string()).min(3).max(4), answer: z.int() });
 
 export const listeningSchema = z.object({
@@ -29,7 +29,7 @@ export type ListeningQuestion = z.infer<typeof question>;
 export type ListeningDialogue = z.infer<typeof listeningSchema>;
 
 // Small local models sometimes drop a field or a whole item; cleanListening drops what still cannot be used.
-const looseLine = z.object({ speaker: z.string().catch(""), text: z.string().catch(""), translation: z.string().catch("") });
+const looseLine = z.object({ speaker: z.string().catch(""), gender: z.enum(["f", "m"]).optional().catch(undefined), text: z.string().catch(""), translation: z.string().catch("") });
 const looseQuestion = z.object({ prompt: z.string().catch(""), options: z.array(z.string()).catch([]), answer: z.int().catch(-1) });
 export const looseListeningSchema = z.object({
   title: z.string().catch(""),
@@ -39,21 +39,25 @@ export const looseListeningSchema = z.object({
 
 export function listeningPrompt(level: Cefr, unitTitle: string, vocabulary: string[] = [], grammar: string[] = []): string {
   return [
-    `Write a short everyday dialogue between exactly two speakers at CEFR level ${level}, on the theme of the unit "${unitTitle}".`,
+    `Write a short everyday dialogue between exactly two speakers, one woman and one man, at CEFR level ${level}, on the theme of the unit "${unitTitle}".`,
     vocabulary.length ? `Use vocabulary from: ${vocabulary.join(", ")}` : "",
     grammar.length ? `Grammar: ${grammar.join(" | ")}` : "",
-    `\`title\`: a short title in the target language. \`lines\`: 6–10 short lines alternating between the two speakers; each has \`speaker\` (a common name used for one of the two people), \`text\` in the target language, and \`translation\` (that line in the learner's language).`,
+    `\`title\`: a short title in the target language. \`lines\`: 6–10 short lines alternating between the two speakers; each has \`speaker\` (a common name used for one of the two people), \`gender\` (\`"f"\` for the woman, \`"m"\` for the man — always the same gender for the same speaker), \`text\` in the target language, and \`translation\` (that line in the learner's language).`,
     `\`questions\`: ${QUESTIONS_MIN}–${QUESTIONS_MAX} comprehension questions about what was said. \`prompt\` in the learner's language, \`options\` in the target language (3–4 choices, exactly one correct), \`answer\` its 0-based index. Ask about facts and meaning the dialogue states; use simple, natural wording.`,
   ].filter(Boolean).join("\n");
 }
 
 /** Drops unusable lines and keeps at most `max` usable ones (shared by dialogues and longer episodes). */
-export function cleanLines(raw: { speaker?: unknown; text?: unknown; translation?: unknown }[], max = LINES_MAX): ListeningLine[] {
+export function cleanLines(raw: { speaker?: unknown; text?: unknown; translation?: unknown; gender?: unknown }[], max = LINES_MAX): ListeningLine[] {
   const lines: ListeningLine[] = [];
   for (const l of raw) {
     const speaker = String(l.speaker ?? "").trim(), text = String(l.text ?? "").trim();
     if (!speaker || !text) continue;
-    lines.push({ speaker, text, translation: String(l.translation ?? "").trim() });
+    const gender = String(l.gender ?? "").trim().toLowerCase();
+    lines.push({
+      speaker, text, translation: String(l.translation ?? "").trim(),
+      ...(gender === "f" || gender === "m" ? { gender } : {}),
+    });
     if (lines.length === max) break;
   }
   return lines;
@@ -85,15 +89,56 @@ export function cleanListening(raw: z.infer<typeof looseListeningSchema>): Liste
   return { title: String(raw.title ?? "").trim(), lines, questions };
 }
 
-// ---- Two local voices: the first speaker gets one, the second the other ----
+// ---- Two local voices: each speaker gets the voice matching their gender ----
 
 export type LineVoice = "f" | "m";
 
-/** Speakers get voices in order of first appearance (female, male), cycling if more than two names appear. */
-export function speakerVoices(lines: { speaker: string }[]): Record<string, LineVoice> {
+// Common given names across the app's course languages; only used when a dialogue states no (usable) gender.
+const FEMALE_NAMES = new Set([
+  "ana", "maria", "laura", "elena", "sofia", "lucia", "carmen", "marta", "isabel", "beatriz", "ines", "rita", "catalina",
+  "sarah", "emma", "lucy", "anna", "kate", "claire", "sophie", "marie", "julie", "lena", "mia", "julia", "giulia",
+  "chiara", "francesca", "olga", "svetlana", "fatima", "zeynep", "ayse", "ioana", "eva",
+]);
+const MALE_NAMES = new Set([
+  "luis", "miguel", "carlos", "jose", "javier", "diego", "juan", "pedro", "tom", "tomas", "liam", "james", "john",
+  "michael", "david", "peter", "thomas", "daniel", "hans", "lukas", "felix", "pierre", "jean", "luc", "marco",
+  "paolo", "ali", "reza", "mehmet", "emre", "yusuf", "amir", "ivan", "dmitri", "boris", "jan", "andrei", "ion",
+]);
+
+/** Lowercased first name without diacritics, so "María" matches "maria". */
+function nameVoice(speaker: string): LineVoice | undefined {
+  const name = speaker.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase().split(/[\s._-]+/)[0];
+  return FEMALE_NAMES.has(name) ? "f" : MALE_NAMES.has(name) ? "m" : undefined;
+}
+
+/** Judges each speaker by the majority of their lines' stated genders, else a common-name hint; with exactly two
+ *  speakers the two voices are always different, finally falling back to first-appearance order (female, male). */
+export function speakerVoices(lines: { speaker: string; gender?: string }[]): Record<string, LineVoice> {
+  const order: string[] = [];
+  const counts = new Map<string, { f: number; m: number }>();
+  for (const { speaker, gender } of lines) {
+    let c = counts.get(speaker);
+    if (!c) { c = { f: 0, m: 0 }; counts.set(speaker, c); order.push(speaker); }
+    if (gender === "f" || gender === "m") c[gender]++;
+  }
+  const stated = (s: string): LineVoice | undefined => {
+    const c = counts.get(s)!;
+    return c.f > c.m ? "f" : c.m > c.f ? "m" : undefined;
+  };
   const voices: Record<string, LineVoice> = {};
-  let n = 0;
-  for (const { speaker } of lines) if (!(speaker in voices)) voices[speaker] = n++ % 2 ? "m" : "f";
+  if (order.length === 2) {
+    const [a, b] = order;
+    const sa = stated(a), sb = stated(b);
+    if (sa && sb && sa !== sb) return { [a]: sa, [b]: sb };
+    const ha = sa ?? nameVoice(a), hb = sb ?? nameVoice(b);
+    if (ha && hb && ha !== hb) return { [a]: ha, [b]: hb };
+    const na = nameVoice(a), nb = nameVoice(b); // both stated the same gender: names may still tell them apart
+    if (na && nb && na !== nb) return { [a]: na, [b]: nb };
+    if (ha) return { [a]: ha, [b]: ha === "f" ? "m" : "f" };
+    if (hb) return { [a]: hb === "f" ? "m" : "f", [b]: hb };
+    return { [a]: "f", [b]: "m" };
+  }
+  for (const [i, speaker] of order.entries()) voices[speaker] = stated(speaker) ?? nameVoice(speaker) ?? (i % 2 ? "m" : "f");
   return voices;
 }
 

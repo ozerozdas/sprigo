@@ -27,10 +27,10 @@ const jsonType = (v: unknown) => Array.isArray(v) ? "array" : typeof v === "numb
 const LISTENING = {
   title: "En el café",
   lines: [
-    { speaker: "Ana", text: "Hola, Luis.", translation: "Hi, Luis." },
-    { speaker: "Luis", text: "Hola, Ana. ¿Qué tomas?", translation: "Hi, Ana. What will you have?" },
-    { speaker: "Ana", text: "Un café con leche, por favor.", translation: "A coffee with milk, please." },
-    { speaker: "Luis", text: "Enseguida.", translation: "Right away." },
+    { speaker: "Ana", gender: "f", text: "Hola, Luis.", translation: "Hi, Luis." },
+    { speaker: "Luis", gender: "m", text: "Hola, Ana. ¿Qué tomas?", translation: "Hi, Ana. What will you have?" },
+    { speaker: "Ana", gender: "f", text: "Un café con leche, por favor.", translation: "A coffee with milk, please." },
+    { speaker: "Luis", gender: "m", text: "Enseguida.", translation: "Right away." },
   ],
   questions: Array.from({ length: 3 }, () => ({ prompt: "What does Ana order?", options: ["hola", "adiós", "gracias"], answer: 0 })),
 };
@@ -42,10 +42,10 @@ const isListening = (s: any) =>
 const FLOW = {
   title: "En el mercado",
   lines: [
-    { speaker: "Ana", text: "Hola, Luis.", translation: "Hi, Luis." },
-    { speaker: "Luis", text: "Hola, Ana. ¿Qué tomas?", translation: "Hi, Ana. What will you have?" },
-    { speaker: "Ana", text: "Un café con leche, por favor.", translation: "A coffee with milk, please." },
-    { speaker: "Luis", text: "Enseguida.", translation: "Right away." },
+    { speaker: "Ana", gender: "f", text: "Hola, Luis.", translation: "Hi, Luis." },
+    { speaker: "Luis", gender: "m", text: "Hola, Ana. ¿Qué tomas?", translation: "Hi, Ana. What will you have?" },
+    { speaker: "Ana", gender: "f", text: "Un café con leche, por favor.", translation: "A coffee with milk, please." },
+    { speaker: "Luis", gender: "m", text: "Enseguida.", translation: "Right away." },
   ],
   ideas: [
     { text: "Ana pide un café.", translation: "Ana orders a coffee." },
@@ -60,10 +60,10 @@ const isFlowGrade = (s: any) => s?.type === "object" && s.properties?.caught?.ty
 const EPISODE_PART = {
   title: "Un paseo por Sevilla",
   lines: [
-    { speaker: "Ana", text: "Hola, Luis.", translation: "Hi, Luis." },
-    { speaker: "Luis", text: "Hola, Ana. ¿Qué tomas?", translation: "Hi, Ana. What will you have?" },
-    { speaker: "Ana", text: "Un café con leche, por favor.", translation: "A coffee with milk, please." },
-    { speaker: "Luis", text: "Enseguida.", translation: "Right away." },
+    { speaker: "Ana", gender: "f", text: "Hola, Luis.", translation: "Hi, Luis." },
+    { speaker: "Luis", gender: "m", text: "Hola, Ana. ¿Qué tomas?", translation: "Hi, Ana. What will you have?" },
+    { speaker: "Ana", gender: "f", text: "Un café con leche, por favor.", translation: "A coffee with milk, please." },
+    { speaker: "Luis", gender: "m", text: "Enseguida.", translation: "Right away." },
   ],
 };
 const isEpisodePart = (s: any) =>

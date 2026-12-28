@@ -575,7 +575,7 @@ export function loadEpisode(enrollmentId: number, c: Base, unit: Unit, fresh = f
     const grammar = [...new Set(unit.steps.flatMap((s) => s.grammar.map((g) => g.pattern)))];
     return resumeEpisode(state,
       async (i, saved) => {
-        const previous = saved.lines.slice(-8).map((l) => `${l.speaker}: ${l.text}`);
+        const previous = saved.lines.slice(-8).map((l) => `${l.speaker}${l.gender ? ` (${l.gender})` : ""}: ${l.text}`);
         const raw = await generate(episodePartSchema, systemPrompt(c),
           episodePartPrompt(c.level, unit.title, words, grammar, i + 1, EPISODE_PARTS, saved.title, previous), "practice", undefined, looseEpisodePartSchema);
         const part = cleanEpisodePart(raw);

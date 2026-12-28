@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  LINES_MAX, cleanListening, checkAnswer, lastQuestion, listeningId, listeningPrompt, listeningSchema, looseListeningSchema,
+  LINES_MAX, cleanLines, cleanListening, checkAnswer, lastQuestion, listeningId, listeningPrompt, listeningSchema, looseListeningSchema,
   mistakeItem, nextQuestion, openQuiz, parseListeningId, selectOption, speakerVoices,
   type ListeningDialogue,
 } from "./listening.ts";
@@ -73,10 +73,53 @@ test("cleanListening rejects a single-speaker dialogue or a quiz with no usable 
   assert.equal(cleanListening({ title: "x", lines: raw.lines, questions: [] }), null);
 });
 
-test("speaker voices: two speakers alternate female/male and extra names cycle", () => {
-  assert.deepEqual(speakerVoices([l("Ana", "a"), l("Luis", "b"), l("Ana", "c")]), { Ana: "f", Luis: "m" });
-  assert.deepEqual(speakerVoices([l("Luis", "a"), l("Ana", "b")]), { Luis: "f", Ana: "m" });
-  assert.deepEqual(speakerVoices([l("Ana", "a"), l("Luis", "b"), l("Miguel", "c")]), { Ana: "f", Luis: "m", Miguel: "f" });
+test("speaker voices follow stated genders, even when the man speaks first", () => {
+  const g = (speaker: string, gender: string, text = "x") => ({ speaker, gender, text, translation: "x" });
+  assert.deepEqual(speakerVoices([g("Tom", "m"), g("Sarah", "f"), g("Tom", "m")]), { Tom: "m", Sarah: "f" });
+  assert.deepEqual(speakerVoices([g("Sarah", "f"), g("Tom", "m")]), { Sarah: "f", Tom: "m" });
+  // One stray wrong gender does not flip a speaker: the majority of their lines wins.
+  assert.deepEqual(speakerVoices([g("Tom", "m"), g("Sarah", "f"), g("Tom", "m"), g("Tom", "f")]), { Tom: "m", Sarah: "f" });
+});
+
+test("speaker voices fall back to common names when no gender is stated, then to first-appearance order", () => {
+  assert.deepEqual(speakerVoices([l("Tom", "a"), l("Sarah", "b"), l("Tom", "c")]), { Tom: "m", Sarah: "f" });
+  assert.deepEqual(speakerVoices([l("Luis", "a"), l("Ana", "b")]), { Luis: "m", Ana: "f" });
+  assert.deepEqual(speakerVoices([l("Zed", "a"), l("Qiu", "b"), l("Zed", "c")]), { Zed: "f", Qiu: "m" });
+  assert.deepEqual(speakerVoices([l("Qiu", "a"), l("Zed", "b")]), { Qiu: "f", Zed: "m" });
+});
+
+test("speaker voices stay distinct with conflicting or same stated genders", () => {
+  const g = (speaker: string, gender: string) => ({ speaker, gender, text: "x", translation: "x" });
+  const distinct = (lines: { speaker: string; gender?: string }[]) => {
+    const v = speakerVoices(lines);
+    assert.equal(new Set(Object.values(v)).size, 2);
+    return v;
+  };
+  assert.deepEqual(distinct([g("Tom", "m"), g("Sarah", "m")]), { Tom: "m", Sarah: "f" });
+  assert.deepEqual(distinct([g("Zed", "f"), g("Qiu", "f")]), { Zed: "f", Qiu: "m" });
+  assert.deepEqual(distinct([g("Zed", "m"), g("Qiu", "m")]), { Zed: "m", Qiu: "f" });
+  assert.deepEqual(distinct([g("Ana", "m"), g("Maria", "m")]), { Ana: "m", Maria: "f" });
+});
+
+test("speaker voices stay stable over an episode-length line list", () => {
+  const lines = Array.from({ length: 48 }, (_, i) => (
+    i % 2 ? { speaker: "Tom", gender: i % 4 === 1 ? "m" : undefined, text: "T" } : { speaker: "Sarah", gender: "f", text: "S" }
+  ));
+  const voices = speakerVoices(lines);
+  assert.deepEqual(voices, { Sarah: "f", Tom: "m" });
+  assert.deepEqual(speakerVoices([...lines, { speaker: "Tom", text: "T" }]), voices, "a line without gender does not change the mapping");
+});
+
+test("speaker voices cycle extra unknown names as before", () => {
+  assert.deepEqual(speakerVoices([l("Zed", "a"), l("Qiu", "b"), l("Xan", "c")]), { Zed: "f", Qiu: "m", Xan: "f" });
+});
+
+test("cleanLines keeps a stated gender and drops values outside f/m", () => {
+  assert.deepEqual(cleanLines([{ speaker: "Tom", gender: "m", text: "Hi" }, { speaker: "Sarah", gender: " female ", text: "Hey" }, { speaker: "Ana", gender: "F", text: "Hola" }]), [
+    { speaker: "Tom", text: "Hi", translation: "", gender: "m" },
+    { speaker: "Sarah", text: "Hey", translation: "" },
+    { speaker: "Ana", text: "Hola", translation: "", gender: "f" },
+  ]);
 });
 
 test("quiz flow grades once and moves to the next question", () => {
@@ -113,6 +156,8 @@ test("the prompt asks for two speakers, 3–5 questions, the level and the unit'
   assert.ok(p.includes("café, leche"));
   assert.ok(p.includes("ser vs estar"));
   assert.ok(p.includes("exactly two speakers"));
+  assert.ok(p.includes("one woman and one man"));
+  assert.ok(p.includes("gender"));
   assert.ok(p.includes("3–5"));
   assert.ok(p.includes("0-based index"));
   assert.ok(LINES_MAX >= 4);
