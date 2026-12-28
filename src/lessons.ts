@@ -12,6 +12,10 @@ import { cleanOps, looseMemory, memoryPrompt, memorySchema, memorySystem, pickMe
 import { cleanPracticeSet, practiceId, practicePrompt, practiceSchema, toPracticeSet, type PracticeSet } from "./practice";
 import { cleanListening, listeningId, listeningPrompt, listeningSchema, looseListeningSchema, type ListeningDialogue } from "./listening";
 import {
+  cleanCaught, cleanFlow, flowGradePrompt, flowId, flowPrompt, flowSchema, gradeSchema, looseFlowSchema, looseGradeSchema,
+  type FlowExercise, type FlowIdea,
+} from "./flow";
+import {
   cleanEpisodePart, cleanEpisodeQuestions, emptyEpisode, episodeId, episodePartPrompt, episodePartSchema, episodeQuizPrompt, episodeQuizSchema,
   looseEpisodePartSchema, looseEpisodeQuizSchema, readEpisodeCache, resumeEpisode, EPISODE_PARTS, type ListeningEpisode,
 } from "./episodes";
@@ -519,6 +523,28 @@ export async function loadListening(enrollmentId: number, c: Base, unit: Unit, f
   if (!dialogue) throw new Error("The model returned no usable dialogue.");
   await putCached(enrollmentId, key, dialogue);
   return dialogue;
+}
+
+// ---- Uninterrupted listening (#280): a two-voice conversation with key ideas, cached, then its grader ----
+
+export async function loadFlow(enrollmentId: number, c: Base, unit: Unit, fresh = false): Promise<FlowExercise> {
+  const key = flowId(c.level, unit.id);
+  const cached = fresh ? null : await getCached<FlowExercise>(enrollmentId, key);
+  if (cached) return cached;
+  const words = [...new Set(unit.steps.flatMap((s) => s.vocabulary))];
+  const grammar = [...new Set(unit.steps.flatMap((s) => s.grammar.map((g) => g.pattern)))];
+  const raw = await generate(flowSchema, systemPrompt(c), flowPrompt(c.level, unit.title, words, grammar), "practice", undefined, looseFlowSchema);
+  const flow = cleanFlow(raw);
+  if (!flow) throw new Error("The model returned no usable flow exercise.");
+  await putCached(enrollmentId, key, flow);
+  return flow;
+}
+
+/** Indexes of the key ideas the learner's notes mention; unusable or failed replies count as none (honest 0). */
+export async function gradeFlow(c: Base, ideas: FlowIdea[], text: string): Promise<number[]> {
+  const run = () => generate(gradeSchema, systemPrompt(c), flowGradePrompt(ideas, text), "check", undefined, looseGradeSchema);
+  const r = await run().catch(run).catch(() => null);
+  return r ? cleanCaught(r.caught, ideas.length) : [];
 }
 
 // ---- Listening episodes (#47): a 3–5 minute two-voice episode in cached parts, then its quiz ----
