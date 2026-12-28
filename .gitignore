@@ -38,3 +38,6 @@ playwright-report/
 # Local scratch output
 brag-output/
 .playwright-mcp/
+
+# OpenChamber browser captures
+.openchamber/
