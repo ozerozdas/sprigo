@@ -1242,5 +1242,5 @@ html[data-theme="dark"]:not([data-contrast="high"]) .nav-live{color:#e2c3e5}
 @media(max-width:767px){
   .unit-head .uh-row{flex-wrap:wrap}
 }
-.level-card .level-picker{margin-bottom:var(--s-4)}
+.level-card .level-picker,.card > .level-picker{margin-bottom:var(--s-4)}
 .learn-picker-gap{margin-top:var(--s-6)}

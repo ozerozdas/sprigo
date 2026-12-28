@@ -229,6 +229,7 @@ function LevelCard({ level, remaining, total, picker }: { level: Cefr; remaining
   const hasExam = !!course!.levels[level]!.checkpoint;
   if (!next && (done.has(checkpointId(level)) || (!hasExam && remaining === 0))) return (
     <div className="card" style={{ margin: "var(--s-3) 0 var(--s-6)", textAlign: "center" }}>
+      {picker}
       <h3 style={{ fontWeight: 900, fontSize: "var(--fs-20)" }}>{t("learn.courseDone", { level: name(level) })}</h3>
       <p className="muted small">{t("learn.courseDoneDesc")}</p>
     </div>
