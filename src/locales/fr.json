@@ -1695,5 +1695,20 @@
     "plainDesc": "Juste des leçons, de l'XP, des racines et ta progression quotidienne.",
     "note": "Tu peux changer ça à tout moment dans les Réglages.",
     "confirm": "Continuer"
+  },
+  "quickNote": {
+    "open": "Note rapide",
+    "title": "Note rapide",
+    "close": "Fermer",
+    "savingTo": "Enregistrement dans : {{target}}",
+    "journalTarget": "Journal d'aujourd'hui",
+    "placeholder": "Notez un mot, une expression ou une idée…",
+    "save": "Enregistrer la note",
+    "saved": "Enregistré dans {{target}}",
+    "empty": "Écrivez d'abord quelque chose.",
+    "full": "Cette note dépasserait la limite de {{max}} caractères. Raccourcissez-la pour l'enregistrer.",
+    "saveFailed": "La note n'a pas pu être enregistrée.",
+    "noteFull": "Cette note est déjà pleine. Modifiez-la sur la page Notes pour faire de la place.",
+    "openNotes": "Ouvrir Notes"
   }
 }

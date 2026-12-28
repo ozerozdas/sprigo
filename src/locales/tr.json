@@ -1650,5 +1650,20 @@
     "plainDesc": "Yalnızca dersler, XP, kökler ve günlük ilerlemen.",
     "note": "Bunu istediğin zaman Ayarlar'dan değiştirebilirsin.",
     "confirm": "Devam et"
+  },
+  "quickNote": {
+    "open": "Hızlı not",
+    "title": "Hızlı not",
+    "close": "Kapat",
+    "savingTo": "Kaydedilecek yer: {{target}}",
+    "journalTarget": "Bugünün günlüğü",
+    "placeholder": "Bir kelime, ifade ya da düşünce not et…",
+    "save": "Notu kaydet",
+    "saved": "Kaydedildi: {{target}}",
+    "empty": "Önce bir şey yaz.",
+    "full": "Bu not {{max}} karakter sınırını aşar. Kaydetmek için kısalt.",
+    "saveFailed": "Not kaydedilemedi.",
+    "noteFull": "Bu not zaten dolu. Yer açmak için Notları sayfasında düzenle.",
+    "openNotes": "Notları aç"
   }
 }

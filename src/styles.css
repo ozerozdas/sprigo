@@ -1148,3 +1148,40 @@ pre,code,kbd,samp{-webkit-user-select:text;user-select:text;cursor:text}
 }
 .wrapped-reward{display:inline-flex;align-items:center;gap:2px;margin-inline-start:var(--s-1);padding:2px 8px;border-radius:var(--r-pill);background:rgb(255 255 255 / .2);font-size:var(--fs-12)}
 .wrapped-reward svg{width:14px;height:14px}
+
+/* Quick note (#272): bottom-left, clear of the survey/scroll buttons, toast, bottom nav and lesson footer. */
+.quick-note{position:fixed;left:max(var(--s-5),env(safe-area-inset-left));bottom:calc(var(--s-5) + env(safe-area-inset-bottom));z-index:120}
+.quick-note-btn{
+  width:48px;height:48px;min-width:44px;min-height:44px;border-radius:var(--r-pill);display:flex;align-items:center;justify-content:center;
+  background:var(--blue);color:var(--on-accent);border:2px solid var(--blue-dark);box-shadow:0 var(--edge-2) 0 var(--blue-dark);
+  transition:transform .12s ease,filter .2s ease;
+}
+.quick-note-btn:hover{filter:brightness(1.08)}
+.quick-note-btn:active{transform:translateY(2px);box-shadow:0 var(--edge-1) 0 var(--blue-dark)}
+.quick-note-btn svg{width:24px;height:24px}
+.quick-note-panel{
+  position:absolute;left:0;bottom:calc(100% + var(--s-4));width:min(320px,calc(100vw - 2 * var(--s-5)));
+  max-height:calc(100vh - 220px);overflow-y:auto;display:flex;flex-direction:column;gap:var(--s-3);
+  padding:var(--s-5);border:2px solid var(--border);border-radius:var(--r-card);background:var(--card);box-shadow:var(--elev);
+  text-align:start;
+}
+.quick-note-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3)}
+.quick-note-title{margin:0;font-size:var(--fs-17);font-weight:900}
+.quick-note-close{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:var(--r);color:var(--text-muted)}
+.quick-note-close:hover{background:var(--surface);color:var(--text)}
+.quick-note-target{margin:0;color:var(--text-muted);overflow-wrap:anywhere}
+.quick-note-input{width:100%;resize:vertical;min-height:96px;max-height:40vh}
+.quick-note-msg-slot{min-height:1.5rem}
+.quick-note-msg{margin:0;font-weight:800;overflow-wrap:anywhere}
+.quick-note-msg[role="alert"]{color:var(--red)}
+.quick-note-msg[role="status"]{color:var(--green)}
+@media(max-width:767px){
+  /* Above the bottom nav, the episode mini-player, the toast and the survey pill. */
+  .quick-note{bottom:calc(152px + env(safe-area-inset-bottom))}
+}
+/* From the sidebar breakpoint on, stay clear of the sidebar and its profile chip. */
+@media(min-width:768px){
+  .quick-note{left:calc(var(--sidebar-w) + var(--s-5))}
+  /* An episode bar crosses the middle of the page: clear it and the toast above it. */
+  body:has(.episode-bar) .quick-note{bottom:calc(152px + env(safe-area-inset-bottom))}
+}

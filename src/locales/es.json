@@ -1695,5 +1695,20 @@
     "plainDesc": "Solo lecciones, XP, raíces y tu progreso diario.",
     "note": "Puedes cambiarlo cuando quieras en Ajustes.",
     "confirm": "Continuar"
+  },
+  "quickNote": {
+    "open": "Nota rápida",
+    "title": "Nota rápida",
+    "close": "Cerrar",
+    "savingTo": "Se guardará en: {{target}}",
+    "journalTarget": "Diario de hoy",
+    "placeholder": "Apunta una palabra, frase o idea…",
+    "save": "Guardar nota",
+    "saved": "Guardado en {{target}}",
+    "empty": "Escribe algo primero.",
+    "full": "Esta nota superaría el límite de {{max}} caracteres. Acórtala para guardarla.",
+    "saveFailed": "No se pudo guardar la nota.",
+    "noteFull": "Esta nota ya está llena. Edítala en la página Notas para hacer sitio.",
+    "openNotes": "Abrir Notas"
   }
 }

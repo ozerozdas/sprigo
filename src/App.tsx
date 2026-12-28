@@ -27,6 +27,7 @@ import { Writing } from "./Write";
 import { Listening } from "./Listen";
 import { Episode, EpisodePlayerBar } from "./Episode";
 import { Flow } from "./Flow";
+import { QuickNote } from "./QuickNoteWidget";
 import { stopEpisode } from "./episodePlayback";
 import { parseListeningId } from "./listening";
 import { parseFlowId } from "./flows";
@@ -265,7 +266,7 @@ export default function App() {
     // focusin for the keyboard; pointerdown too, because WebKit (the macOS app) doesn't focus a clicked button
     const f = (e: Event) => {
       const el = (e.target as HTMLElement).closest?.<HTMLElement>("button, a, input, select, textarea, [tabindex]");
-      if (!el || el.closest(".sheet")) return;
+      if (!el || el.closest(".sheet") || el.closest(".quick-note")) return;
       back.current.sheet = el;
       if (!el.closest(".lesson-overlay")) back.current.lesson = el;
     };
@@ -471,6 +472,7 @@ export default function App() {
         : /^(chat|call|rehearse|drill):/.test(lessonId) ? (talk && talkCh && <Chat key={lessonId} talk={talk} ch={talkCh} />) : <Lesson id={lessonId} />)}
       </div>
       <EpisodePlayerBar />
+      <QuickNote />
       </>}
       {profile && wrappedYear !== null && <Wrapped year={wrappedYear} onClose={closeWrapped} />}
 

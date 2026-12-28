@@ -1658,5 +1658,20 @@
     "plainDesc": "Just lessons, XP, roots and your daily progress.",
     "note": "You can change this anytime in Settings.",
     "confirm": "Continue"
+  },
+  "quickNote": {
+    "open": "Quick note",
+    "title": "Quick note",
+    "close": "Close",
+    "savingTo": "Saving to: {{target}}",
+    "journalTarget": "Today's journal",
+    "placeholder": "Jot down a word, phrase or thought…",
+    "save": "Save note",
+    "saved": "Saved to {{target}}",
+    "empty": "Write something first.",
+    "full": "This note would go over the {{max}}-character limit. Shorten it to save.",
+    "saveFailed": "The note could not be saved.",
+    "noteFull": "This note is already full. Edit it on the Notes page to make room.",
+    "openNotes": "Open Notes"
   }
 }
