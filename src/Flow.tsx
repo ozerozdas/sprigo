@@ -10,7 +10,7 @@ import { prewarm, speak, stopSpeaking, type Voice } from "./tts";
 import { gradeFlow, loadFlow } from "./lessons";
 import { speakerVoices } from "./listening";
 import { EPISODE_SPEEDS } from "./episodes";
-import { flowGems, flowXp, type FlowExercise } from "./flow";
+import { flowGems, flowXp, type FlowExercise } from "./flows";
 import { Words } from "./Words";
 import { dirOf, nativeDir } from "./textDir";
 import { recordSession, today, xpMult } from "./progress";

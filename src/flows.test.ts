@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   FLOW_IDEAS_MAX, FLOW_LINES_MAX, cleanCaught, cleanFlow, flowGems, flowGradePrompt, flowId, flowPrompt, flowSchema, flowXp,
   looseFlowSchema, parseFlowId,
-} from "./flow.ts";
+} from "./flows.ts";
 
 const l = (speaker: string, text: string, translation = "x") => ({ speaker, text, translation });
 const idea = (text: string, translation = "y") => ({ text, translation });

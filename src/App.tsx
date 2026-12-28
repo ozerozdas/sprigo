@@ -29,7 +29,7 @@ import { Episode, EpisodePlayerBar } from "./Episode";
 import { Flow } from "./Flow";
 import { stopEpisode } from "./episodePlayback";
 import { parseListeningId } from "./listening";
-import { parseFlowId } from "./flow";
+import { parseFlowId } from "./flows";
 import { parseEpisodeId } from "./episodes";
 import { Learn } from "./screens/Learn";
 import { Garden } from "./screens/Garden";
