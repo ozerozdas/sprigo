@@ -137,6 +137,12 @@ export function Practice() {
   const conjTenses = course && enrollment ? tensesFor(course.iso, enrollment.level) : [];
   const listenLevel = enrollment ? course?.levels[enrollment.level] : undefined;
   const listenUnit = listenLevel ? currentUnit(listenLevel, done) : null;
+  // One suggested next step: fix mistakes, then due words, else a tutor lesson.
+  const hero = mistakes
+    ? { icon: "refresh" as IconName, title: t("practice.mistakes"), desc: t("practice.mistakesCount", { count: mistakes }), run: () => start("practice-mistakes") }
+    : due && words.length >= LISTEN_MIN_WORDS
+    ? { icon: "refresh" as IconName, title: t("practice.due"), desc: t("practice.dueDesc", { count: due }), run: () => start("practice-due") }
+    : { icon: "video" as IconName, title: t("tutor.card"), desc: t("tutor.cardDesc"), run: () => openSheet(<TutorSheet />) };
   // A tile per activity; `locked` = its prerequisite is missing. Tiles always describe the activity; the click toasts why it's locked.
   const card = (onClick: () => void, icon: IconName, bg: string, fg: string, title: string, desc: string, locked = false) => (
     <button className="card practice-tile" data-locked={locked || undefined} onClick={onClick} title={`${title}\n${desc}`}>
@@ -171,6 +177,11 @@ export function Practice() {
       </div>
       <div id="prac-panel" role="tabpanel" aria-labelledby={`prac-tab-${tab}`}>
         {tab === "activities" && <>
+          <div className="card practice-hero">
+            <span style={iconBox("var(--green-tint)", "var(--green)", 56, "var(--r)")}><Icon name={hero.icon} /></span>
+            <span className="od-field od-fill"><span className="practice-hero-kicker">{t("practice.recommended")}</span><b>{hero.title}</b><span className="muted small">{hero.desc}</span></span>
+            <button className="btn btn-primary" onClick={hero.run}>{t("learn.start")}</button>
+          </div>
           {group(t("practice.groups.speak"), [
             <Fragment key="tutor">{card(() => openSheet(<TutorSheet />), "video", "var(--green-tint)", "var(--green)", t("tutor.card"), t("tutor.cardDesc"))}</Fragment>,
             /* Speaking: bundled Whisper (DECISIONS D2). */

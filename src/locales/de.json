@@ -157,6 +157,7 @@
     "roundsUnmeasured": "— : nicht gemessen (Sprachanalyse aus oder nichts gesagt).",
     "title": "Übungsbereich",
     "subtitle": "Persönliche Wiederholung für deine Schwachstellen.",
+    "recommended": "Recommended for today",
     "mistakes": "Fehler korrigieren",
     "mistakesCount_one": "{{count}} Frage wartet auf dich",
     "mistakesCount_other": "{{count}} Fragen warten auf dich",

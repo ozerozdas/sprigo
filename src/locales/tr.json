@@ -157,6 +157,7 @@
     "roundsUnmeasured": "— : ölçülmedi (ses analizi kapalı ya da hiç konuşulmadı).",
     "title": "Pratik Merkezi",
     "subtitle": "Zayıf noktalarına odaklanan kişisel tekrar.",
+    "recommended": "Bugün için önerilen",
     "mistakes": "Hatalarını düzelt",
     "mistakesCount_one": "{{count}} soru seni bekliyor",
     "mistakesCount_other": "{{count}} soru seni bekliyor",

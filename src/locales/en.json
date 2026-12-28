@@ -157,6 +157,7 @@
     "roundsUnmeasured": "— : not measured (voice analysis off, or nothing was said).",
     "title": "Practice Hub",
     "subtitle": "Personal review focused on your weak spots.",
+    "recommended": "Recommended for today",
     "mistakes": "Fix your mistakes",
     "mistakesCount_one": "{{count}} question waiting for you",
     "mistakesCount_other": "{{count}} questions waiting for you",

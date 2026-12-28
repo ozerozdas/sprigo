@@ -1244,3 +1244,14 @@ html[data-theme="dark"]:not([data-contrast="high"]) .nav-live{color:#e2c3e5}
 }
 .level-card .level-picker,.card > .level-picker{margin-bottom:var(--s-4)}
 .learn-picker-gap{margin-top:var(--s-6)}
+/* ===== UI polish step 5: practice ===== */
+.practice-hero{display:flex;align-items:center;gap:var(--s-5);padding:var(--s-5);margin-bottom:var(--s-6);border-color:var(--green-tint-border);background:var(--green-tint)}
+.practice-hero b{font-size:var(--fs-17)}
+.practice-hero-kicker{font-size:var(--fs-12);font-weight:800;color:var(--green-dark)}
+html[data-theme="dark"]:not([data-contrast="high"]) .practice-hero-kicker{color:var(--green-bright)}
+@media(max-width:520px){.practice-hero{flex-wrap:wrap}.practice-hero .btn{width:100%}}
+/* Tiles: two lines for title and description instead of one truncated line. */
+.practice-tile b,.practice-tile > .muted{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.practice-tile > .muted{min-height:calc(2 * 1.4em);line-height:1.4}
+/* Locked: still "not yet", but not a ghost. */
+.practice-tile[data-locked] > span:first-child{filter:grayscale(.6);opacity:.7}
