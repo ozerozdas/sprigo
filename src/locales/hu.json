@@ -1633,6 +1633,8 @@
     "saved": "Mentve ide: {{target}}",
     "empty": "Előbb írj valamit.",
     "full": "Ez a jegyzet túllépné a {{max}} karakteres korlátot. Rövidítsd le a mentéshez.",
-    "saveFailed": "A jegyzetet nem sikerült menteni."
+    "saveFailed": "A jegyzetet nem sikerült menteni.",
+    "noteFull": "Ez a jegyzet már megtelt. Szerkeszd a Jegyzetek oldalon, hogy helyet csinálj.",
+    "openNotes": "Jegyzetek megnyitása"
   }
 }

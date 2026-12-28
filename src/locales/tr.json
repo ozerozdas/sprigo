@@ -1622,9 +1622,11 @@
     "journalTarget": "Bugünün günlüğü",
     "placeholder": "Bir kelime, ifade ya da düşünce not et…",
     "save": "Notu kaydet",
-    "saved": "{{target}} bölümüne kaydedildi",
+    "saved": "Kaydedildi: {{target}}",
     "empty": "Önce bir şey yaz.",
     "full": "Bu not {{max}} karakter sınırını aşar. Kaydetmek için kısalt.",
-    "saveFailed": "Not kaydedilemedi."
+    "saveFailed": "Not kaydedilemedi.",
+    "noteFull": "Bu not zaten dolu. Yer açmak için Notları sayfasında düzenle.",
+    "openNotes": "Notları aç"
   }
 }

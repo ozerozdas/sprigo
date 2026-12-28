@@ -40,8 +40,16 @@ test("append refuses empty and over-limit notes instead of truncating", () => {
   assert.deepEqual(appendText("hola", "  \n ", 100), { ok: false, reason: "empty" });
   assert.deepEqual(appendText("hola", "amigo", "hola\n\namigo".length), { ok: true, text: "hola\n\namigo" });
   assert.deepEqual(appendText("hola", "amigo", "hola\n\namigo".length - 1), { ok: false, reason: "full" });
-  assert.deepEqual(appendText("x".repeat(NOTE_MAX), "more", NOTE_MAX), { ok: false, reason: "full" });
   assert.deepEqual(appendText("", "x".repeat(JOURNAL_MAX + 1), JOURNAL_MAX), { ok: false, reason: "full" });
+});
+
+test("a full existing note is reported as noteFull, not as a draft that is too long", () => {
+  assert.deepEqual(appendText("x".repeat(NOTE_MAX), "more", NOTE_MAX), { ok: false, reason: "noteFull" });
+  // At max-2 there is room for the separator only: even a one-character draft cannot be appended.
+  assert.deepEqual(appendText("x".repeat(NOTE_MAX - 2), "a", NOTE_MAX), { ok: false, reason: "noteFull" });
+  // At max-3 a one-character draft would fit, so a longer draft is simply too long.
+  assert.deepEqual(appendText("x".repeat(NOTE_MAX - 3), "ab", NOTE_MAX), { ok: false, reason: "full" });
+  assert.deepEqual(appendText("x".repeat(NOTE_MAX - 3), "a", NOTE_MAX).ok, true);
 });
 
 test("no lesson, or no course, saves to today's journal", () => {
@@ -70,9 +78,22 @@ test("story, write, listen and episode ids use their own level:unit, even when t
   assert.equal(unit(resolveQuickNoteTarget({ course, level: "A1", lessonId: "story:A1:missing", day })).title, "Greetings & Introductions");
 });
 
-test("unit test and chest ids find the unit, preferring the learner's level", () => {
+test("unit test and chest ids find the unit, preferring the viewed level over the enrollment level", () => {
   assert.equal(unit(resolveQuickNoteTarget({ course, level: "A2", lessonId: "unit-test:greetings", day: "2026-06-15" })).title, "A2 Greetings");
   assert.equal(unit(resolveQuickNoteTarget({ course, level: "A1", lessonId: "greetings:chest", day: "2026-06-15" })).title, "Greetings & Introductions");
+  // Viewing an earlier level while enrolled in a later one resolves that level's unit.
+  assert.equal(unit(resolveQuickNoteTarget({ course, level: "A2", viewLevel: "A1", lessonId: "unit-test:greetings", day: "2026-06-15" })).ref, "A1:greetings");
+  assert.equal(unit(resolveQuickNoteTarget({ course, level: "A2", viewLevel: "A1", lessonId: "greetings:chest", day: "2026-06-15" })).ref, "A1:greetings");
+  assert.equal(unit(resolveQuickNoteTarget({ course, level: "A1", viewLevel: "A2", lessonId: "unit-test:greetings", day: "2026-06-15" })).ref, "A2:greetings");
+});
+
+test("a unit cards deck saves to that unit; named decks keep the current-unit fallback", () => {
+  const day = "2026-06-15";
+  assert.equal(unit(resolveQuickNoteTarget({ course, level: "A2", viewLevel: "A1", lessonId: "cards:greetings", day })).ref, "A1:greetings");
+  assert.equal(unit(resolveQuickNoteTarget({ course, level: "A1", lessonId: "cards:numbers", day })).title, "Numbers & Colors");
+  // "due" and "all" are not unit ids; the current unit (A1, first unfinished) is the fallback.
+  assert.equal(unit(resolveQuickNoteTarget({ course, level: "A1", lessonId: "cards:due", day })).ref, "A1:greetings");
+  assert.equal(unit(resolveQuickNoteTarget({ course, level: "A1", lessonId: "cards:all", day })).ref, "A1:greetings");
 });
 
 test("lessons without a unit id use the first unfinished unit of the learner's level", () => {

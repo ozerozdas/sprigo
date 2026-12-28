@@ -12,15 +12,19 @@ export type QuickNoteTarget =
 
 export type AppendResult =
   | { ok: true; text: string }
-  | { ok: false; reason: "empty" | "full" };
+  | { ok: false; reason: "empty" | "full" | "noteFull" };
 
-/** Appends a new note to `existing`; never truncates. `empty` when there is nothing to add, `full` when it would exceed `max`. */
+/** Appends a new note to `existing`; never truncates. `empty` when there is nothing to add, `noteFull` when even a
+ *  one-character note would not fit beside the existing text, `full` when the draft itself is too long. */
 export function appendText(existing: string, addition: string, max: number): AppendResult {
   const add = addition.replace(/\r\n?/g, "\n").trim();
   if (!add) return { ok: false, reason: "empty" };
   const base = existing.replace(/\r\n?/g, "\n").trim();
   const text = base ? `${base}\n\n${add}` : add;
-  if (text.length > max) return { ok: false, reason: "full" };
+  if (text.length > max) {
+    const minNeeded = base.length + (base ? 2 : 0) + 1;
+    return { ok: false, reason: minNeeded > max ? "noteFull" : "full" };
+  }
   return { ok: true, text };
 }
 
@@ -40,11 +44,13 @@ function parseWriteTarget(id: string) {
 export function resolveQuickNoteTarget(input: {
   course: Course | null | undefined;
   level?: Cefr | null;
+  /** The level open on the Learn path, which may be an earlier level than the active enrollment. */
+  viewLevel?: Cefr | null;
   lessonId?: string | null;
   done?: Set<string>;
   day: string;
 }): QuickNoteTarget {
-  const { course, level, lessonId, done = new Set<string>(), day } = input;
+  const { course, level, viewLevel, lessonId, done = new Set<string>(), day } = input;
   const journal: QuickNoteTarget = { kind: "journal", day };
   if (!lessonId || !course) return journal;
 
@@ -53,7 +59,8 @@ export function resolveQuickNoteTarget(input: {
     return unit ? { kind: "unit", ref: unitRef(lv, unitId), level: lv, unitId, title: unit.title } : null;
   };
   const findUnit = (unitId: string): QuickNoteTarget | null => {
-    const order = level ? [level, ...CEFR.filter((l) => l !== level)] : CEFR;
+    const preferred = viewLevel ?? level;
+    const order = preferred ? [preferred, ...CEFR.filter((l) => l !== preferred)] : CEFR;
     for (const lv of order) {
       const target = unitAt(lv, unitId);
       if (target) return target;
@@ -78,6 +85,14 @@ export function resolveQuickNoteTarget(input: {
 
   if (lessonId.startsWith("unit-test:")) return findUnit(lessonId.slice(10)) ?? journal;
   if (lessonId.endsWith(":chest")) return findUnit(lessonId.slice(0, -6)) ?? journal;
+  if (lessonId.startsWith("cards:")) {
+    const deck = lessonId.slice(6);
+    // Named decks (all words, due only) have no unit; a unit id opens that unit's deck.
+    if (deck !== "due" && deck !== "all") {
+      const target = findUnit(deck);
+      if (target) return target;
+    }
+  }
 
   // Practice, checkpoints and live lessons have no unit in their id: use the learner's current unit.
   if (!level) return journal;

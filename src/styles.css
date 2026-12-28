@@ -1171,10 +1171,17 @@ pre,code,kbd,samp{-webkit-user-select:text;user-select:text;cursor:text}
 .quick-note-close:hover{background:var(--surface);color:var(--text)}
 .quick-note-target{margin:0;color:var(--text-muted);overflow-wrap:anywhere}
 .quick-note-input{width:100%;resize:vertical;min-height:96px;max-height:40vh}
+.quick-note-msg-slot{min-height:1.5rem}
 .quick-note-msg{margin:0;font-weight:800;overflow-wrap:anywhere}
 .quick-note-msg[role="alert"]{color:var(--red)}
 .quick-note-msg[role="status"]{color:var(--green)}
 @media(max-width:767px){
   /* Above the bottom nav, the episode mini-player, the toast and the survey pill. */
   .quick-note{bottom:calc(152px + env(safe-area-inset-bottom))}
+}
+/* From the sidebar breakpoint on, stay clear of the sidebar and its profile chip. */
+@media(min-width:768px){
+  .quick-note{left:calc(var(--sidebar-w) + var(--s-5))}
+  /* An episode bar crosses the middle of the page: clear it and the toast above it. */
+  body:has(.episode-bar) .quick-note{bottom:calc(152px + env(safe-area-inset-bottom))}
 }

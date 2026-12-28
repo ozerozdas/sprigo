@@ -1670,6 +1670,8 @@
     "saved": "Enregistré dans {{target}}",
     "empty": "Écrivez d'abord quelque chose.",
     "full": "Cette note dépasserait la limite de {{max}} caractères. Raccourcissez-la pour l'enregistrer.",
-    "saveFailed": "La note n'a pas pu être enregistrée."
+    "saveFailed": "La note n'a pas pu être enregistrée.",
+    "noteFull": "Cette note est déjà pleine. Modifiez-la sur la page Notes pour faire de la place.",
+    "openNotes": "Ouvrir Notes"
   }
 }

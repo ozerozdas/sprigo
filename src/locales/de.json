@@ -1633,6 +1633,8 @@
     "saved": "In {{target}} gespeichert",
     "empty": "Schreib zuerst etwas.",
     "full": "Diese Notiz überschreitet das Limit von {{max}} Zeichen. Kürze sie, um zu speichern.",
-    "saveFailed": "Die Notiz konnte nicht gespeichert werden."
+    "saveFailed": "Die Notiz konnte nicht gespeichert werden.",
+    "noteFull": "Diese Notiz ist bereits voll. Kürze sie auf der Seite „Notizen“, um Platz zu schaffen.",
+    "openNotes": "Notizen öffnen"
   }
 }

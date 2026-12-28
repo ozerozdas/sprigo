@@ -1670,6 +1670,8 @@
     "saved": "Guardado en {{target}}",
     "empty": "Escribe algo primero.",
     "full": "Esta nota superaría el límite de {{max}} caracteres. Acórtala para guardarla.",
-    "saveFailed": "No se pudo guardar la nota."
+    "saveFailed": "No se pudo guardar la nota.",
+    "noteFull": "Esta nota ya está llena. Edítala en la página Notas para hacer sitio.",
+    "openNotes": "Abrir Notas"
   }
 }

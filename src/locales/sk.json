@@ -1707,6 +1707,8 @@
     "saved": "Uložené do {{target}}",
     "empty": "Najprv niečo napíšte.",
     "full": "Táto poznámka by prekročila limit {{max}} znakov. Skráťte ju, aby sa dala uložiť.",
-    "saveFailed": "Poznámku sa nepodarilo uložiť."
+    "saveFailed": "Poznámku sa nepodarilo uložiť.",
+    "noteFull": "Táto poznámka je už plná. Upravte ju na stránke Poznámky, aby ste uvoľnili miesto.",
+    "openNotes": "Otvoriť poznámky"
   }
 }

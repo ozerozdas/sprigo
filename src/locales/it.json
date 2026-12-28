@@ -1670,6 +1670,8 @@
     "saved": "Salvato in {{target}}",
     "empty": "Scrivi prima qualcosa.",
     "full": "Questa nota supererebbe il limite di {{max}} caratteri. Accorciala per salvarla.",
-    "saveFailed": "Non è stato possibile salvare la nota."
+    "saveFailed": "Non è stato possibile salvare la nota.",
+    "noteFull": "Questa nota è già piena. Modificala nella pagina Note per fare spazio.",
+    "openNotes": "Apri Note"
   }
 }
