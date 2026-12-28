@@ -11,7 +11,7 @@ export const BANK = ["Buenos", "días"];
 export const FORM = "hablamos";
 
 const FIELDS: Record<string, unknown> = {
-  phrase: "hola", sentence: "Buenos días", translation: "hello", note: "A friendly greeting.",
+  phrase: "hola", sentence: "Buenos días", translation: "hello", note: "A friendly greeting.", lemma: "hablar", pos: "verb",
   prompt: "Which word means “hello”?", options: ["hola", "adiós", "gracias"], answer_index: 0,
   audio_text: "hola", emoji: "👋", sentence_with_blank: "___, amigo.", sentence_start: "Hola,", wrong_sentence: "Hola amigo es.",
   dialogue_lines: ["Ana: ¡Hola!", "Luis: ¿Qué tal?"], source_sentence: "hello", answer: "hola", accepted_answers: [],
@@ -38,6 +38,24 @@ const isListening = (s: any) =>
   s?.type === "object" && s.properties?.lines?.type === "array" && s.properties?.questions?.type === "array"
   && !("after_line" in (s.properties.questions.items?.properties ?? {}));
 
+// #280: an uninterrupted listening exercise (title + lines + key ideas) and its grader (idea indexes caught).
+const FLOW = {
+  title: "En el mercado",
+  lines: [
+    { speaker: "Ana", text: "Hola, Luis.", translation: "Hi, Luis." },
+    { speaker: "Luis", text: "Hola, Ana. ¿Qué tomas?", translation: "Hi, Ana. What will you have?" },
+    { speaker: "Ana", text: "Un café con leche, por favor.", translation: "A coffee with milk, please." },
+    { speaker: "Luis", text: "Enseguida.", translation: "Right away." },
+  ],
+  ideas: [
+    { text: "Ana pide un café.", translation: "Ana orders a coffee." },
+    { text: "Luis trabaja en el café.", translation: "Luis works at the café." },
+    { text: "Ana saluda a Luis.", translation: "Ana greets Luis." },
+  ],
+};
+const isFlow = (s: any) => s?.type === "object" && s.properties?.lines?.type === "array" && s.properties?.ideas?.type === "array";
+const isFlowGrade = (s: any) => s?.type === "object" && s.properties?.caught?.type === "array";
+
 // #47: one cached part of a longer listening episode (title + lines, no questions yet).
 const EPISODE_PART = {
   title: "Un paseo por Sevilla",
@@ -53,6 +71,8 @@ const isEpisodePart = (s: any) =>
   && !("questions" in s.properties);
 
 function fill(s: any, key = ""): unknown {
+  if (isFlow(s)) return FLOW;
+  if (isFlowGrade(s)) return { caught: [0] }; // the learner caught the first idea only
   if (isEpisodePart(s)) return EPISODE_PART;
   if (isListening(s)) return LISTENING;
   if (key in FIELDS && jsonType(FIELDS[key]) === s.type) return FIELDS[key]; // `answer` is a string in translate, an index in stories
