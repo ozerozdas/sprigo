@@ -12,7 +12,7 @@ export const GOALS = ["general", ...LEARNING_GOALS] as const satisfies readonly 
 // correction keeps the same meaning, length and register and never rewrites a sentence that is acceptable as it is.
 const GOAL_LINES: Record<LearningGoal, string> = {
   general: "",
-  everyday: "The learner's goal is everyday conversation: intelligibility comes first. Treat small article or inflection slips that do not change the meaning as acceptable: leave them uncorrected and mention at most one gently in the note.",
+  everyday: "The learner's goal is everyday conversation: intelligibility comes first. Copy the learner's sentence exactly as `corrected` when only a small slip is wrong: never add articles like \"a\", \"an\", \"un\" or \"el\" — never turn \"He is doctor\" into \"He is a doctor\" or \"Quiero leer libro\" into \"Quiero leer un libro\": leave them uncorrected and copy the learner's words. En español, no añadas un, una, el o la. Mention at most one slip gently in the note; fix only real misunderstandings, with a minimal fix.",
   travel: "The learner's goal is travel: practical phrases and being understood matter most. Correct only what would block communication or sound impolite; where the sentence is already acceptable, leave it unchanged, and when correcting prefer the natural, polite form of the same sentence.",
   work: "The learner's goal is work: expect a professional register and clear wording. Treat informal wording, slang and register slips as mistakes worth fixing, with a minimal fix to the same sentence.",
   exam: "The learner's goal is an exam: be strict about grammar, spelling and accuracy. Treat every error, however small, as a mistake worth fixing, with a minimal fix to the same sentence.",
