@@ -1631,13 +1631,16 @@
     "transcript": "Metin",
     "missedTitle": "Kaçırdığın fikirler",
     "allCaught": "Bütün fikirleri yakaladın!",
-    "missedIdea": "Kaçırılan fikir {{n}}",
+    "missedIdea": "Kaçırdığın fikir {{n}}",
     "couldntHear": "Duyamadım",
     "didntKnowWord": "Kelimeyi bilmiyordum",
-    "tapWordHint": "Kelimeyi kelime listene eklemek için dokun.",
+    "tapWordHint": "Kelimeyi Kelimelerim'e eklemek için dokun.",
     "revealHint": "Yazdıklarını metinle karşılaştır.",
     "finish": "Bitir",
-    "done": "Dinleme tamamlandı!"
+    "done": "Dinleme tamamlandı!",
+    "played": "Dinlendi",
+    "gradeFailed": "Notların şu anda kontrol edilemedi. Tekrar dene.",
+    "failed": "Bu dinleme alıştırması hazırlanamadı. Tekrar dene."
   },
   "game": {
     "title": "Öğrenme tarzını seç",

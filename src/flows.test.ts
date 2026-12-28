@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   FLOW_IDEAS_MAX, FLOW_LINES_MAX, cleanCaught, cleanFlow, flowGems, flowGradePrompt, flowId, flowPrompt, flowSchema, flowXp,
-  looseFlowSchema, parseFlowId,
+  looseFlowSchema, mergeCaught, parseFlowId,
 } from "./flows.ts";
 
 const l = (speaker: string, text: string, translation = "x") => ({ speaker, text, translation });
@@ -58,20 +58,28 @@ test("cleanFlow drops unusable lines and ideas, caps length, and trims text", ()
   assert.deepEqual(out.ideas[0], { text: "Primera idea", translation: "primera" });
 });
 
-test("cleanFlow rejects a single-speaker conversation or fewer than three ideas", () => {
-  assert.equal(cleanFlow({ title: "x", lines: [l("Ana", "a"), l("Ana", "b")], ideas: raw.ideas }), null);
+test("cleanFlow rejects a single-speaker conversation, fewer than four lines or fewer than three ideas", () => {
+  assert.equal(cleanFlow({ title: "x", lines: [l("Ana", "a"), l("Ana", "b"), l("Ana", "c"), l("Ana", "d")], ideas: raw.ideas }), null);
+  assert.equal(cleanFlow({ title: "x", lines: raw.lines.slice(0, 3), ideas: raw.ideas }), null);
+  assert.equal(cleanFlow({ title: "x", lines: raw.lines.slice(0, 2), ideas: raw.ideas }), null);
   assert.equal(cleanFlow({ title: "x", lines: raw.lines, ideas: raw.ideas.slice(0, 2) }), null);
   assert.equal(cleanFlow({ title: "x", lines: raw.lines, ideas: [idea("a"), idea(""), idea("b")] }), null);
 });
 
-test("cleanCaught keeps in-range whole numbers once, sorted, and drops everything else", () => {
-  assert.deepEqual(cleanCaught([2, 0, 2, 5, -1, 1.5, "1", null, 3], 4), [0, 2, 3]);
+test("cleanCaught keeps in-range whole numbers (including numeric strings) once, sorted, and drops everything else", () => {
+  assert.deepEqual(cleanCaught([2, 0, 2, 5, -1, 1.5, "1", " 3 ", "2.5", "", null, true, 3], 4), [0, 1, 2, 3]);
   assert.deepEqual(cleanCaught([], 3), []);
   assert.deepEqual(cleanCaught([0, 1, 2], 0), []);
 });
 
-test("the prompt asks for two speakers, 4–10 lines of 8–16 words, ideas, the level and the unit's material", () => {
-  const p = flowPrompt("A2", "At the café", ["café", "leche"], ["ser vs estar"]);
+test("mergeCaught keeps every idea caught in either round, sorted and unique", () => {
+  assert.deepEqual(mergeCaught([2, 0], [0, 1]), [0, 1, 2]);
+  assert.deepEqual(mergeCaught([], [1]), [1]);
+  assert.deepEqual(mergeCaught([2], []), [2]);
+});
+
+test("the prompt asks for two speakers, 4–10 lines of 8–16 words, 3–6 covering ideas, the level and the unit's material", () => {
+  const p = flowPrompt("A2", "At the café", ["café", "leche"], ["ser vs estar"], "en");
   assert.ok(p.includes("A2"));
   assert.ok(p.includes("At the café"));
   assert.ok(p.includes("café, leche"));
@@ -79,7 +87,11 @@ test("the prompt asks for two speakers, 4–10 lines of 8–16 words, ideas, the
   assert.ok(p.includes("exactly two speakers"));
   assert.ok(p.includes("4–10"));
   assert.ok(p.includes("8–16 words"));
-  assert.ok(p.includes("ideas"));
+  assert.ok(p.includes("3–6 key ideas"));
+  assert.ok(p.includes("main point"));
+  assert.ok(p.includes("cover the whole conversation"));
+  assert.ok(p.includes("in English"));
+  assert.ok(flowPrompt("A2", "Unit").includes("the learner's language"));
 });
 
 test("the grade prompt lists ideas with translations and asks to match meaning in any language", () => {

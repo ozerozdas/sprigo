@@ -1682,7 +1682,10 @@
     "tapWordHint": "Toca una palabra para añadirla a tus palabras.",
     "revealHint": "Compara lo que escribiste con la transcripción.",
     "finish": "Terminar",
-    "done": "¡Escucha completada!"
+    "done": "¡Escucha completada!",
+    "played": "Escuchado",
+    "gradeFailed": "No se pudieron revisar tus notas ahora. Inténtalo de nuevo.",
+    "failed": "No se pudo preparar este ejercicio de escucha. Inténtalo de nuevo."
   },
   "game": {
     "title": "Elige tu estilo de aprendizaje",

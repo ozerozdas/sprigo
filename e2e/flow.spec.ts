@@ -89,7 +89,8 @@ test("listen in three rounds, see the idea score, and add a missed word from the
   // Round 1: play once at normal speed, write what was understood, grade the notes.
   await dialog.getByRole("button", { name: "Play conversation" }).click();
   await hearAll(page, 0);
-  expect((await rates(page)).slice(0, 4)).toEqual([1, 1, 1, 1]);
+  expect((await rates(page)).slice(0, 4)).toEqual([1, 1, 1, 1]); // the learner's voice speed setting (1 by default)
+  await expect(dialog.getByRole("button", { name: "Listened" })).toBeDisabled();
   await dialog.getByLabel("What did you understand?").fill("Ana pide un café.");
   await dialog.getByRole("button", { name: "Check my notes" }).click();
   await expect(dialog.getByRole("heading", { name: "Round 2" })).toBeVisible();
@@ -140,4 +141,45 @@ test("listen in three rounds, see the idea score, and add a missed word from the
   // The tapped word is in My words.
   await page.getByRole("tab", { name: "My words" }).click();
   await expect(page.locator(".word-chip", { hasText: "hablar" })).toBeVisible();
+});
+
+test("checking notes stops audio mid-play and the final round plays at the default speed", async ({ page }) => {
+  await onboard(page);
+  await page.getByRole("button", { name: "Practice" }).click();
+  await page.getByRole("button", { name: /Uninterrupted listening/ }).click();
+  const dialog = page.getByRole("dialog", { name: "En el mercado" });
+  const pending = () => page.evaluate(() => (window as any).__speechPending() as number);
+
+  // Round 1: check notes while the conversation is still playing; playback stops and no further line is spoken.
+  await dialog.getByRole("button", { name: "Play conversation" }).click();
+  await expect.poll(async () => (await rates(page)).length).toBe(1);
+  expect(await pending()).toBe(1);
+  await dialog.getByLabel("What did you understand?").fill("Ana pide un café.");
+  await dialog.getByRole("button", { name: "Check my notes" }).click();
+  await expect(dialog.getByRole("heading", { name: "Round 2" })).toBeVisible();
+  expect(await pending()).toBe(0);
+  await finishSpeech(page); // a line still hanging from round 1 must not carry the conversation on
+  await page.waitForTimeout(150);
+  expect(await rates(page)).toHaveLength(1);
+
+  // Round 2: checking notes mid-play also stops audio.
+  await dialog.getByRole("button", { name: "Play conversation" }).click();
+  await expect.poll(async () => (await rates(page)).length).toBe(2);
+  await dialog.getByRole("button", { name: "Check my notes" }).click();
+  await expect(dialog.getByRole("heading", { name: "Final round" })).toBeVisible();
+  expect(await pending()).toBe(0);
+  await finishSpeech(page);
+  await page.waitForTimeout(150);
+  expect(await rates(page)).toHaveLength(2);
+
+  // Final round: Continue waits for the play-through; playback uses the learner's speed setting (1 by default).
+  const cont = dialog.getByRole("button", { name: "Continue", exact: true });
+  await expect(cont).toBeDisabled();
+  await dialog.getByRole("button", { name: "Play conversation" }).click();
+  await hearAll(page, 2);
+  expect((await rates(page)).slice(2)).toEqual([1, 1, 1, 1]);
+  await expect(dialog.getByRole("button", { name: "Listened" })).toBeDisabled();
+  await expect(cont).toBeEnabled();
+  await cont.click();
+  await expect(dialog.getByText("Hola, Luis.")).toBeVisible();
 });

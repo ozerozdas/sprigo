@@ -1645,7 +1645,10 @@
     "tapWordHint": "Koppints egy szóra, hogy hozzáadd a szavaidhoz.",
     "revealHint": "Hasonlítsd össze az írásodat az átirattal.",
     "finish": "Befejezés",
-    "done": "Hallgatás kész!"
+    "done": "Hallgatás kész!",
+    "played": "Meghallgatva",
+    "gradeFailed": "Most nem sikerült ellenőrizni a jegyzeteidet. Próbáld újra.",
+    "failed": "Nem sikerült előkészíteni ezt a hallgatási feladatot. Próbáld újra."
   },
   "game": {
     "title": "Válaszd ki a tanulási stílusodat",

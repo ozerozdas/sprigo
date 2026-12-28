@@ -1640,12 +1640,15 @@
     "missedTitle": "Verpasste Ideen",
     "allCaught": "Du hast jede Idee erfasst!",
     "missedIdea": "Verpasste Idee {{n}}",
-    "couldntHear": "Nicht gehört",
+    "couldntHear": "Ich habe es nicht gehört",
     "didntKnowWord": "Wort nicht gekannt",
     "tapWordHint": "Tippe auf ein Wort, um es deinen Wörtern hinzuzufügen.",
     "revealHint": "Vergleiche das Geschriebene mit dem Transkript.",
     "finish": "Fertig",
-    "done": "Hören abgeschlossen!"
+    "done": "Hören abgeschlossen!",
+    "played": "Gehört",
+    "gradeFailed": "Deine Notizen konnten gerade nicht geprüft werden. Versuche es noch einmal.",
+    "failed": "Diese Hörübung konnte nicht vorbereitet werden. Versuche es noch einmal."
   },
   "game": {
     "title": "Wähle deinen Lernstil",

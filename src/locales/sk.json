@@ -1719,7 +1719,10 @@
     "tapWordHint": "Ťukni na slovo, aby si ho pridal medzi svoje slová.",
     "revealHint": "Porovnaj, čo si napísal, s prepisom.",
     "finish": "Dokončiť",
-    "done": "Počúvanie dokončené!"
+    "done": "Počúvanie dokončené!",
+    "played": "Vypočuté",
+    "gradeFailed": "Poznámky sa teraz nepodarilo skontrolovať. Skús to znova.",
+    "failed": "Toto počúvacie cvičenie sa nepodarilo pripraviť. Skús to znova."
   },
   "game": {
     "title": "Vyber si štýl učenia",

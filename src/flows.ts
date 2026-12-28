@@ -1,7 +1,8 @@
 // Uninterrupted listening (#280): a short two-speaker conversation heard in rounds without pausing,
-// graded by how many key ideas the learner caught. Pure module, tested by src/flow.test.ts;
+// graded by how many key ideas the learner caught. Pure module, tested by src/flows.test.ts;
 // the AI calls live in src/lessons.ts, the screen in src/Flow.tsx.
 import { z } from "zod";
+import { langEn } from "./activities.ts";
 import { cleanLines, type ListeningLine } from "./listening.ts";
 import type { Cefr } from "./course.ts";
 
@@ -37,21 +38,22 @@ export const looseFlowSchema = z.object({
   ideas: z.array(looseIdea).catch([]),
 });
 
-export function flowPrompt(level: Cefr, unitTitle: string, vocabulary: string[] = [], grammar: string[] = []): string {
+export function flowPrompt(level: Cefr, unitTitle: string, vocabulary: string[] = [], grammar: string[] = [], native = ""): string {
+  const nativeLang = native ? langEn(native) : "the learner's language";
   return [
     `Write a short natural conversation between exactly two speakers at CEFR level ${level}, on the theme of the unit "${unitTitle}".`,
     vocabulary.length ? `Use vocabulary from: ${vocabulary.join(", ")}` : "",
     grammar.length ? `Grammar: ${grammar.join(" | ")}` : "",
     `\`title\`: a short title in the target language.`,
-    `\`lines\`: ${FLOW_LINES_MIN}–${FLOW_LINES_MAX} lines of 8–16 words each, alternating between the two speakers. Each line has \`speaker\` (a common name of one of the two people), \`text\` in the target language, and \`translation\` (that line in the learner's language).`,
-    `\`ideas\`: ${FLOW_IDEAS_MIN}–5 key ideas the conversation states. Each idea has \`text\` (one short sentence in the target language stating that idea) and \`translation\` (that idea in the learner's language).`,
+    `\`lines\`: ${FLOW_LINES_MIN}–${FLOW_LINES_MAX} lines of 8–16 words each, alternating between the two speakers. Each line has \`speaker\` (a common name of one of the two people), \`text\` in the target language, and \`translation\` (that line in ${nativeLang}).`,
+    `\`ideas\`: ${FLOW_IDEAS_MIN}–${FLOW_IDEAS_MAX} key ideas. Each idea must be a main point the conversation actually states, and together the ideas must cover the whole conversation. Each idea has \`text\` (one short sentence in the target language stating that idea) and \`translation\` (that idea in ${nativeLang}).`,
   ].filter(Boolean).join("\n");
 }
 
-/** Drops unusable lines and ideas; null when no playable two-speaker conversation with enough ideas is left. */
+/** Drops unusable lines and ideas; null when no playable two-speaker conversation with enough lines and ideas is left. */
 export function cleanFlow(raw: z.infer<typeof looseFlowSchema>): FlowExercise | null {
   const lines = cleanLines(raw.lines, FLOW_LINES_MAX);
-  if (lines.length < 2 || new Set(lines.map((l) => l.speaker)).size < 2) return null;
+  if (lines.length < FLOW_LINES_MIN || new Set(lines.map((l) => l.speaker)).size < 2) return null;
   const ideas: FlowIdea[] = [];
   for (const it of raw.ideas) {
     const text = String(it.text ?? "").trim();
@@ -79,11 +81,19 @@ export function flowGradePrompt(ideas: FlowIdea[], text: string): string {
   ].join("\n");
 }
 
-/** Keeps valid idea indexes only: whole numbers in range, no duplicates, ascending. */
+/** Keeps valid idea indexes only: whole numbers (or numeric strings) in range, no duplicates, ascending. */
 export function cleanCaught(caught: unknown[], total: number): number[] {
   const out = new Set<number>();
-  for (const c of caught) if (typeof c === "number" && Number.isInteger(c) && c >= 0 && c < total) out.add(c);
+  for (const c of caught) {
+    const n = typeof c === "number" ? c : typeof c === "string" && c.trim() !== "" ? Number(c) : NaN;
+    if (Number.isInteger(n) && n >= 0 && n < total) out.add(n);
+  }
   return [...out].sort((a, b) => a - b);
+}
+
+/** Monotonic round score: ideas caught in earlier rounds stay caught. */
+export function mergeCaught(first: number[], second: number[]): number[] {
+  return [...new Set([...first, ...second])].sort((a, b) => a - b);
 }
 
 export const flowXp = (caught: number) => 10 + caught * 10;

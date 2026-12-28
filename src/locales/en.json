@@ -1645,7 +1645,10 @@
     "tapWordHint": "Tap a word to add it to your words.",
     "revealHint": "Compare what you wrote with the transcript.",
     "finish": "Finish",
-    "done": "Listening complete!"
+    "done": "Listening complete!",
+    "played": "Listened",
+    "gradeFailed": "Couldn't check your notes just now. Try again.",
+    "failed": "Couldn't prepare this listening exercise. Try again."
   },
   "game": {
     "title": "Choose your learning style",
