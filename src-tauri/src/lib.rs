@@ -338,6 +338,91 @@ fn allow_linux_mic(app: &tauri::AppHandle) {
     });
 }
 
+/// WebKitGTK ships `StorageAPI`, `StorageAPIEstimate`, `FileSystem` and `FileSystemWritableStream` disabled, so
+/// `navigator.storage` is undefined, OPFS is missing and the Piper model re-downloads on every launch (#282).
+/// Enable those four where they are still off. The Rust bindings don't wrap the feature API and an older
+/// WebKitGTK (< 2.42) has no such symbols, so they are resolved with `dlsym` and skipped when absent.
+/// The window is created from tauri.conf.json before setup runs, so the first page may have started with the
+/// old settings (WebKit snapshots them per page): reload once when anything changed. Settings are not
+/// persisted, so every launch toggles and reloads once in setup, before the user can interact with the UI.
+#[cfg(target_os = "linux")]
+fn enable_linux_opfs(app: &tauri::AppHandle) {
+    use webkit2gtk::{glib::translate::ToGlibPtr, WebViewExt};
+
+    type Raw = *mut std::ffi::c_void;
+    type GetAll = unsafe extern "C" fn() -> Raw;
+    type GetLength = unsafe extern "C" fn(Raw) -> usize;
+    type Get = unsafe extern "C" fn(Raw, usize) -> Raw;
+    type GetIdentifier = unsafe extern "C" fn(Raw) -> *const std::ffi::c_char;
+    type GetFeatureEnabled = unsafe extern "C" fn(Raw, Raw) -> i32;
+    type SetFeatureEnabled = unsafe extern "C" fn(Raw, Raw, i32);
+    type Unref = unsafe extern "C" fn(Raw);
+
+    /// SAFETY: `name` must be NUL-terminated and `T` a function pointer type.
+    unsafe fn sym<T: Copy>(name: &[u8]) -> Option<T> {
+        let p = unsafe { libc::dlsym(libc::RTLD_DEFAULT, name.as_ptr().cast()) };
+        debug_assert_eq!(std::mem::size_of::<T>(), std::mem::size_of::<Raw>());
+        (!p.is_null()).then(|| unsafe { std::mem::transmute_copy(&p) })
+    }
+
+    let Some(w) = app.get_webview_window("main") else { return };
+    let _ = w.with_webview(|wv| {
+        let view = wv.inner();
+        let Some(settings) = WebViewExt::settings(&view) else { return };
+        // SAFETY: webkit2gtk-4.1 is linked into the binary, so RTLD_DEFAULT resolves its symbols. A missing one
+        // means an older WebKitGTK without the feature API (2.42+), which is left as it was.
+        let fns = unsafe {
+            (
+                sym::<GetAll>(b"webkit_settings_get_all_features\0"),
+                sym::<GetLength>(b"webkit_feature_list_get_length\0"),
+                sym::<Get>(b"webkit_feature_list_get\0"),
+                sym::<GetIdentifier>(b"webkit_feature_get_identifier\0"),
+                sym::<GetFeatureEnabled>(b"webkit_settings_get_feature_enabled\0"),
+                sym::<SetFeatureEnabled>(b"webkit_settings_set_feature_enabled\0"),
+                sym::<Unref>(b"webkit_feature_list_unref\0"),
+            )
+        };
+        let (Some(get_all), Some(get_length), Some(get), Some(identifier), Some(get_feature), Some(set_feature), Some(unref)) = fns
+        else {
+            eprintln!("sprigo: WebKitGTK has no feature API; OPFS stays off");
+            return;
+        };
+        // SAFETY: the list is owned by us and freed with `unref`; features and identifiers belong to it.
+        let changed = unsafe {
+            let list = get_all();
+            if list.is_null() {
+                return;
+            }
+            let p: *mut webkit2gtk::ffi::WebKitSettings = settings.to_glib_none().0;
+            let raw_settings: Raw = p.cast();
+            let mut found = 0;
+            let mut changed = 0;
+            for i in 0..get_length(list) {
+                let f = get(list, i);
+                if f.is_null() {
+                    continue;
+                }
+                let id = std::ffi::CStr::from_ptr(identifier(f)).to_bytes();
+                if id == b"StorageAPI" || id == b"StorageAPIEstimate" || id == b"FileSystem" || id == b"FileSystemWritableStream" {
+                    found += 1;
+                    if get_feature(raw_settings, f) == 0 {
+                        set_feature(raw_settings, f, 1);
+                        changed += 1;
+                    }
+                }
+            }
+            unref(list);
+            if found != 4 {
+                eprintln!("sprigo: found {found} of 4 storage features; OPFS may be unavailable");
+            }
+            changed
+        };
+        if changed > 0 {
+            view.reload();
+        }
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -355,7 +440,10 @@ pub fn run() {
                 show_main(app.handle());
             }
             #[cfg(target_os = "linux")]
-            allow_linux_mic(app.handle());
+            {
+                enable_linux_opfs(app.handle());
+                allow_linux_mic(app.handle());
+            }
             Ok(())
         })
         .on_window_event(|w, e| {

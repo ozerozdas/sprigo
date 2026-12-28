@@ -4693,6 +4693,7 @@ name = "sprigo"
 version = "1.22.0"
 dependencies = [
  "keyring",
+ "libc",
  "qrcode",
  "serde",
  "serde_json",
