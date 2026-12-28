@@ -16,6 +16,7 @@ import { cachedTitleTranslations, missingTitles, translateTitles } from "../titl
 import { searchCourse, type Guidebook, type SearchHit, type SearchKind } from "../search";
 import { WrappedCard } from "../WrappedCard";
 import { SurveyCard, FeedbackNudge } from "../FeedbackUi";
+import { MASCOT } from "../mascot";
 import * as db from "../db";
 import { dirOf, nativeDir } from "../textDir";
 
@@ -135,6 +136,7 @@ function UnitSection({ u, level, subs, native }: { u: PathUnit; level: Cefr; sub
                 <Icon name={gold ? "star" : ICON[n.kind][n.state]} />
               </button>
               {n.state === "current" && n.kind === "step" && <span className="start-tag">{t("learn.start")}</span>}
+              {n.state === "current" && n.kind === "step" && <img className={`node-mascot ${off > 0 ? "left" : "right"}`} src={MASCOT.happy} alt="" aria-hidden="true" width={64} height={64} />}
               <span className="node-label">{name}{subs[n.title] && <span className="node-sub" lang={native} dir={nativeDir(native)}>{subs[n.title]}</span>}</span>
             </div>
           );

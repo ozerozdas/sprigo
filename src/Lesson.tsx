@@ -20,6 +20,7 @@ import { bankMatch, inField, keyAction, type KeyAction, type KeyState } from "./
 import { dirOf, nativeDir } from "./textDir";
 import { MASCOT } from "./mascot";
 import { DropsSheet } from "./Drops";
+import { EmptyState } from "./EmptyState";
 
 /** Opens a lesson, or the out-of-hearts sheet (design behaviour). Steps need an AI provider (DECISIONS C6). */
 export function useStartLesson() {
@@ -28,6 +29,7 @@ export function useStartLesson() {
   const buy = useBuy();
   return (id: string) => {
     if (!ai && (!id.startsWith("practice-") || id === "practice-conjugate")) return openSheet(<>
+      <img className="sheet-mascot" src={MASCOT.thinking} alt="" aria-hidden="true" width={96} height={96} />
       <h3>{t("ai.needed")}</h3><p>{t("ai.neededDesc")}</p>
       <button className="btn btn-primary btn-block" onClick={() => { closeSheet(); go("settings"); }}>{t("ai.setUp")}</button>
       <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
@@ -380,7 +382,7 @@ export function Lesson({ id }: { id: string }) {
       </div>
     </div>
   );
-  else if (!it) body = <div className="result-wrap"><p className="muted">{t("ai.empty")}</p></div>;
+  else if (!it) body = <div className="result-wrap"><EmptyState text={t("ai.empty")} pose="thinking" /></div>;
   else if (it.kind === "learn") body = (
     <>
       <h2 className="ex-title">{t("lesson.newPhrase")}</h2>
@@ -507,10 +509,10 @@ export function Lesson({ id }: { id: string }) {
             ) : fb ? (
               <>
                 {fb.ok ? (
-                  <span className="fb good"><span className="fb-ico" style={{ color: "var(--green)" }}><Icon name="check" /></span>
+                  <span className="fb good"><img className="fb-mascot" src={fb.ok ? MASCOT.happy : MASCOT.sad} alt="" aria-hidden="true" width={56} height={56} /><span className="fb-ico" style={{ color: "var(--green)" }}><Icon name="check" /></span>
                     <span>{t("lesson.correct")}{fb.note && <small dir={nativeDir(native)}>{fb.note}</small>}</span></span>
                 ) : (
-                  <span className="fb bad"><span className="fb-ico" style={{ color: "var(--red)" }}><Icon name="x" /></span>
+                  <span className="fb bad"><img className="fb-mascot" src={fb.ok ? MASCOT.happy : MASCOT.sad} alt="" aria-hidden="true" width={56} height={56} /><span className="fb-ico" style={{ color: "var(--red)" }}><Icon name="x" /></span>
                     <span>{t("lesson.wrong")}{fb.note && <small dir={nativeDir(native)}>{fb.note}</small>}<small>{t("lesson.answer", { answer: fb.correct })}</small>
                       {fb.verdict && <small role="status">{t("lesson.appealRejected", { reason: fb.verdict })}</small>}</span></span>
                 )}

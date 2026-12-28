@@ -41,6 +41,7 @@ import { BOOKMARKS_CHANGED, BookmarkButton } from "../BookmarkButton";
 import { GuideSheet, jumpTo } from "./Learn";
 import { TutorsSheet } from "./Tutors";
 import { dirOf, nativeDir } from "../textDir";
+import { EmptyState } from "../EmptyState";
 
 const iconBox = (bg: string, fg: string, size = 48, radius: number | string = "var(--r)"): React.CSSProperties => ({
   width: size, height: size, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: radius, background: bg, color: fg,
@@ -204,7 +205,7 @@ export function Practice() {
           ])}
         </>}
         {tab === "saved" && <>
-          {!savedItems.length && <p className="muted small">{t("practice.savedEmpty")}</p>}
+          {!savedItems.length && <EmptyState text={t("practice.savedEmpty")} />}
           <div className="od-stack" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties}>
             {savedItems.map((x) => (
               <div className="card row-item" key={x.key}>
@@ -935,7 +936,7 @@ export function Friends() {
     <>
       <h1 className="section-title" style={{ marginTop: "var(--s-6)" }}>{t("friends.title")}</h1>
       <p className="muted" style={{ marginBottom: "var(--s-4)" }}>{t("friends.subtitle")}</p>
-      {!friends.length && <p className="muted small">{t("friends.empty")}</p>}
+      {!friends.length && <EmptyState text={t("friends.empty")} />}
       <div className="od-stack" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties}>
         {friends.map((f) => (
           <div className="card od-row" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties} key={f.id}>
