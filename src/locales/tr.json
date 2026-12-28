@@ -1588,22 +1588,7 @@
     "open": "Bölümü aç"
   },
   "listening": {
-    "title": "Dinleme",
-    "cardTitle": "Diyalog dinleme",
-    "cardDesc": "İki sesle kısa bir diyalog dinle, sonra soruları yanıtla.",
-    "dialogue": "Diyalog",
-    "play": "Diyaloğu çal",
-    "stop": "Durdur",
-    "slow": "Yavaş",
-    "startQuiz": "Sorulara başla",
-    "hint": "Diyaloğu dinle, sonra soruları yanıtla.",
-    "tapHint": "Bir satırı tekrar dinlemek için dokun.",
-    "answerHint": "En uygun yanıtı seç.",
-    "playLine": "{{n}}. satırı tekrar oynat",
-    "lineN": "{{n}}. satır",
-    "questionN": "Soru {{n}} / {{total}}",
-    "transcript": "Metin",
-    "done": "Dinleme tamamlandı!"
+    "playLine": "{{n}}. satırı tekrar oynat"
   },
   "flow": {
     "title": "Kesintisiz Dinleme",

@@ -1596,22 +1596,7 @@
     "open": "Episode öffnen"
   },
   "listening": {
-    "title": "Hören",
-    "cardTitle": "Dialog hören",
-    "cardDesc": "Höre einen kurzen Dialog mit zwei Stimmen und beantworte dann die Fragen.",
-    "dialogue": "Dialog",
-    "play": "Dialog abspielen",
-    "stop": "Stopp",
-    "slow": "Langsamer",
-    "startQuiz": "Quiz starten",
-    "hint": "Höre dir den Dialog an und beantworte dann die Fragen.",
-    "tapHint": "Tippe auf eine Zeile, um sie erneut zu hören.",
-    "answerHint": "Wähle die beste Antwort.",
-    "playLine": "Zeile {{n}} erneut abspielen",
-    "lineN": "Zeile {{n}}",
-    "questionN": "Frage {{n}} von {{total}}",
-    "transcript": "Transkript",
-    "done": "Hören abgeschlossen!"
+    "playLine": "Zeile {{n}} erneut abspielen"
   },
   "flow": {
     "title": "Ununterbrochenes Hören",

@@ -67,9 +67,9 @@ test("a step or unit lesson resolves to its own unit and title", () => {
   assert.equal(legend.title, "Greetings & Introductions");
 });
 
-test("story, write, listen and episode ids use their own level:unit, even when the id repeats across levels", () => {
+test("story, write and episode ids use their own level:unit, even when the id repeats across levels", () => {
   const day = "2026-06-15";
-  for (const id of ["story:A2:greetings", "write:A2:greetings", "listen:A2:greetings", "episode:A2:greetings"]) {
+  for (const id of ["story:A2:greetings", "write:A2:greetings", "episode:A2:greetings"]) {
     const t = unit(resolveQuickNoteTarget({ course, level: "A1", lessonId: id, day }));
     assert.equal(t.ref, "A2:greetings", id);
     assert.equal(t.title, "A2 Greetings", id);

@@ -86,19 +86,7 @@ test("fillSchema fills fixed lesson fields and generic schemas", () => {
   assert.equal(fillSchema({ type: "object", properties: { answer: { type: "integer", minimum: 1 } } } as any).answer, 0);
 });
 
-test("fillSchema recognises listening and episode-part schemas", () => {
-  const listening = fillSchema({
-    type: "object",
-    properties: {
-      title: { type: "string" },
-      lines: { type: "array", minItems: 1, items: { type: "object", properties: { speaker: { type: "string" }, text: { type: "string" } } } },
-      questions: { type: "array", items: { type: "object", properties: { prompt: { type: "string" }, options: { type: "array", items: { type: "string" } }, answer: { type: "integer" } } } },
-    },
-  }) as any;
-  assert.equal(listening.title, "En el café");
-  assert.equal(listening.lines.length, 4);
-  assert.equal(listening.questions.length, 3);
-
+test("fillSchema recognises episode-part schemas", () => {
   const episode = fillSchema({
     type: "object",
     properties: { title: { type: "string" }, lines: { type: "array", items: { type: "object" } } },

@@ -22,7 +22,7 @@ test("flow cache keys carry the level and unit, like stories and guides", () => 
   assert.deepEqual(parseFlowId("flow:A1:greetings"), { level: "A1", unit: "greetings" });
   assert.equal(parseFlowId("flow:A1"), null);
   assert.equal(parseFlowId("flow:greetings"), null);
-  assert.equal(parseFlowId("listen:A1:greetings"), null);
+  assert.equal(parseFlowId("episode:A1:greetings"), null);
 });
 
 test("the strict schema takes a full exercise and rejects under-sized or oversized ones", () => {

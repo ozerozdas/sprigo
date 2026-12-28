@@ -1633,22 +1633,7 @@
     "open": "Abrir episódio"
   },
   "listening": {
-    "title": "Escuta",
-    "cardTitle": "Escuta de diálogos",
-    "cardDesc": "Ouve um diálogo curto com duas vozes e depois responde às perguntas.",
-    "dialogue": "Diálogo",
-    "play": "Reproduzir diálogo",
-    "stop": "Parar",
-    "slow": "Mais lento",
-    "startQuiz": "Começar questionário",
-    "hint": "Ouve o diálogo e depois responde às perguntas.",
-    "tapHint": "Toca numa linha para ouvir de novo.",
-    "answerHint": "Escolhe a melhor resposta.",
-    "playLine": "Reproduzir linha {{n}} de novo",
-    "lineN": "Linha {{n}}",
-    "questionN": "Pergunta {{n}} de {{total}}",
-    "transcript": "Transcrição",
-    "done": "Escuta concluída!"
+    "playLine": "Reproduzir linha {{n}} de novo"
   },
   "flow": {
     "title": "Escuta sem interrupções",

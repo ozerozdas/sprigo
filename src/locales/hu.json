@@ -1596,22 +1596,7 @@
     "open": "Epizód megnyitása"
   },
   "listening": {
-    "title": "Hallgatás",
-    "cardTitle": "Párbeszéd hallgatás",
-    "cardDesc": "Hallgass meg egy rövid, két hangos párbeszédet, majd válaszolj a kérdésekre.",
-    "dialogue": "Párbeszéd",
-    "play": "Párbeszéd lejátszása",
-    "stop": "Leállítás",
-    "slow": "Lassabb",
-    "startQuiz": "Kvíz indítása",
-    "hint": "Hallgasd meg a párbeszédet, majd válaszolj a kérdésekre.",
-    "tapHint": "Koppints egy sorra az újrahallgatáshoz.",
-    "answerHint": "Válaszd ki a legjobb választ.",
-    "playLine": "{{n}}. sor újrajátszása",
-    "lineN": "{{n}}. sor",
-    "questionN": "{{n}}. kérdés / {{total}}",
-    "transcript": "Átirat",
-    "done": "Hallgatás kész!"
+    "playLine": "{{n}}. sor újrajátszása"
   },
   "flow": {
     "title": "Megszakítás nélküli hallgatás",

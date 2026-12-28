@@ -11,7 +11,6 @@ import { log } from "../devlog";
 import { useStartLesson } from "../Lesson";
 import { CardsSheet } from "../Flashcards";
 import { WriteSheet } from "../Write";
-import { listeningId } from "../listening";
 import { episodeId } from "../episodes";
 import { flowId } from "../flows";
 import { useSpeakBlock } from "../Mic";
@@ -190,7 +189,6 @@ export function Practice() {
           ])}
           {group(t("practice.groups.skills"), [
             <Fragment key="write">{card(() => openSheet(<WriteSheet />), "pen", "var(--purple-tint)", "var(--purple-dark)", t("write.title"), t("write.cardDesc"))}</Fragment>,
-            ...(listenUnit ? [<Fragment key="dialogue">{card(() => start(listeningId(enrollment!.level, listenUnit.id)), "headphones", "var(--sky)", "var(--blue)", t("listening.cardTitle"), t("listening.cardDesc"))}</Fragment>] : []),
             ...(listenUnit ? [<Fragment key="flow">{card(() => start(flowId(enrollment!.level, listenUnit.id)), "chat", "var(--green-tint)", "var(--green)", t("flow.cardTitle"), t("flow.cardDesc"))}</Fragment>] : []),
             ...(listenUnit ? [<Fragment key="episode">{card(() => start(episodeId(enrollment!.level, listenUnit.id)), "captions", "var(--purple-tint)", "var(--purple-dark)", t("episode.cardTitle"), t("episode.cardDesc"))}</Fragment>] : []),
             ...(conjTenses.length > 0 ? [<Fragment key="conj">{card(() => start("practice-conjugate"), "dumbbell", "var(--gold-tint)", "var(--gold-dark)", t("conjugate.title"),

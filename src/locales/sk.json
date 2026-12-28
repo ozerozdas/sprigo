@@ -1670,22 +1670,7 @@
     "open": "Otvoriť epizódu"
   },
   "listening": {
-    "title": "Počúvanie",
-    "cardTitle": "Počúvanie dialógu",
-    "cardDesc": "Vypočuj si krátky dialóg dvoch postáv a potom odpovedz na otázky.",
-    "dialogue": "Dialóg",
-    "play": "Prehrať dialóg",
-    "stop": "Zastaviť",
-    "slow": "Pomalšie",
-    "startQuiz": "Začať kvíz",
-    "hint": "Vypočuj si dialóg a potom odpovedz na otázky.",
-    "tapHint": "Kliknutím na repliku si ju vypočuješ znova.",
-    "answerHint": "Vyber najlepšiu odpoveď.",
-    "playLine": "Znova prehrať repliku {{n}}",
-    "lineN": "Replika {{n}}",
-    "questionN": "Otázka {{n}} z {{total}}",
-    "transcript": "Prepis",
-    "done": "Počúvanie dokončené!"
+    "playLine": "Znova prehrať repliku {{n}}"
   },
   "flow": {
     "title": "Neprerušované počúvanie",

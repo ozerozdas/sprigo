@@ -7,7 +7,7 @@ import { wrapSqlJs } from "./sqljs.ts";
 import { cachedLessonItems, getCached, putCached } from "./contentCache.ts";
 import { practiceId } from "./practice.ts";
 import { wordKey } from "./lookup.ts";
-import { listeningId } from "./listening.ts";
+import { flowId } from "./flows.ts";
 import { episodeId } from "./episodes.ts";
 
 const SQL = await initSqlJs();
@@ -50,7 +50,7 @@ test("cachedLessonItems skips level-scoped practice and word rows, and every oth
   await putCached(db, 10, wordKey("B2", "Haus", "de"), { lemma: "das Haus" });
   await putCached(db, 10, wordKey("C1", "Haus", "de"), { lemma: "das Haus" });
   await putCached(db, 10, "guide:B2:society-and-environment", { vocabulary: [] });
-  await putCached(db, 10, listeningId("B2", "society-and-environment"), { lines: [], questions: [] });
+  await putCached(db, 10, flowId("B2", "society-and-environment"), { lines: [], ideas: [] });
   await putCached(db, 10, episodeId("B2", "society-and-environment"), { lines: [], questions: [], parts: 4 });
   await putCached(db, 10, "garden:note", { text: "note" });
 

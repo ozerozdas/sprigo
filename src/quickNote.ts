@@ -2,7 +2,6 @@
 // Pure (no React, Tauri or DB imports), tested by src/quickNote.test.ts; the UI is src/QuickNoteWidget.tsx.
 import { CEFR, levelsOf, parseStoryId, unitRef, type Cefr, type Course } from "./course.ts";
 import { parseEpisodeId } from "./episodes.ts";
-import { parseListeningId } from "./listening.ts";
 import { parseWriteId } from "./writing.ts";
 import { currentUnit } from "./tutor.ts";
 
@@ -68,8 +67,8 @@ export function resolveQuickNoteTarget(input: {
     return null;
   };
 
-  // story / listen / episode / write ids carry their level and unit explicitly.
-  const direct = parseStoryId(lessonId) ?? parseListeningId(lessonId) ?? parseEpisodeId(lessonId) ?? parseWriteTarget(lessonId);
+  // story / episode / write ids carry their level and unit explicitly.
+  const direct = parseStoryId(lessonId) ?? parseEpisodeId(lessonId) ?? parseWriteTarget(lessonId);
   if (direct) {
     const target = unitAt(direct.level, direct.unit);
     if (target) return target;

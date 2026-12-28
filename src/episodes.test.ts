@@ -17,7 +17,7 @@ test("episode ids carry level and unit, like story/guide/practice/listen keys", 
   assert.deepEqual(parseEpisodeId("episode:B2:travel"), { level: "B2", unit: "travel" });
   assert.equal(parseEpisodeId("episode:A1"), null);
   assert.equal(parseEpisodeId("episode:greetings"), null);
-  assert.equal(parseEpisodeId("listen:A1:greetings"), null);
+  assert.equal(parseEpisodeId("flow:A1:greetings"), null);
 });
 
 test("episode schemas take a part and a quiz, and reject empty ones", () => {

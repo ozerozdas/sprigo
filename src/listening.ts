@@ -1,54 +1,20 @@
-// Listening practice (#227): a short two-speaker dialogue at the learner's level, then a comprehension quiz.
-// Pure module, tested by src/listening.test.ts; the AI call lives in src/lessons.ts, the screen in src/Listen.tsx.
+// Shared listening helpers: line and question schemas, cleaning, two-voice speaker voices and the comprehension
+// quiz flow. Used by listening episodes (#47, src/episodes.ts) and uninterrupted listening (#280, src/flows.ts),
+// and by the episode screen (src/Episode.tsx) and player (src/episodePlayer.ts). Pure, tested by src/listening.test.ts.
 import { z } from "zod";
 import { shuffleAnswer, type Item } from "./activities.ts";
-import type { Cefr } from "./course.ts";
 
-export const LINES_MIN = 4;
-export const LINES_MAX = 12;
 export const QUESTIONS_MIN = 3;
 export const QUESTIONS_MAX = 5;
-
-/** Cache key and lesson id: `listen:<level>:<unit>`, like story/guide/practice keys. Course scoping relies on the cache row's enrollment_id. */
-export const listeningId = (level: Cefr, unit: string) => `listen:${level}:${unit}`;
-export function parseListeningId(id: string): { level: Cefr; unit: string } | null {
-  const m = /^listen:([A-C][12]):(.+)$/.exec(id);
-  return m ? { level: m[1] as Cefr, unit: m[2] } : null;
-}
 
 const line = z.object({ speaker: z.string(), gender: z.enum(["f", "m"]).optional(), text: z.string(), translation: z.string() });
 const question = z.object({ prompt: z.string(), options: z.array(z.string()).min(3).max(4), answer: z.int() });
 
-export const listeningSchema = z.object({
-  title: z.string(),
-  lines: z.array(line).min(LINES_MIN).max(LINES_MAX),
-  questions: z.array(question).min(QUESTIONS_MIN).max(QUESTIONS_MAX),
-});
 export type ListeningLine = z.infer<typeof line>;
 export type ListeningQuestion = z.infer<typeof question>;
-export type ListeningDialogue = z.infer<typeof listeningSchema>;
 
-// Small local models sometimes drop a field or a whole item; cleanListening drops what still cannot be used.
-const looseLine = z.object({ speaker: z.string().catch(""), gender: z.enum(["f", "m"]).optional().catch(undefined), text: z.string().catch(""), translation: z.string().catch("") });
-const looseQuestion = z.object({ prompt: z.string().catch(""), options: z.array(z.string()).catch([]), answer: z.int().catch(-1) });
-export const looseListeningSchema = z.object({
-  title: z.string().catch(""),
-  lines: z.array(looseLine).catch([]),
-  questions: z.array(looseQuestion).catch([]),
-});
-
-export function listeningPrompt(level: Cefr, unitTitle: string, vocabulary: string[] = [], grammar: string[] = []): string {
-  return [
-    `Write a short everyday dialogue between exactly two speakers, one woman and one man, at CEFR level ${level}, on the theme of the unit "${unitTitle}".`,
-    vocabulary.length ? `Use vocabulary from: ${vocabulary.join(", ")}` : "",
-    grammar.length ? `Grammar: ${grammar.join(" | ")}` : "",
-    `\`title\`: a short title in the target language. \`lines\`: 6–10 short lines alternating between the two speakers; each has \`speaker\` (a common name used for one of the two people), \`gender\` (\`"f"\` for the woman, \`"m"\` for the man — always the same gender for the same speaker), \`text\` in the target language, and \`translation\` (that line in the learner's language).`,
-    `\`questions\`: ${QUESTIONS_MIN}–${QUESTIONS_MAX} comprehension questions about what was said. \`prompt\` in the learner's language, \`options\` in the target language (3–4 choices, exactly one correct), \`answer\` its 0-based index. Ask about facts and meaning the dialogue states; use simple, natural wording.`,
-  ].filter(Boolean).join("\n");
-}
-
-/** Drops unusable lines and keeps at most `max` usable ones (shared by dialogues and longer episodes). */
-export function cleanLines(raw: { speaker?: unknown; text?: unknown; translation?: unknown; gender?: unknown }[], max = LINES_MAX): ListeningLine[] {
+/** Drops unusable lines and keeps at most `max` usable ones (shared by flows and episodes). */
+export function cleanLines(raw: { speaker?: unknown; text?: unknown; translation?: unknown; gender?: unknown }[], max: number): ListeningLine[] {
   const lines: ListeningLine[] = [];
   for (const l of raw) {
     const speaker = String(l.speaker ?? "").trim(), text = String(l.text ?? "").trim();
@@ -78,15 +44,6 @@ export function cleanQuestions(raw: { prompt?: unknown; options?: unknown; answe
     if (questions.length === max) break;
   }
   return questions;
-}
-
-/** Drops unusable lines and questions; null when nothing playable is left. Options are shuffled so position gives no hint. */
-export function cleanListening(raw: z.infer<typeof looseListeningSchema>): ListeningDialogue | null {
-  const lines = cleanLines(raw.lines);
-  if (lines.length < 2 || new Set(lines.map((l) => l.speaker)).size < 2) return null;
-  const questions = cleanQuestions(raw.questions);
-  if (!questions.length) return null;
-  return { title: String(raw.title ?? "").trim(), lines, questions };
 }
 
 // ---- Two local voices: each speaker gets the voice matching their gender ----
