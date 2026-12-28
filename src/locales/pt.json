@@ -1658,5 +1658,18 @@
     "plainDesc": "Só lições, XP, raízes e o teu progresso diário.",
     "note": "Podes mudar isto a qualquer momento nas Definições.",
     "confirm": "Continuar"
+  },
+  "quickNote": {
+    "open": "Nota rápida",
+    "title": "Nota rápida",
+    "close": "Fechar",
+    "savingTo": "Guardar em: {{target}}",
+    "journalTarget": "Diário de hoje",
+    "placeholder": "Anota uma palavra, expressão ou ideia…",
+    "save": "Guardar nota",
+    "saved": "Guardado em {{target}}",
+    "empty": "Escreve algo primeiro.",
+    "full": "Esta nota excederia o limite de {{max}} caracteres. Encurta-a para guardar.",
+    "saveFailed": "Não foi possível guardar a nota."
   }
 }
