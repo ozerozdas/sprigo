@@ -178,7 +178,7 @@ export function Practice() {
       <div id="prac-panel" role="tabpanel" aria-labelledby={`prac-tab-${tab}`}>
         {tab === "activities" && <>
           <div className="card practice-hero">
-            <span style={iconBox("var(--green-tint)", "var(--green)", 56, "var(--r)")}><Icon name={hero.icon} /></span>
+            <span style={iconBox("var(--card)", "var(--green)", 56, "var(--r)")}><Icon name={hero.icon} /></span>
             <span className="od-field od-fill"><span className="practice-hero-kicker">{t("practice.recommended")}</span><b>{hero.title}</b><span className="muted small">{hero.desc}</span></span>
             <button className="btn btn-primary" onClick={hero.run}>{t("learn.start")}</button>
           </div>
