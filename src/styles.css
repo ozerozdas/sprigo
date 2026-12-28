@@ -1185,3 +1185,26 @@ pre,code,kbd,samp{-webkit-user-select:text;user-select:text;cursor:text}
   /* An episode bar crosses the middle of the page: clear it and the toast above it. */
   body:has(.episode-bar) .quick-note{bottom:calc(152px + env(safe-area-inset-bottom))}
 }
+/* ===== UI polish step 1: motion ===== */
+@keyframes ui-fade-in{from{opacity:0}to{opacity:1}}
+@keyframes ui-sheet-in{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes ui-foot-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes ui-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+@keyframes ui-pop{0%{transform:scale(1)}40%{transform:scale(1.04)}100%{transform:scale(1)}}
+@keyframes ui-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: no-preference){
+  .sheet-scrim.open{animation:ui-fade-in .18s ease-out both}
+  .sheet-scrim.open > .sheet{animation:ui-sheet-in .24s cubic-bezier(.2,1.2,.4,1) both}
+  .lesson-footer.ok .foot-inner,.lesson-footer.bad .foot-inner{animation:ui-foot-up .22s cubic-bezier(.2,1.1,.4,1) both}
+  .opt.wrong{animation:ui-shake .32s ease-in-out}
+  .opt.correct{animation:ui-pop .28s cubic-bezier(.2,1.4,.4,1)}
+  .lesson-progress i{transition:width .45s cubic-bezier(.34,1.56,.64,1)}
+  .result-badge{animation:mascot-pop .35s cubic-bezier(.2,1.4,.4,1) both}
+  .result-stat{animation:ui-rise .3s ease-out both}
+  .result-stat:nth-child(1){animation-delay:.15s}
+  .result-stat:nth-child(2){animation-delay:.25s}
+  .result-stat:nth-child(3){animation-delay:.35s}
+}
+/* Progress bar highlight: a static shine strip, not animated. */
+.lesson-progress i{position:relative}
+.lesson-progress i::after{content:"";position:absolute;left:8px;right:8px;top:3px;height:3px;border-radius:var(--r-pill);background:rgb(255 255 255 / .35)}
