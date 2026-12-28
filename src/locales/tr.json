@@ -1567,8 +1567,6 @@
   },
   "episode": {
     "title": "Dinleme bölümü",
-    "cardTitle": "Dinleme bölümü",
-    "cardDesc": "Seviyene uygun 3–5 dakikalık bir bölüm dinle; metin ve sorularla birlikte.",
     "play": "Bölümü çal",
     "resume": "Bölüme devam et",
     "pause": "Bölümü duraklat",
@@ -1588,12 +1586,16 @@
     "open": "Bölümü aç"
   },
   "listening": {
+    "bothDesc": "Turlara ayrılmış kısa bir sohbet ya da metinli uzun bir bölüm.",
+    "flowOption": "Kısa sohbet · 3 tur",
+    "flowDesc": "Kısa bir konuşmayı duraklatmadan üç kez dinle, anladığını yaz.",
+    "episodeOption": "Uzun bölüm · 3–5 dk",
+    "episodeDesc": "Seviyene uygun uzun bir bölüm dinle; metin ve sorularla.",
     "playLine": "{{n}}. satırı tekrar oynat"
   },
   "flow": {
     "title": "Kesintisiz Dinleme",
     "cardTitle": "Kesintisiz Dinleme",
-    "cardDesc": "Kısa bir konuşmayı bir kez dinle, ana fikirleri yakala ve kaçırdıklarını gör.",
     "round1": "1. tur",
     "round2": "2. tur",
     "round3": "Son tur",

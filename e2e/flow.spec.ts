@@ -67,7 +67,13 @@ async function hearAll(page: Page, start: number) {
 test("listen in three rounds, see the idea score, and add a missed word from the reveal", async ({ page }) => {
   await onboard(page);
   await page.getByRole("button", { name: "Practice" }).click();
+  // One listening tile opens a chooser with both kinds: the short conversation in rounds and the long episode.
   await page.getByRole("button", { name: /Uninterrupted listening/ }).click();
+  const chooser = page.getByRole("dialog", { name: "Uninterrupted listening" });
+  await expect(chooser.getByRole("button", { name: /Short conversation · 3 rounds/ })).toBeVisible();
+  await expect(chooser.getByRole("button", { name: /Long episode · 3–5 min/ })).toBeVisible();
+  await chooser.getByRole("button", { name: /Short conversation · 3 rounds/ }).click();
+  await expect(chooser).toHaveCount(0);
 
   const dialog = page.getByRole("dialog", { name: "En el mercado" });
   await expect(dialog.getByRole("heading", { name: "En el mercado" })).toBeVisible();
@@ -147,6 +153,7 @@ test("checking notes stops audio mid-play and the final round plays at the defau
   await onboard(page);
   await page.getByRole("button", { name: "Practice" }).click();
   await page.getByRole("button", { name: /Uninterrupted listening/ }).click();
+  await page.getByRole("dialog", { name: "Uninterrupted listening" }).getByRole("button", { name: /Short conversation · 3 rounds/ }).click();
   const dialog = page.getByRole("dialog", { name: "En el mercado" });
   const pending = () => page.evaluate(() => (window as any).__speechPending() as number);
 

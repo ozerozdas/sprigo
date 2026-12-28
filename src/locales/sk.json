@@ -1649,8 +1649,6 @@
   },
   "episode": {
     "title": "Epizóda na počúvanie",
-    "cardTitle": "Epizóda na počúvanie",
-    "cardDesc": "Vypočuj si 3- až 5-minútovú epizódu na svojej úrovni s prepisom a otázkami.",
     "play": "Prehrať epizódu",
     "resume": "Pokračovať v prehrávaní",
     "pause": "Pozastaviť epizódu",
@@ -1670,12 +1668,16 @@
     "open": "Otvoriť epizódu"
   },
   "listening": {
+    "bothDesc": "Krátky rozhovor v kolách alebo dlhšia epizóda s prepisom.",
+    "flowOption": "Krátky rozhovor · 3 kolá",
+    "flowDesc": "Vypočuj si krátky rozhovor trikrát bez pauzy a potom napíš, čo si pochopil.",
+    "episodeOption": "Dlhá epizóda · 3–5 min",
+    "episodeDesc": "Vypočuj si dlhšiu epizódu na svojej úrovni, s prepisom a otázkami.",
     "playLine": "Znova prehrať repliku {{n}}"
   },
   "flow": {
     "title": "Neprerušované počúvanie",
     "cardTitle": "Neprerušované počúvanie",
-    "cardDesc": "Vypočuj si krátky rozhovor raz, zachyť hlavné myšlienky a pozri, čo ti ušlo.",
     "round1": "Kolo 1",
     "round2": "Kolo 2",
     "round3": "Posledné kolo",

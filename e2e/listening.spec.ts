@@ -56,7 +56,12 @@ async function onboard(page: Page) {
 test("play a longer episode, keep it playing while navigating away, then answer its quiz", async ({ page }) => {
   await onboard(page);
   await page.getByRole("button", { name: "Practice" }).click();
-  await page.getByRole("button", { name: /Listening episode/ }).click();
+  // The single listening tile opens a chooser; pick the long episode.
+  await page.getByRole("button", { name: /Uninterrupted listening/ }).click();
+  const chooser = page.getByRole("dialog", { name: "Uninterrupted listening" });
+  await expect(chooser.getByRole("button", { name: /Short conversation · 3 rounds/ })).toBeVisible();
+  await chooser.getByRole("button", { name: /Long episode · 3–5 min/ }).click();
+  await expect(chooser).toHaveCount(0);
 
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Un paseo por Sevilla" })).toBeVisible();

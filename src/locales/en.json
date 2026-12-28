@@ -1575,8 +1575,6 @@
   },
   "episode": {
     "title": "Listening episode",
-    "cardTitle": "Listening episode",
-    "cardDesc": "Listen to a 3–5 minute episode at your level, with transcript and questions.",
     "play": "Play episode",
     "resume": "Resume episode",
     "pause": "Pause episode",
@@ -1596,12 +1594,16 @@
     "open": "Open episode"
   },
   "listening": {
+    "bothDesc": "A short conversation in rounds, or a longer episode with a transcript.",
+    "flowOption": "Short conversation · 3 rounds",
+    "flowDesc": "Listen to a short conversation three times without pausing, then write what you understood.",
+    "episodeOption": "Long episode · 3–5 min",
+    "episodeDesc": "Listen to a longer episode at your level, with transcript and questions.",
     "playLine": "Replay line {{n}}"
   },
   "flow": {
     "title": "Uninterrupted listening",
     "cardTitle": "Uninterrupted listening",
-    "cardDesc": "Hear a short conversation once, catch the key ideas, and see what you missed.",
     "round1": "Round 1",
     "round2": "Round 2",
     "round3": "Final round",

@@ -1575,8 +1575,6 @@
   },
   "episode": {
     "title": "Hallgatási epizód",
-    "cardTitle": "Hallgatási epizód",
-    "cardDesc": "Hallgass meg egy 3–5 perces epizódot a szintednek megfelelően, átirattal és kérdésekkel.",
     "play": "Epizód lejátszása",
     "resume": "Epizód folytatása",
     "pause": "Epizód szüneteltetése",
@@ -1596,12 +1594,16 @@
     "open": "Epizód megnyitása"
   },
   "listening": {
+    "bothDesc": "Rövid beszélgetés körökben, vagy hosszabb epizód átirattal.",
+    "flowOption": "Rövid beszélgetés · 3 kör",
+    "flowDesc": "Hallgass meg egy rövid beszélgetést háromszor megállás nélkül, majd írd le, mit értettél meg.",
+    "episodeOption": "Hosszú epizód · 3–5 perc",
+    "episodeDesc": "Hallgass meg egy hosszabb epizódot a szintednek megfelelően, átirattal és kérdésekkel.",
     "playLine": "{{n}}. sor újrajátszása"
   },
   "flow": {
     "title": "Megszakítás nélküli hallgatás",
     "cardTitle": "Megszakítás nélküli hallgatás",
-    "cardDesc": "Hallgass meg egyszer egy rövid beszélgetést, ragadd meg a fő gondolatokat, és lásd, mit hagytál ki.",
     "round1": "1. kör",
     "round2": "2. kör",
     "round3": "Utolsó kör",

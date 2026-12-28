@@ -1612,8 +1612,6 @@
   },
   "episode": {
     "title": "Episódio de escuta",
-    "cardTitle": "Episódio de escuta",
-    "cardDesc": "Ouve um episódio de 3–5 minutos ao teu nível, com transcrição e perguntas.",
     "play": "Reproduzir episódio",
     "resume": "Retomar episódio",
     "pause": "Pausar episódio",
@@ -1633,12 +1631,16 @@
     "open": "Abrir episódio"
   },
   "listening": {
+    "bothDesc": "Uma conversa curta por rondas ou um episódio mais longo com transcrição.",
+    "flowOption": "Conversa curta · 3 rondas",
+    "flowDesc": "Ouve uma conversa curta três vezes sem pausar e escreve o que percebeste.",
+    "episodeOption": "Episódio longo · 3–5 min",
+    "episodeDesc": "Ouve um episódio mais longo ao teu nível, com transcrição e perguntas.",
     "playLine": "Reproduzir linha {{n}} de novo"
   },
   "flow": {
     "title": "Escuta sem interrupções",
     "cardTitle": "Escuta sem interrupções",
-    "cardDesc": "Ouve uma conversa curta uma vez, capta as ideias principais e vê o que perdeste.",
     "round1": "Ronda 1",
     "round2": "Ronda 2",
     "round3": "Ronda final",

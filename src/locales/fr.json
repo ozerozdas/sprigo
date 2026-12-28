@@ -1612,8 +1612,6 @@
   },
   "episode": {
     "title": "Épisode d'écoute",
-    "cardTitle": "Épisode d'écoute",
-    "cardDesc": "Écoute un épisode de 3 à 5 minutes à ton niveau, avec transcription et questions.",
     "play": "Lire l'épisode",
     "resume": "Reprendre l'épisode",
     "pause": "Mettre l'épisode en pause",
@@ -1633,12 +1631,16 @@
     "open": "Ouvrir l'épisode"
   },
   "listening": {
+    "bothDesc": "Une courte conversation en plusieurs tours ou un épisode plus long avec transcription.",
+    "flowOption": "Courte conversation · 3 tours",
+    "flowDesc": "Écoute une courte conversation trois fois sans pause, puis écris ce que tu as compris.",
+    "episodeOption": "Long épisode · 3–5 min",
+    "episodeDesc": "Écoute un épisode plus long à ton niveau, avec transcription et questions.",
     "playLine": "Réécouter la ligne {{n}}"
   },
   "flow": {
     "title": "Écoute sans interruption",
     "cardTitle": "Écoute sans interruption",
-    "cardDesc": "Écoute une courte conversation une fois, saisis les idées clés et vois ce que tu as manqué.",
     "round1": "Tour 1",
     "round2": "Tour 2",
     "round3": "Dernier tour",

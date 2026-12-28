@@ -189,8 +189,7 @@ export function Practice() {
           ])}
           {group(t("practice.groups.skills"), [
             <Fragment key="write">{card(() => openSheet(<WriteSheet />), "pen", "var(--purple-tint)", "var(--purple-dark)", t("write.title"), t("write.cardDesc"))}</Fragment>,
-            ...(listenUnit ? [<Fragment key="flow">{card(() => start(flowId(enrollment!.level, listenUnit.id)), "chat", "var(--green-tint)", "var(--green)", t("flow.cardTitle"), t("flow.cardDesc"))}</Fragment>] : []),
-            ...(listenUnit ? [<Fragment key="episode">{card(() => start(episodeId(enrollment!.level, listenUnit.id)), "captions", "var(--purple-tint)", "var(--purple-dark)", t("episode.cardTitle"), t("episode.cardDesc"))}</Fragment>] : []),
+            ...(listenUnit ? [<Fragment key="listening">{card(() => openSheet(<ListeningSheet level={enrollment!.level} unitId={listenUnit.id} />), "headphones", "var(--sky)", "var(--blue)", t("flow.cardTitle"), t("listening.bothDesc"))}</Fragment>] : []),
             ...(conjTenses.length > 0 ? [<Fragment key="conj">{card(() => start("practice-conjugate"), "dumbbell", "var(--gold-tint)", "var(--gold-dark)", t("conjugate.title"),
               t("conjugate.desc", { tenses: conjTenses.join(", ") }))}</Fragment>] : []),
             <Fragment key="listen">{card(() => words.length >= LISTEN_MIN_WORDS ? start("practice-listen") : toast(needWords(LISTEN_MIN_WORDS)),
@@ -239,6 +238,29 @@ export function Practice() {
         </>}
       </div>
     </>
+  );
+}
+
+/** The one listening tile opens this chooser: a short conversation in rounds (Flow) or a longer episode (#47). */
+function ListeningSheet({ level, unitId }: { level: Cefr; unitId: string }) {
+  const { t } = useTranslation();
+  const { closeSheet } = useApp();
+  const start = useStartLesson();
+  const options = [
+    { key: "flow", icon: "chat" as IconName, bg: "var(--green-tint)", fg: "var(--green)", title: t("listening.flowOption"), desc: t("listening.flowDesc"), id: flowId(level, unitId) },
+    { key: "episode", icon: "captions" as IconName, bg: "var(--purple-tint)", fg: "var(--purple-dark)", title: t("listening.episodeOption"), desc: t("listening.episodeDesc"), id: episodeId(level, unitId) },
+  ];
+  return (
+    <div className="od-stack" style={{ "--od-gap": "var(--s-4)", textAlign: "left" } as React.CSSProperties}>
+      <h3 style={{ textAlign: "center" }}>{t("flow.cardTitle")}</h3>
+      {options.map((o) => (
+        <button key={o.key} className="card row-item" onClick={() => { closeSheet(); start(o.id); }}>
+          <span style={iconBox(o.bg, o.fg, 40, "var(--r-sm)")}><Icon name={o.icon} /></span>
+          <span className="od-field od-fill"><b>{o.title}</b><span className="muted small">{o.desc}</span></span>
+        </button>
+      ))}
+      <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
+    </div>
   );
 }
 
