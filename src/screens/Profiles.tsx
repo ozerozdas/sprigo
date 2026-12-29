@@ -34,15 +34,16 @@ export function CourseFlag({ c }: { c: Course }) {
 }
 
 /** Why the learner studies a course (#283); `value` may be "general" (legacy default), which selects no option. */
-export function LearningGoalPicker({ value, onChange }: { value: LearningGoal | null; onChange: (g: LearningGoal) => void }) {
+/** `compact`: under a heading that already asks the question (profile steps), so no visible title or description. */
+export function LearningGoalPicker({ value, onChange, compact }: { value: LearningGoal | null; onChange: (g: LearningGoal) => void; compact?: boolean }) {
   const { t } = useTranslation();
   const id = useId();
   const set = LEARNING_GOALS.find((g) => g === value);
   return (
-    <div className="od-field">
-      <b id={`${id}-label`}>{t("learningGoal.title")}</b>
-      <span className="muted small">{t("learningGoal.desc")}</span>
-      <div className="seg" role="radiogroup" aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`}>
+    <div className="od-field" style={compact ? gap("var(--s-4)") : undefined}>
+      {!compact && <b id={`${id}-label`}>{t("learningGoal.title")}</b>}
+      {!compact && <span className="muted small">{t("learningGoal.desc")}</span>}
+      <div className="seg" role="radiogroup" {...(compact ? { "aria-label": t("learningGoal.title") } : { "aria-labelledby": `${id}-label` })} aria-describedby={`${id}-hint`}>
         {LEARNING_GOALS.map((g) => (
           <button type="button" key={g} role="radio" aria-checked={value === g} className={`btn ${value === g ? "btn-blue" : "btn-ghost"}`} onClick={() => onChange(g)}>
             {t(`learningGoal.${g}`)}
@@ -161,7 +162,7 @@ export function ProfileForm({ initial, onDone }: { initial?: Profile; onDone?: (
           ) : <span className="small" style={{ color: "var(--red)" }}>{t("profiles.noCourses")}</span>}
         </div>
       )}
-      {!initial && show("goal") && <LearningGoalPicker value={goal} onChange={setGoal} />}
+      {!initial && show("goal") && <LearningGoalPicker value={goal} onChange={setGoal} compact />}
       {show("pin") && <label className="od-field"><b>{t(initial?.pin_hash ? "profiles.pinChange" : "profiles.pin")}</b><span className="muted small">{t("profiles.pinDesc")}</span>
         <input className="input" type="password" inputMode="numeric" autoComplete="off" maxLength={4} value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="••••" style={{ maxWidth: 140, letterSpacing: 6 }} />
@@ -171,10 +172,13 @@ export function ProfileForm({ initial, onDone }: { initial?: Profile; onDone?: (
           {t("profiles.pinRemove")}
         </button>
       )}
-      {last
-        ? <button className="btn btn-primary btn-block" disabled={!valid || busy}>{t(initial ? "profiles.save" : "profiles.create")}</button>
-        : <button className="btn btn-primary btn-block" disabled={!stepOk}>{t("profiles.next")}</button>}
-      {create && step > 0 && <button type="button" className="btn btn-ghost btn-block" onClick={() => goTo(step - 1)}>{t("profiles.back")}</button>}
+      {/* Back sits beside the forward button, so the step's two moves read as one row. */}
+      <div className="od-row" style={gap("var(--s-3)")}>
+        {create && step > 0 && <button type="button" className="btn btn-ghost" onClick={() => goTo(step - 1)}>{t("profiles.back")}</button>}
+        {last
+          ? <button className="btn btn-primary od-fill" disabled={!valid || busy}>{t(initial ? "profiles.save" : "profiles.create")}</button>
+          : <button className="btn btn-primary od-fill" disabled={!stepOk}>{t("profiles.next")}</button>}
+      </div>
       {onDone && <button type="button" className="btn btn-ghost btn-block" onClick={onDone}>{t("sheet.cancel")}</button>}
     </form>
   );
