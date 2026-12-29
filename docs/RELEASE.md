@@ -17,7 +17,7 @@ The repo is public, so GitHub Actions' macOS and Windows minutes are free and ev
    ```bash
    git tag v1.3.0 && git push origin v1.3.0
    ```
-   `release` runs the four builds and uploads the files and a merged `latest.json` to a **draft** release.
+   `release` runs the four builds and uploads the files to a **draft** release. When all of them succeeded, its `updater` job writes `latest.json` once from the uploaded bundles and signatures (`src/updaterManifest.ts`): 16 platform entries for a beta, 18 for a stable release. It fails instead of writing a partial file, so a red `updater` job means: don't publish.
 6. **Publish:** publish the draft by hand. The in-app updater only sees published releases, so this is the last gate. If a build is red, the draft is not published; the fix ships as a new version.
    Publishing also runs `tap`, which bumps the Homebrew cask in [ozerozdas/homebrew-tap](https://github.com/ozerozdas/homebrew-tap) (needs the `HOMEBREW_TAP_TOKEN` secret). `install.sh` always reads the latest release, so it needs nothing.
    The release notes are what the app shows once, in "What's new", on the first launch after the update. The draft has GitHub's generated PR list: trim it to what learners care about before publishing.
