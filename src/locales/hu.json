@@ -821,6 +821,14 @@
     "dblClickHint": "Kattints duplán a kiválasztott válaszra az ellenőrzéshez."
   },
   "profiles": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "back": "Back",
+    "stepYou": "What should we call you?",
+    "stepLanguage": "Your languages",
+    "stepCourse": "What do you want to learn?",
+    "stepGoal": "Why are you learning?",
+    "stepPin": "Lock your profile?",
     "saved": "Profil mentve",
     "name": "Név",
     "namePlaceholder": "A neved",

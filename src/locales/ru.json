@@ -885,6 +885,14 @@
     "dblClickHint": "Дважды щёлкни выбранный ответ, чтобы проверить его."
   },
   "profiles": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "back": "Back",
+    "stepYou": "What should we call you?",
+    "stepLanguage": "Your languages",
+    "stepCourse": "What do you want to learn?",
+    "stepGoal": "Why are you learning?",
+    "stepPin": "Lock your profile?",
     "saved": "Профиль сохранён",
     "name": "Имя",
     "namePlaceholder": "Твоё имя",

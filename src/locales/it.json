@@ -844,6 +844,14 @@
     "dblClickHint": "Fai doppio clic su una risposta selezionata per controllarla."
   },
   "profiles": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "back": "Back",
+    "stepYou": "What should we call you?",
+    "stepLanguage": "Your languages",
+    "stepCourse": "What do you want to learn?",
+    "stepGoal": "Why are you learning?",
+    "stepPin": "Lock your profile?",
     "saved": "Profilo salvato",
     "name": "Nome",
     "namePlaceholder": "Il tuo nome",

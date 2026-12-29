@@ -853,6 +853,14 @@
     "dblClickHint": "Double-clique sur une réponse sélectionnée pour la vérifier."
   },
   "profiles": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "back": "Back",
+    "stepYou": "What should we call you?",
+    "stepLanguage": "Your languages",
+    "stepCourse": "What do you want to learn?",
+    "stepGoal": "Why are you learning?",
+    "stepPin": "Lock your profile?",
     "saved": "Profil enregistré",
     "name": "Prénom",
     "namePlaceholder": "Ton prénom",

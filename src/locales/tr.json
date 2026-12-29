@@ -813,6 +813,14 @@
     "dblClickHint": "Seçili cevabı kontrol etmek için çift tıkla."
   },
   "profiles": {
+    "step": "Adım {{n}} / {{total}}",
+    "next": "İleri",
+    "back": "Geri",
+    "stepYou": "Sana nasıl hitap edelim?",
+    "stepLanguage": "Dillerin",
+    "stepCourse": "Ne öğrenmek istiyorsun?",
+    "stepGoal": "Neden öğreniyorsun?",
+    "stepPin": "Profilini kilitlemek ister misin?",
     "saved": "Profil kaydedildi",
     "name": "Ad",
     "namePlaceholder": "Adın",

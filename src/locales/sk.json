@@ -885,6 +885,14 @@
     "dblClickHint": "Dvojklikom skontroluješ vybranú odpoveď."
   },
   "profiles": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "back": "Back",
+    "stepYou": "What should we call you?",
+    "stepLanguage": "Your languages",
+    "stepCourse": "What do you want to learn?",
+    "stepGoal": "Why are you learning?",
+    "stepPin": "Lock your profile?",
     "badges": {
       "native": "Rodilý hovoriaci",
       "tutor": "Lektor",
