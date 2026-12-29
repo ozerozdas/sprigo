@@ -884,6 +884,12 @@
     "listenSlow": "Прослушать медленно",
     "dblClickHint": "Дважды щёлкни выбранный ответ, чтобы проверить его."
   },
+  "setup": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "skip": "Skip",
+    "start": "Start learning"
+  },
   "profiles": {
     "step": "Step {{n}} of {{total}}",
     "next": "Next",

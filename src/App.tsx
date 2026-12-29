@@ -35,6 +35,9 @@ import { Garden } from "./screens/Garden";
 import { Grammar } from "./screens/Grammar";
 import { Notes } from "./screens/Notes";
 import { AiSheet, Settings } from "./screens/Settings";
+import { SttSheet, TtsSheet } from "./screens/VoiceSettings";
+import { ttsProvider } from "./tts";
+import { sttProvider } from "./stt";
 import { Avatar, ProfileGate, useLangName } from "./screens/Profiles";
 import { Practice, League, Shop, Profile, Stories, Roleplay, Friends, Notifications, LiveButton } from "./screens/Screens";
 import { Wrapped } from "./WrappedDeck";
@@ -350,7 +353,11 @@ export default function App() {
   useEffect(() => {
     if (ai || aiOffered.current || !ready || !profile || choicePending || profile.stats.gameAsked === false || sheet || wrappedYear !== null) return;
     aiOffered.current = true;
-    openSheet(<AiSheet />);
+    // First device setup: model, then voice, then microphone; the end (or a skip on the last step) opens Learn.
+    const done = () => { closeSheet(); go("learn"); };
+    const mic = () => sttProvider().then((v) => openSheet(<SttSheet initial={v} onChange={() => {}} setup={{ n: 3, next: done }} />));
+    const voice = () => ttsProvider().then((v) => openSheet(<TtsSheet initial={v} onChange={() => {}} setup={{ n: 2, next: mic }} />));
+    openSheet(<AiSheet setup={{ n: 1, next: voice }} />);
   }, [ai, ready, profile?.id, choicePending, profile?.stats.gameAsked, sheet, wrappedYear, openSheet]);
 
   // 1.21: the league and shop have no page while game elements are off.

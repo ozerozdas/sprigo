@@ -1,7 +1,7 @@
 // #233: feedback and surveys in the dev build, with the Castra API mocked. The real Worker is not deployed yet, so
 // these tests pin the client side of the contract documented in src/feedback.ts.
 import { expect, test, type Page } from "./fixtures/test";
-import { createProfile, finishAiSetup } from "./fixtures/profile";
+import { createProfile, finishAiSetup, openSettings } from "./fixtures/profile";
 import { ANSWER, BANK, PAIRS, mockOllama } from "./mockAi";
 import initSqlJs from "sql.js";
 
@@ -44,6 +44,7 @@ async function onboard(page: Page) {
   await page.goto("/");
   await createProfile(page);
   await finishAiSetup(page);
+  await openSettings(page); // the setup ends on Learn; these specs start from Settings
 }
 
 /** Appends `activity` rows to the browser-preview sql.js database (saved in localStorage), then the test reloads. */

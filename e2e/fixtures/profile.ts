@@ -17,8 +17,20 @@ export async function finishAiSetup(page: Page, hooks: { onProviders?: () => Pro
   await hooks.onConfig?.();
   await sheet.getByRole("button", { name: "Save", exact: true }).click();
   await expect(sheet.getByRole("radio", { name: /Ollama/ })).toHaveAttribute("aria-checked", "true");
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  // The first-device setup wizard: model (saved above), voice and microphone left as they are, then Learn.
+  await sheet.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(sheet.getByText("Step 2 of 3")).toBeVisible();
+  await sheet.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(sheet.getByText("Step 3 of 3")).toBeVisible();
+  await sheet.getByRole("button", { name: "Start learning" }).click();
   await expect(sheet).toBeHidden();
+}
+
+/** Settings from the profile menu, for specs that set something up right after onboarding. */
+export async function openSettings(page: Page, tab?: string) {
+  await page.locator(".profile-switch").click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  if (tab) await page.getByRole("tab", { name: tab }).click();
 }
 
 /** Walks the new-profile steps up to the course picker, for specs that inspect it. */

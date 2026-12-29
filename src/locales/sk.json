@@ -884,6 +884,12 @@
     "listenSlow": "Vypočuť pomaly",
     "dblClickHint": "Dvojklikom skontroluješ vybranú odpoveď."
   },
+  "setup": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "skip": "Skip",
+    "start": "Start learning"
+  },
   "profiles": {
     "step": "Step {{n}} of {{total}}",
     "next": "Next",

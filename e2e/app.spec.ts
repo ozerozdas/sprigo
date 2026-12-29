@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "./fixtures/test";
-import { createProfile, finishAiSetup } from "./fixtures/profile";
+import { createProfile, finishAiSetup, openSettings } from "./fixtures/profile";
 import { readFileSync } from "node:fs";
 import initSqlJs from "sql.js";
 import { ANSWER, BANK, FORM, PAIRS, mockOllama } from "./mockAi";
@@ -44,6 +44,7 @@ async function onboard(page: Page, choose?: (choice: Locator) => Promise<void>) 
     await expect(choice).toBeHidden();
   }
   await finishAiSetup(page);
+  await openSettings(page); // the setup ends on Learn; these specs start from Settings
 }
 
 async function openPreferences(page: Page) {
@@ -54,6 +55,7 @@ async function openPreferences(page: Page) {
 
 test("onboarding creates a profile and sets up local AI", async ({ page }) => {
   await onboard(page);
+  await page.getByRole("tab", { name: "AI & voice" }).click();
   await expect(page.getByText("Ollama · mock:latest")).toBeVisible();
   await page.reload(); // signed in again, AI still set up
   await page.getByRole("button", { name: "Learn" }).click();

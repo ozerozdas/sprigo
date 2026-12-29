@@ -1,6 +1,6 @@
 // Learning goal per enrollment (#283): picked when enrolling or adding a course, editable in Settings.
 import { expect, test, type Page } from "./fixtures/test";
-import { createProfile, finishAiSetup } from "./fixtures/profile";
+import { createProfile, finishAiSetup, openSettings } from "./fixtures/profile";
 import initSqlJs from "sql.js";
 import { mockOllama } from "./mockAi";
 
@@ -16,6 +16,7 @@ async function onboard(page: Page, goal: string) {
     beforeGoal: () => expect(page.getByRole("radiogroup", { name: "Learning goal" }).getByRole("radio", { name: "Everyday" })).toBeChecked(),
   });
   await finishAiSetup(page);
+  await openSettings(page); // the setup ends on Learn; these specs start from Settings
   await page.getByRole("tab", { name: "Profile" }).click();
 }
 

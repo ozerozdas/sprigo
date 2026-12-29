@@ -852,6 +852,12 @@
     "listenSlow": "Écouter lentement",
     "dblClickHint": "Double-clique sur une réponse sélectionnée pour la vérifier."
   },
+  "setup": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "skip": "Skip",
+    "start": "Start learning"
+  },
   "profiles": {
     "step": "Step {{n}} of {{total}}",
     "next": "Next",

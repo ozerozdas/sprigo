@@ -12,6 +12,7 @@ import { CUSTOM_STT } from "../sttCloud";
 import { isNoise } from "../tutor";
 import { useLangName } from "./Profiles";
 import { wav16 } from "../wav";
+import { SetupActions, SetupHeader, type SetupStep } from "./SetupWizard";
 
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
 const sheet = { ...gap("var(--s-5)"), textAlign: "left" } as React.CSSProperties;
@@ -72,7 +73,7 @@ export function TtsRow() {
   );
 }
 
-function TtsSheet({ initial, onChange }: { initial: TtsProvider; onChange: (v: TtsProvider) => void }) {
+export function TtsSheet({ initial, onChange, setup }: { initial: TtsProvider; onChange: (v: TtsProvider) => void; setup?: SetupStep }) {
   const { t } = useTranslation();
   const { course, closeSheet, openSheet } = useApp();
   const langName = useLangName();
@@ -104,10 +105,10 @@ function TtsSheet({ initial, onChange }: { initial: TtsProvider; onChange: (v: T
     catch (e) { setErr(t("voice.loadFailed", { name: t(ttsName("piper")), error: (e as Error).message })); }
     setPct(null);
   };
-  const back = () => openSheet(<TtsSheet initial={v} onChange={onChange} />);
-  const configureLocal = () => openSheet(<LocalTtsSheet onSaved={() => { onChange("local"); openSheet(<TtsSheet initial="local" onChange={onChange} />); }} onCancel={back} />);
+  const back = () => openSheet(<TtsSheet initial={v} onChange={onChange} setup={setup} />);
+  const configureLocal = () => openSheet(<LocalTtsSheet onSaved={() => { onChange("local"); openSheet(<TtsSheet initial="local" onChange={onChange} setup={setup} />); }} onCancel={back} />);
   // ElevenLabs needs its key first: without one, picking it opens the key sheet; the gear always opens it.
-  const configure = () => openSheet(<ElevenSheet onSaved={() => { onChange("elevenlabs"); openSheet(<TtsSheet initial="elevenlabs" onChange={onChange} />); }}
+  const configure = () => openSheet(<ElevenSheet onSaved={() => { onChange("elevenlabs"); openSheet(<TtsSheet initial="elevenlabs" onChange={onChange} setup={setup} />); }}
     onCancel={back} />);
   // Picking saves; a local voice only once its model has loaded, otherwise the choice stays where it was.
   const pick = async (next: TtsProvider) => {
@@ -126,6 +127,7 @@ function TtsSheet({ initial, onChange }: { initial: TtsProvider; onChange: (v: T
   };
   return (
     <div className="od-stack" style={sheet}>
+      <SetupHeader setup={setup} />
       <h3 className="od-center">{t("settings.tts")}</h3>
       <div className="od-stack" style={gap("var(--s-3)")} role="radiogroup" aria-label={t("settings.tts")}>
         {TTS.filter(({ p }) => !(isCompanion && p !== "system" && p !== "piper")).map(({ p, bars, color }) => (
@@ -167,7 +169,8 @@ function TtsSheet({ initial, onChange }: { initial: TtsProvider; onChange: (v: T
       {err && <p className="small" role="status" style={{ color: "var(--red)", overflowWrap: "anywhere" }}>{err}</p>}
       <div className="od-stack sheet-actions" style={gap("var(--s-3)")}>
         <button className="btn btn-blue btn-block" disabled={pct !== null || testing} aria-busy={testing} onClick={() => speak(hello, lang, { gender: "f" })}>{t("voice.listen")}</button>
-        <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
+        {setup ? <SetupActions setup={setup} canNext={pct === null} />
+          : <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>}
       </div>
     </div>
   );
@@ -311,7 +314,7 @@ const sttDesc = (p: SttProvider) => `voice.${p === "deepgram" ? "deepgramDesc" :
 
 // Picking saves. Deepgram and a custom recognizer need their settings first: without them, picking opens the sheet;
 // with them, the gear edits it.
-function SttSheet({ initial, onChange }: { initial: SttProvider; onChange: (v: SttProvider) => void }) {
+export function SttSheet({ initial, onChange, setup }: { initial: SttProvider; onChange: (v: SttProvider) => void; setup?: SetupStep }) {
   const { t } = useTranslation();
   const { toast, openSheet, closeSheet } = useApp();
   const [v, setV] = useState(initial);
@@ -321,9 +324,9 @@ function SttSheet({ initial, onChange }: { initial: SttProvider; onChange: (v: S
     if (!isPhone) getDeepgramKey().then((k) => setHasKey(!!k)).catch(() => {});
     getSetting("stt.custom").then((x) => setHasCustom(!!x));
   }, []);
-  const back = () => openSheet(<SttSheet initial={v} onChange={onChange} />);
-  const configure = () => openSheet(<DeepgramSheet onSaved={() => { onChange("deepgram"); openSheet(<SttSheet initial="deepgram" onChange={onChange} />); }} onCancel={back} />);
-  const configureCustom = () => openSheet(<CustomSttSheet onSaved={() => { onChange("custom"); openSheet(<SttSheet initial="custom" onChange={onChange} />); }} onCancel={back} />);
+  const back = () => openSheet(<SttSheet initial={v} onChange={onChange} setup={setup} />);
+  const configure = () => openSheet(<DeepgramSheet onSaved={() => { onChange("deepgram"); openSheet(<SttSheet initial="deepgram" onChange={onChange} setup={setup} />); }} onCancel={back} />);
+  const configureCustom = () => openSheet(<CustomSttSheet onSaved={() => { onChange("custom"); openSheet(<SttSheet initial="custom" onChange={onChange} setup={setup} />); }} onCancel={back} />);
   const pick = async (next: SttProvider) => {
     if (next === v) return;
     if (next === "deepgram" && !hasKey) {
@@ -338,6 +341,7 @@ function SttSheet({ initial, onChange }: { initial: SttProvider; onChange: (v: S
   };
   return (
     <div className="od-stack" style={sheet}>
+      <SetupHeader setup={setup} />
       <h3 className="od-center">{t("settings.stt")}</h3>
       <div className="od-stack" style={gap("var(--s-3)")} role="radiogroup" aria-label={t("settings.stt")}>
         {STT.map(({ p, icon, color }) => (
@@ -355,7 +359,8 @@ function SttSheet({ initial, onChange }: { initial: SttProvider; onChange: (v: S
       </div>
       <div className="od-stack sheet-actions" style={gap("var(--s-3)")}>
         <button className="btn btn-blue btn-block" onClick={() => openSheet(<SttTrySheet provider={v} onBack={back} />)}><Icon name="mic" /> {t("voice.try")}</button>
-        <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
+        {setup ? <SetupActions setup={setup} />
+          : <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>}
       </div>
     </div>
   );

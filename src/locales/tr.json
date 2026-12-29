@@ -812,6 +812,12 @@
     "listenSlow": "Yavaş dinle",
     "dblClickHint": "Seçili cevabı kontrol etmek için çift tıkla."
   },
+  "setup": {
+    "step": "Adım {{n}} / {{total}}",
+    "next": "İleri",
+    "skip": "Atla",
+    "start": "Öğrenmeye başla"
+  },
   "profiles": {
     "step": "Adım {{n}} / {{total}}",
     "next": "İleri",

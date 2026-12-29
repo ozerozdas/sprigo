@@ -1,6 +1,6 @@
 // Accessibility (#34): axe on the main screens, and keyboard focus around sheets and lessons.
 import { expect, test, type Page } from "./fixtures/test";
-import { createProfile, finishAiSetup } from "./fixtures/profile";
+import { createProfile, finishAiSetup, openSettings } from "./fixtures/profile";
 import AxeBuilder from "@axe-core/playwright";
 import { mockOllama } from "./mockAi";
 
@@ -37,6 +37,7 @@ async function onboard(page: Page) {
       expect(await page.evaluate(() => !!document.activeElement?.closest(".sheet")), "focus follows a sheet that replaces another").toBe(true);
     },
   });
+  await openSettings(page); // the setup ends on Learn; these specs start from Settings
 }
 
 test("main screens, a sheet and a lesson have no serious axe findings", async ({ page }) => {

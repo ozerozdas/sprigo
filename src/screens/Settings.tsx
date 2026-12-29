@@ -24,6 +24,7 @@ import { HelpButton, HelpSheet, openLink } from "../Help";
 import { SURVEYS_CHECK, surveyCheckOn } from "../feedback";
 import { FeedbackSheet, forgetSurvey } from "../FeedbackUi";
 import { DropsSheet } from "../Drops";
+import { SetupActions, SetupHeader, type SetupStep } from "./SetupWizard";
 
 const TEXT_SIZES = [1, 1.15, 1.3];
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
@@ -298,13 +299,14 @@ function UsageSheet({ data, month, lang }: { data: UsageMonth; month: string; la
 }
 
 /** DECISIONS C1/C6: device-wide provider, key in the OS keychain. One row per provider; picking one opens its settings. */
-export function AiSheet() {
+export function AiSheet({ setup }: { setup?: SetupStep }) {
   const { t } = useTranslation();
   const { ai, aiBackup, openSheet, closeSheet } = useApp();
   const [found, setFound] = useState<{ p: ProviderId; models: string[] } | null>(null); // first run: a local server with models
-  const configure = (p: ProviderId) => openSheet(<AiConfigSheet provider={p} models={found?.p === p ? found.models : []} />);
+  const configure = (p: ProviderId) => openSheet(<AiConfigSheet provider={p} models={found?.p === p ? found.models : []} setup={setup} />);
   return (
     <div className="od-stack" style={{ ...gap("var(--s-5)"), textAlign: "left" }}>
+      <SetupHeader setup={setup} />
       <div className="od-row" style={{ ...gap("var(--s-2)"), justifyContent: "center" }}><h3>{t("ai.title")}</h3><HelpButton topic="ai" /></div>
       {ai && <p className="muted small">{t("ai.backupDesc")}</p>}
       {!ai && <LocalSetup onPick={(p, models) => setFound({ p, models })} />}
@@ -321,7 +323,8 @@ export function AiSheet() {
           </div>
         ))}
       </div>
-      <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
+      {setup ? <SetupActions setup={setup} canNext={!!ai} />
+        : <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>}
     </div>
   );
 }
@@ -343,7 +346,7 @@ function ModelGuide({ m }: { m: Measurement }) {
 }
 
 /** One provider's server, key and model; saving makes it the active provider. */
-function AiConfigSheet({ provider, models: found }: { provider: ProviderId; models: string[] }) {
+function AiConfigSheet({ provider, models: found, setup }: { provider: ProviderId; models: string[]; setup?: SetupStep }) {
   const { t } = useTranslation();
   const { ai, setAi, aiBackup, setAiBackup, toast, openSheet } = useApp();
   const mine = ai?.provider === provider ? ai : aiBackup?.provider === provider ? aiBackup : null;
@@ -356,7 +359,7 @@ function AiConfigSheet({ provider, models: found }: { provider: ProviderId; mode
   const [busy, setBusy] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const needsKey = PROVIDERS[provider].needsKey;
-  const back = () => openSheet(<AiSheet />);
+  const back = () => openSheet(<AiSheet setup={setup} />);
 
   useEffect(() => { getKey(provider).then((k) => setKeyState(k ?? "")); }, [provider]);
   // Closing the sheet abandons a sign-in that is still waiting for the browser.

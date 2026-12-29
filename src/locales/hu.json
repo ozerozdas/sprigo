@@ -820,6 +820,12 @@
     "listenSlow": "Lassú lejátszás",
     "dblClickHint": "Kattints duplán a kiválasztott válaszra az ellenőrzéshez."
   },
+  "setup": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "skip": "Skip",
+    "start": "Start learning"
+  },
   "profiles": {
     "step": "Step {{n}} of {{total}}",
     "next": "Next",

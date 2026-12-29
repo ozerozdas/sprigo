@@ -1,7 +1,7 @@
 // Developer mode (#232, step 3): seven taps on the version label unlock it, the log browser itself lives on the
 // desktop. The e2e build is the web one, so the switch is unlocked and stored but never shown.
 import { expect, test, type Page } from "./fixtures/test";
-import { createProfile, finishAiSetup } from "./fixtures/profile";
+import { createProfile, finishAiSetup, openSettings } from "./fixtures/profile";
 import { mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => {
@@ -16,6 +16,7 @@ async function onboard(page: Page) {
   await createProfile(page);
 
   await finishAiSetup(page);
+  await openSettings(page); // the setup ends on Learn; these specs start from Settings
 }
 
 test("seven taps on the version label unlock developer mode; the switch stays a desktop thing", async ({ page }) => {

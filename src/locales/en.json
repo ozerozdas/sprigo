@@ -820,6 +820,12 @@
     "listenSlow": "Listen slowly",
     "dblClickHint": "Double-click a selected answer to check it."
   },
+  "setup": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "skip": "Skip",
+    "start": "Start learning"
+  },
   "profiles": {
     "step": "Step {{n}} of {{total}}",
     "next": "Next",
