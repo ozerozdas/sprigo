@@ -1,7 +1,7 @@
 // Piper runs here for the same reason as Kokoro (src/kokoro.worker.ts): onnx inference would block the UI thread.
 // Same messages as the Kokoro worker, plus the voice id in "load"; one sentence per chunk.
 import { TtsSession } from "@mintplex-labs/piper-tts-web";
-import { ensurePiperModel } from "./piperCache";
+import { ensurePiperModel, piperUrls, servedFetch } from "./piperCache";
 
 const post = (m: unknown, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer);
 // Shipped with the app instead of the library's CDN defaults (~29 MB a cold start, #74). Only the voice model is downloaded.
@@ -19,12 +19,20 @@ async function storageEstimate() {
   catch { return undefined; }
 }
 
-function load(voice: string) {
+// Voice files the desktop app read from disk (#282), served to the library in place of the network.
+const served: Record<string, ArrayBuffer> = {};
+globalThis.fetch = servedFetch(served, globalThis.fetch.bind(globalThis));
+
+function load(voice: string, files?: [ArrayBuffer, ArrayBuffer]) {
   let s = sessions.get(voice);
   if (!s) {
     const progress = (p: { loaded: number; total: number }) => { if (p.total) post({ type: "progress", voice, p: p.loaded / p.total }); };
     s = (async () => {
-      try {
+      if (files) {
+        const [json, model] = piperUrls(voice);
+        served[json] = files[0];
+        served[model] = files[1];
+      } else try {
         await ensurePiperModel(voice, { onProgress: (p) => post({ type: "progress", voice, p }) });
       } catch (e) {
         // Caching is best effort: the library can still fetch for this session, and TTS keeps working.
@@ -39,7 +47,8 @@ function load(voice: string) {
       }
       // The library keeps one session and would only swap the voice id, not the model: start a fresh one per voice.
       (TtsSession as unknown as { _instance: unknown })._instance = null;
-      return TtsSession.create({ voiceId: voice as never, progress, wasmPaths: wasmPaths as never });
+      try { return await TtsSession.create({ voiceId: voice as never, progress, wasmPaths: wasmPaths as never }); }
+      finally { for (const url of piperUrls(voice)) delete served[url]; } // the session holds its own copy
     })();
     s.catch(() => sessions.delete(voice));
     sessions.set(voice, s);
@@ -55,7 +64,7 @@ async function samples(wav: Blob) {
 }
 
 self.onmessage = async ({ data: m }: MessageEvent) => {
-  if (m.type === "load") load(m.voice).then(() => post({ type: "ready", voice: m.voice }), (e) => post({ type: "error", voice: m.voice, message: String(e?.message ?? e) }));
+  if (m.type === "load") load(m.voice, m.files).then(() => post({ type: "ready", voice: m.voice }), (e) => post({ type: "error", voice: m.voice, message: String(e?.message ?? e) }));
   else if (m.type === "cancel") current = 0;
   else if (m.type === "speak") {
     current = m.id;

@@ -200,6 +200,24 @@ async function cacheFile(
   }
 }
 
+/** The two Hugging Face URLs the library fetches for `voiceId` (config first, then the model). */
+export function piperUrls(voiceId: string): [string, string] {
+  const path = (PATH_MAP as Record<string, string>)[voiceId];
+  if (!path) throw new Error(`Unknown Piper voice: ${voiceId}`);
+  return [`${HF_BASE}/${path}.json`, `${HF_BASE}/${path}`];
+}
+
+/** A fetch that answers `files` (by exact URL) from memory and passes everything else to `inner`.
+ *  The desktop app reads the voice from disk (#282) and hands it to the library this way, since its readBlob only knows OPFS. */
+export function servedFetch(files: Record<string, ArrayBuffer>, inner: typeof fetch): typeof fetch {
+  return (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const body = files[url];
+    if (!body) return inner(input, init);
+    return Promise.resolve(new Response(body, { headers: { "Content-Length": String(body.byteLength) } }));
+  };
+}
+
 /** Makes sure both Piper files for `voiceId` are in OPFS so the library's readBlob hits them. Throws on failure. */
 export async function ensurePiperModel(voiceId: string, opts: EnsureOptions = {}): Promise<void> {
   const path = (PATH_MAP as Record<string, string>)[voiceId];

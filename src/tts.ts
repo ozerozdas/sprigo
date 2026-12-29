@@ -3,7 +3,8 @@
 // and stream one sentence at a time, so the first sentence plays while the rest is made. ElevenLabs and a local OpenAI-compatible
 // speech server ("local", e.g. Kokoro-FastAPI) return the whole line as MP3.
 import { useSyncExternalStore } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
+import { HF_BASE } from "@mintplex-labs/piper-tts-web";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { getSetting, isCompanion, isTauri } from "./db";
 import { ELEVEN_VOICES, LOCAL_TTS, elevenRequest, localRequest, type ByteRequest, type LocalTts } from "./ttsCloud";
@@ -11,6 +12,7 @@ import { pickSystemVoice } from "./voices";
 import { unlockOnGesture } from "./audioUnlock";
 import { mouthBright, mouthLevel, rememberBounded, zcr } from "./audio";
 import { log } from "./devlog";
+import { piperUrls } from "./piperCache";
 
 export type Voice = { gender: "f" | "m"; kokoro?: string };
 export type TtsProvider = "system" | "piper" | "kokoro" | "elevenlabs" | "local";
@@ -125,9 +127,9 @@ const setDownloading = (p: number | null) => { if (downloading !== p) { download
 export const useTtsDownload = () =>
   useSyncExternalStore((f) => { dlSubs.add(f); return () => { dlSubs.delete(f); }; }, () => downloading);
 let persisted = false;
-/** Asks the webview not to evict the OPFS Piper model after a successful first load (#282), once per session. */
+/** Web edition: asks the browser not to evict the OPFS Piper model after a successful first load (#282), once per session. */
 function persistPiper() {
-  if (persisted) return;
+  if (persisted || isTauri) return; // the desktop app keeps the voice on disk instead (#282)
   persisted = true;
   const req = navigator.storage?.persist?.();
   if (!req) { log.info("tts", "Piper model storage persistence unavailable"); return; }
@@ -135,6 +137,15 @@ function persistPiper() {
     (granted) => log.info("tts", `Piper model storage persistence ${granted ? "granted" : "denied"}`, { granted }),
     (e) => log.warn("tts", "Piper model storage persistence request failed", e),
   );
+}
+/** Desktop: downloads the voice into the app data folder once (Rust, like the Whisper models) and reads it back,
+ *  so a launch never depends on OPFS, which WebKitGTK lacks (#282). Returns [config, model]. */
+async function piperFromDisk(voice: string, onProgress: (p: number) => void): Promise<ArrayBuffer[]> {
+  const urls = piperUrls(voice);
+  const progress = new Channel<number>();
+  progress.onmessage = onProgress;
+  await invoke("piper_download", { path: urls[1].slice(HF_BASE.length + 1), progress });
+  return Promise.all(urls.map((u) => invoke<ArrayBuffer>("piper_read", { name: u.split("/").pop() })));
 }
 /** Loads (downloads on first use, then cached) an engine's model; `onProgress` gets 0..1 of the first load. */
 function load(e: Engine, voice: string, onProgress: (p: number) => void = () => {}) {
@@ -154,7 +165,12 @@ function load(e: Engine, voice: string, onProgress: (p: number) => void = () => 
         else if (m.type === "warn") log.warn("tts", m.message ?? `${e} warning`, m.data);
       };
       loadListeners[e].add(f);
-      worker(e).postMessage({ type: "load", voice });
+      const send = (files?: ArrayBuffer[]) => worker(e).postMessage({ type: "load", voice, files }, files ?? []);
+      if (e === "piper" && isTauri) piperFromDisk(voice, (p) => loadListeners[e].forEach((g) => g({ type: "progress", voice, p }))).then(send, (err) => {
+        log.warn("tts", "Piper disk cache failed, downloading for this session", { message: String(err?.message ?? err) });
+        send();
+      });
+      else send();
     }).catch((err) => { loads.delete(key); throw err; });
     loads.set(key, p);
   }

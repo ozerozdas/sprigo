@@ -169,6 +169,69 @@ async fn stt_download(app: tauri::AppHandle, name: String, progress: tauri::ipc:
     .map_err(|e| e.to_string())?
 }
 
+/// Piper voices live on disk (#282): WebKitGTK has no OPFS, so the web cache re-downloaded every launch.
+const PIPER_BASE: &str = "https://huggingface.co/diffusionstudio/piper-voices/resolve/main";
+
+/// A PATH_MAP entry like `en/en_US/x/medium/en_US-x-medium.onnx`: relative, no `..`, plain characters only.
+fn piper_path_ok(path: &str) -> bool {
+    path.ends_with(".onnx")
+        && !path.starts_with('/')
+        && path.split('/').all(|s| !s.is_empty() && s != "." && s != "..")
+        && path.chars().all(|c| c.is_ascii_alphanumeric() || "_.-/".contains(c))
+}
+
+/// A plain file name inside the piper folder.
+fn piper_name_ok(name: &str) -> bool {
+    !name.is_empty() && name != "." && name != ".." && name.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c))
+}
+
+/// Downloads a Piper voice (`path` from the library's PATH_MAP) and its `.json` config into models/piper,
+/// skipping files already there; reports 0..1 of the .onnx on `progress`.
+#[tauri::command]
+async fn piper_download(app: tauri::AppHandle, path: String, progress: tauri::ipc::Channel<f64>) -> Result<(), String> {
+    if !piper_path_ok(&path) { return Err("invalid Piper voice path".into()); }
+    let dir = models_dir(&app)?.join("piper");
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        use std::io::{Read, Write};
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let client = tauri_plugin_http::reqwest::blocking::Client::builder().timeout(None).build().map_err(|e| e.to_string())?;
+        for rel in [format!("{path}.json"), path.clone()] {
+            let file = rel.rsplit('/').next().unwrap().to_string();
+            let dest = dir.join(&file);
+            if dest.exists() { continue; } // only a finished download is renamed to its final name
+            let report = rel.ends_with(".onnx");
+            let mut res = client.get(format!("{PIPER_BASE}/{rel}")).send().and_then(|r| r.error_for_status()).map_err(|e| e.to_string())?;
+            let total = res.content_length().unwrap_or(0) as f64;
+            let part = dir.join(format!("{file}.part"));
+            let mut out = std::fs::File::create(&part).map_err(|e| e.to_string())?;
+            let (mut buf, mut got, mut sent) = (vec![0u8; 1 << 16], 0f64, 0f64);
+            loop {
+                let n = res.read(&mut buf).map_err(|e| e.to_string())?;
+                if n == 0 { break; }
+                out.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+                got += n as f64;
+                if report && total > 0.0 && got / total - sent >= 0.01 { sent = got / total; let _ = progress.send(sent); }
+            }
+            out.sync_all().map_err(|e| e.to_string())?;
+            drop(out);
+            if total > 0.0 && got != total { let _ = std::fs::remove_file(&part); return Err(format!("{file}: got {got} of {total} bytes")); }
+            std::fs::rename(&part, &dest).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Raw bytes of a downloaded Piper file (`name` is the last segment of its URL).
+#[tauri::command]
+async fn piper_read(app: tauri::AppHandle, name: String) -> Result<tauri::ipc::Response, String> {
+    if !piper_name_ok(&name) { return Err("invalid Piper file name".into()); }
+    let file = models_dir(&app)?.join("piper").join(name);
+    let bytes = tauri::async_runtime::spawn_blocking(move || std::fs::read(file)).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 #[tauri::command]
 fn stt_ready(app: tauri::AppHandle) -> bool {
     stt_model(&app).is_some()
@@ -236,6 +299,16 @@ fn whisper_text(model: &std::path::Path, samples: &[f32], lang: &str) -> Result<
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn piper_paths_stay_inside_the_folder() {
+        assert!(super::piper_path_ok("en/en_US/hfc_female/medium/en_US-hfc_female-medium.onnx"));
+        for bad in ["../x.onnx", "/etc/x.onnx", "en//x.onnx", "en/./x.onnx", "en/x.json", "en/x y.onnx", "en\\..\\x.onnx"] {
+            assert!(!super::piper_path_ok(bad), "{bad}");
+        }
+        assert!(super::piper_name_ok("en_US-hfc_female-medium.onnx.json"));
+        for bad in ["", ".", "..", "a/b", "a\\b"] { assert!(!super::piper_name_ok(bad), "{bad}"); }
+    }
+
     /// `sentence` spoken by macOS `say` (with `voice`, if given), then transcribed in `lang`.
     fn heard(voice: Option<&str>, sentence: &str, lang: &str) -> String {
         let wav = std::env::temp_dir().join(format!("sprigo-stt-test-{lang}.wav"));
@@ -454,7 +527,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![list_user_courses, check_beta, secret_get, secret_set, stt_ready, stt_models, stt_use, stt_remove, stt_download, transcribe, speech_span, set_background,
+        .invoke_handler(tauri::generate_handler![list_user_courses, check_beta, secret_get, secret_set, stt_ready, stt_models, stt_use, stt_remove, stt_download, piper_download, piper_read, transcribe, speech_span, set_background,
             repo_http::repo_http_get,
             oauth::openrouter_signin, oauth::openrouter_cancel,
             companion::companion_set, companion::companion_status, companion::companion_reply,
