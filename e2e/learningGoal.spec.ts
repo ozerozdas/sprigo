@@ -1,5 +1,6 @@
 // Learning goal per enrollment (#283): picked when enrolling or adding a course, editable in Settings.
 import { expect, test, type Page } from "./fixtures/test";
+import { createProfile } from "./fixtures/profile";
 import initSqlJs from "sql.js";
 import { mockOllama } from "./mockAi";
 
@@ -10,13 +11,10 @@ test.beforeEach(async ({ page }) => {
 
 async function onboard(page: Page, goal: string) {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
-  const goals = page.getByRole("radiogroup", { name: "Learning goal" });
-  await expect(goals.getByRole("radio", { name: "Everyday" })).toBeChecked();
-  await goals.getByRole("radio", { name: goal }).click();
-  await page.getByLabel("Name").fill("Ada");
-  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
-  await page.getByRole("button", { name: "Create profile" }).click();
+  await createProfile(page, {
+    goal,
+    beforeGoal: () => expect(page.getByRole("radiogroup", { name: "Learning goal" }).getByRole("radio", { name: "Everyday" })).toBeChecked(),
+  });
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
   await sheet.getByRole("radio", { name: /Ollama/ }).click();

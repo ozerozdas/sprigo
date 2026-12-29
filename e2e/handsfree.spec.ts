@@ -2,6 +2,7 @@
 // itself after ten minutes. The fake microphone plays a tone/silence loop so the app's own VAD cuts utterances; the
 // recognizer is mocked, and so is the system voice (utterances end at once in headless Chromium).
 import { expect, test, type Page } from "./fixtures/test";
+import { createProfile } from "./fixtures/profile";
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -62,9 +63,7 @@ test.beforeEach(async ({ page }) => {
 /** First run: a profile learning Spanish, the mocked Ollama, and Deepgram as the recognizer. */
 async function onboard(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Name").fill("Ada");
-  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
-  await page.getByRole("button", { name: "Create profile" }).click();
+  await createProfile(page);
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("radio", { name: /Ollama/ }).click();
   await sheet.getByRole("button", { name: "Save", exact: true }).click();

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "./fixtures/test";
+import { createProfile } from "./fixtures/profile";
 import { ANSWER, BANK, PAIRS, mockOllama } from "./mockAi";
 
 // Chromium's fake microphone (a beeping tone), no permission prompt. Speech goes to a mocked Deepgram, the one
@@ -28,9 +29,7 @@ test.beforeEach(async ({ page }) => {
     return r.fulfill({ json: { results: { channels: [{ alternatives: [{ transcript: "hola" }] }] } } });
   });
   await page.goto("/");
-  await page.getByLabel("Name").fill("Ada");
-  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
-  await page.getByRole("button", { name: "Create profile" }).click();
+  await createProfile(page);
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("radio", { name: /Ollama/ }).click();
   await sheet.getByRole("button", { name: "Save", exact: true }).click();

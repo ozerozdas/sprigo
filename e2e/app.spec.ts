@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "./fixtures/test";
+import { createProfile } from "./fixtures/profile";
 import { readFileSync } from "node:fs";
 import initSqlJs from "sql.js";
 import { ANSWER, BANK, FORM, PAIRS, mockOllama } from "./mockAi";
@@ -33,10 +34,7 @@ async function patchProfileStats(page: Page, patch: (stats: Record<string, unkno
 /** First run: create a profile learning Spanish, then save the (mocked) local Ollama model. */
 async function onboard(page: Page, choose?: (choice: Locator) => Promise<void>) {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
-  await page.getByLabel("Name").fill("Ada");
-  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
-  await page.getByRole("button", { name: "Create profile" }).click();
+  await createProfile(page);
 
   // Q3: the style choice comes first (clicked away by autoChoice unless a test drives it), then the AI sheet.
   if (choose) {

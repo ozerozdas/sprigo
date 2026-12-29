@@ -1,5 +1,6 @@
 // Quick note (#272): floating button on every route but Notes, context-aware append, draft persistence and lesson safety.
 import { expect, test, type Page } from "./fixtures/test";
+import { createProfile } from "./fixtures/profile";
 import initSqlJs from "sql.js";
 import { mockOllama } from "./mockAi";
 
@@ -10,9 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 async function onboard(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Name").fill("Ada");
-  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
-  await page.getByRole("button", { name: "Create profile" }).click();
+  await createProfile(page);
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("radio", { name: /Ollama/ }).click();
   await sheet.getByRole("button", { name: "Save", exact: true }).click();

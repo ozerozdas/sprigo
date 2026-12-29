@@ -1,5 +1,6 @@
 // Personal notes and journal (#46): a daily entry and a unit note are kept across a reload, and can be removed.
 import { expect, test, type Page } from "./fixtures/test";
+import { createProfile } from "./fixtures/profile";
 import { mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => {
@@ -11,9 +12,7 @@ test.beforeEach(async ({ page }) => {
 /** First run: create a profile learning Spanish, then save the (mocked) local Ollama model. */
 async function onboard(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Name").fill("Ada");
-  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
-  await page.getByRole("button", { name: "Create profile" }).click();
+  await createProfile(page);
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("radio", { name: /Ollama/ }).click();
   await sheet.getByRole("button", { name: "Save", exact: true }).click();

@@ -1,5 +1,6 @@
 // Accessibility (#34): axe on the main screens, and keyboard focus around sheets and lessons.
 import { expect, test, type Page } from "./fixtures/test";
+import { createProfile } from "./fixtures/profile";
 import AxeBuilder from "@axe-core/playwright";
 import { mockOllama } from "./mockAi";
 
@@ -26,9 +27,7 @@ async function onboard(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
   expect(await axe(page)).toEqual([]);
-  await page.getByLabel("Name").fill("Ada");
-  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
-  await page.getByRole("button", { name: "Create profile" }).click();
+  await createProfile(page);
   const sheet = page.getByRole("dialog", { name: "AI provider" });
   await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
   expect(await axe(page)).toEqual([]);

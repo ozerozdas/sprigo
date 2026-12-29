@@ -2,6 +2,7 @@
 // sanitization of malicious SVG art and contract rejection.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./fixtures/test";
+import { createProfile } from "./fixtures/profile";
 import { mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => { await mockOllama(page); });
@@ -34,10 +35,7 @@ async function stubVoice(page: Page) {
 
 async function onboard(page: Page) {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
-  await page.getByLabel("Name").fill("Ada");
-  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
-  await page.getByRole("button", { name: "Create profile" }).click();
+  await createProfile(page);
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
   await sheet.getByRole("radio", { name: /Ollama/ }).click();
