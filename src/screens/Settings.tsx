@@ -14,7 +14,8 @@ import { DEV_MODE, devModeOn, log, setDevMode } from "../devlog";
 import { DevLogsSheet } from "./DevLogs";
 import { monthOf, summarize, type UsageMonth, type UsageRow } from "../usage";
 import { setCompanion, tailscaleStatus, type TailscaleStatus } from "../companion";
-import { CourseFlag, CourseSheet, LearningGoalPicker, NATIVE, ProfileForm, useLangName } from "./Profiles";
+import { CourseFlag, CourseSheet, NATIVE, ProfileForm, useLangName } from "./Profiles";
+import { LEARNING_GOALS, type LearningGoal } from "../learningGoal";
 import { notifyAllowed } from "../notify";
 import { betaOn, findUpdate, UpdateSheet } from "../Update";
 import { DataRow } from "./DataSettings";
@@ -24,6 +25,7 @@ import { HelpButton, HelpSheet, openLink } from "../Help";
 import { SURVEYS_CHECK, surveyCheckOn } from "../feedback";
 import { FeedbackSheet, forgetSurvey } from "../FeedbackUi";
 import { DropsSheet } from "../Drops";
+import { SetupActions, SetupHeader, type SetupStep } from "./SetupWizard";
 
 const TEXT_SIZES = [1, 1.15, 1.3];
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
@@ -297,14 +299,35 @@ function UsageSheet({ data, month, lang }: { data: UsageMonth; month: string; la
   );
 }
 
+/** The learning goal as one settings row, like the language rows: the chosen goal's meaning under the title, the goal
+ *  in a select. A legacy "general" goal selects nothing until one is picked. */
+function GoalRow({ value, onChange }: { value: LearningGoal | null; onChange: (g: LearningGoal) => void }) {
+  const { t } = useTranslation();
+  const set = LEARNING_GOALS.find((g) => g === value);
+  return (
+    <div className="od-row" style={gap("var(--s-4)")}>
+      <span className="od-field od-fill">
+        <label htmlFor="learning-goal"><b>{t("learningGoal.title")}</b></label>
+        <span id="learning-goal-hint" className="muted small">{set ? t(`learningGoal.${set}Desc`) : t("learningGoal.unset")}</span>
+      </span>
+      <select id="learning-goal" className="select" value={set ?? ""} aria-describedby="learning-goal-hint"
+        onChange={(e) => onChange(e.target.value as LearningGoal)}>
+        {!set && <option value="" disabled>—</option>}
+        {LEARNING_GOALS.map((g) => <option key={g} value={g}>{t(`learningGoal.${g}`)}</option>)}
+      </select>
+    </div>
+  );
+}
+
 /** DECISIONS C1/C6: device-wide provider, key in the OS keychain. One row per provider; picking one opens its settings. */
-export function AiSheet() {
+export function AiSheet({ setup }: { setup?: SetupStep }) {
   const { t } = useTranslation();
   const { ai, aiBackup, openSheet, closeSheet } = useApp();
   const [found, setFound] = useState<{ p: ProviderId; models: string[] } | null>(null); // first run: a local server with models
-  const configure = (p: ProviderId) => openSheet(<AiConfigSheet provider={p} models={found?.p === p ? found.models : []} />);
+  const configure = (p: ProviderId) => openSheet(<AiConfigSheet provider={p} models={found?.p === p ? found.models : []} setup={setup} />);
   return (
     <div className="od-stack" style={{ ...gap("var(--s-5)"), textAlign: "left" }}>
+      <SetupHeader setup={setup} />
       <div className="od-row" style={{ ...gap("var(--s-2)"), justifyContent: "center" }}><h3>{t("ai.title")}</h3><HelpButton topic="ai" /></div>
       {ai && <p className="muted small">{t("ai.backupDesc")}</p>}
       {!ai && <LocalSetup onPick={(p, models) => setFound({ p, models })} />}
@@ -321,7 +344,8 @@ export function AiSheet() {
           </div>
         ))}
       </div>
-      <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
+      {setup ? <SetupActions setup={setup} canNext={!!ai} />
+        : <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>}
     </div>
   );
 }
@@ -343,7 +367,7 @@ function ModelGuide({ m }: { m: Measurement }) {
 }
 
 /** One provider's server, key and model; saving makes it the active provider. */
-function AiConfigSheet({ provider, models: found }: { provider: ProviderId; models: string[] }) {
+function AiConfigSheet({ provider, models: found, setup }: { provider: ProviderId; models: string[]; setup?: SetupStep }) {
   const { t } = useTranslation();
   const { ai, setAi, aiBackup, setAiBackup, toast, openSheet } = useApp();
   const mine = ai?.provider === provider ? ai : aiBackup?.provider === provider ? aiBackup : null;
@@ -356,7 +380,7 @@ function AiConfigSheet({ provider, models: found }: { provider: ProviderId; mode
   const [busy, setBusy] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const needsKey = PROVIDERS[provider].needsKey;
-  const back = () => openSheet(<AiSheet />);
+  const back = () => openSheet(<AiSheet setup={setup} />);
 
   useEffect(() => { getKey(provider).then((k) => setKeyState(k ?? "")); }, [provider]);
   // Closing the sheet abandons a sign-in that is still waiting for the browser.
@@ -613,7 +637,7 @@ export function Settings() {
                 })}</span></span>
               <button className="btn btn-ghost" onClick={() => openSheet(<CourseSheet />)}>{t("settings.change")}</button>
             </div>
-            {enrollment && <LearningGoalPicker value={enrollment.goal} onChange={updateEnrollmentGoal} />}
+            {enrollment && <GoalRow value={enrollment.goal} onChange={updateEnrollmentGoal} />}
             <div className="od-row" style={gap("var(--s-4)")}>
               <label className="od-field od-fill" htmlFor="native-lang"><b>{t("profiles.native")}</b><span className="muted small">{t("profiles.nativeDesc")}</span></label>
               <select id="native-lang" className="select" value={profile!.native_lang} onChange={(e) => updateProfile({ native_lang: e.target.value })}>
@@ -687,6 +711,7 @@ export function Settings() {
         </>}
 
         {tab === "ai" && <>
+          <p className="muted small" style={{ margin: "0 0 var(--s-3)" }}>{t("ai.deviceWide")}</p>
           <Group>
             <div className="od-row" style={gap("var(--s-4)")}>
               <span className="od-field od-fill"><b>{t("ai.title")}</b>

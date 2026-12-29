@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "./fixtures/test";
+import { createProfile, finishAiSetup } from "./fixtures/profile";
 import { mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => {
@@ -10,18 +11,9 @@ test.beforeEach(async ({ page }) => {
 /** First run: create a profile learning Spanish, then save the (mocked) local Ollama model. */
 async function onboard(page: Page) {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
-  await page.getByLabel("Name").fill("Ada");
-  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
-  await page.getByRole("button", { name: "Create profile" }).click();
+  await createProfile(page);
 
-  const sheet = page.getByRole("dialog");
-  await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await expect(sheet.getByLabel(/Model/)).toHaveValue("mock:latest");
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(sheet.getByRole("radio", { name: /Ollama/ })).toHaveAttribute("aria-checked", "true");
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await finishAiSetup(page);
 }
 
 /** Opens the rehearsal brief from the practice screen. */

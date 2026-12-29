@@ -11,6 +11,7 @@ import { SpeakButton } from "./SpeakButton";
 import { Icon } from "./icons";
 import { Done, Shell, useQuit, type Result } from "./Talk";
 import { dirOf, nativeDir } from "./textDir";
+import { EmptyState } from "./EmptyState";
 
 const GRADES = [[1, "again"], [2, "hard"], [3, "good"], [4, "easy"]] as const;
 
@@ -70,7 +71,7 @@ export function Flashcards({ deck }: { deck: string }) {
     body = <Done title={t("cards.done")} r={result} />;
     footer = <><span /><button className="btn btn-primary" onClick={quit}>{t("lesson.end")}</button></>;
   } else if (!card) {
-    body = <div className="result-wrap"><p className="muted">{t(deck === "due" ? "practice.noDue" : "cards.empty")}</p></div>;
+    body = <div className="result-wrap"><EmptyState text={t(deck === "due" ? "practice.noDue" : "cards.empty")} pose={deck === "due" ? "happy" : "empty"} /></div>;
     footer = <><span /><button className="btn btn-primary" onClick={quit}>{t("lesson.end")}</button></>;
   } else {
     body = (

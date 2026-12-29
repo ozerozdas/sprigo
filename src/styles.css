@@ -57,24 +57,24 @@
   /* Scales (phase 0 of the design audit): additive, literals migrate in phase 2. */
   --s-1:2px; --s-2:4px; --s-3:8px; --s-4:12px; --s-5:16px; --s-6:24px; --s-7:32px; --s-8:48px;
   --r-sm:8px; --r-card:16px; --r-sheet:20px; --r-pill:999px;
-  --fs-11:11px; --fs-12:12px; --fs-13:13px; --fs-15:15px; --fs-17:17px; --fs-20:20px; --fs-24:24px; --fs-34:34px;
+  --fs-11:11px; --fs-12:12px; --fs-13:13px; --fs-14:14px; --fs-15:15px; --fs-17:17px; --fs-20:20px; --fs-24:24px; --fs-34:34px;
   --tr-tight:-0.5px; --tr-caps:0.8px; --tr-wide:1px;
   --edge-1:2px; --edge-2:4px; --edge-3:6px; /* offsets for the per-component 0 Npx 0 edge shadows */
   --elev:0 8px 30px rgb(0 0 0 / .22);
   --sidebar-w:240px; --rail-w:340px; --center-w:640px;
 }
 html[data-theme="dark"]{
-  --bg:#161a13; --surface:#21271d; --card:#1b2018; --text:#ece7da;
-  --text-muted:#a7a18f; --text-faint:#938e7c; --icon-quiet:#7b7868; /* 3.7:1 on --card, 3.2:1 on --sky */
-  --border:#2f3629; --sky:#1e2c30; --locked-shadow:#151912;
-  --green:#5e9a48; --green-dark:#406f31; --green-bright:#a9d27c;
+  --bg:#141912; --surface:#1a2017; --card:#232b1f; --text:#efeadd;
+  --text-muted:#b0aa97; --text-faint:#9c9784; --icon-quiet:#858170; /* 3.7:1 on --card, 3.2:1 on --sky */
+  --border:#3a4632; --sky:#1f3238; --locked-shadow:#11150f;
+  --green:#6aab52; --green-dark:#4a7f3a; --green-bright:#a9d27c;
   --blue-ink:#8cc4e0; /* --gold-dark stays inherited (#b98318): it is also the gold 3D edge, which must stay darker than --gold */
   --on-gold:#241b09; --on-green:#141a10; /* bright accents take dark ink in dark mode */
   --bark:#7a5a3e; --bark-dark:#5a412b;
   --leaf:#5e9a48; --leaf-dark:#3f7330; --leaf-dry:#c29b3c; --leaf-dry-dark:#93732a; --soil:#6e5640;
-  --green-tint:#223220; --green-tint-border:#3a5530;
-  --red-tint:#3b211b; --red-tint-border:#673428;
-  --gold-tint:#3a3018; --purple-tint:#33243a;
+  --green-tint:#28421f; --green-tint-border:#3f6233;
+  --red-tint:#4f251b; --red-tint-border:#743a2c;
+  --gold-tint:#3a3018; --purple-tint:#3a2842;
   --scrim:rgba(0,0,0,.6);
   color-scheme:dark;
 }
@@ -1185,3 +1185,87 @@ pre,code,kbd,samp{-webkit-user-select:text;user-select:text;cursor:text}
   /* An episode bar crosses the middle of the page: clear it and the toast above it. */
   body:has(.episode-bar) .quick-note{bottom:calc(152px + env(safe-area-inset-bottom))}
 }
+/* ===== UI polish step 1: motion ===== */
+@keyframes ui-fade-in{from{opacity:0}to{opacity:1}}
+@keyframes ui-sheet-in{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes ui-foot-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes ui-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+@keyframes ui-pop{0%{transform:scale(1)}40%{transform:scale(1.04)}100%{transform:scale(1)}}
+@keyframes ui-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: no-preference){
+  .sheet-scrim.open{animation:ui-fade-in .18s ease-out both}
+  .sheet-scrim.open > .sheet{animation:ui-sheet-in .24s cubic-bezier(.2,1.2,.4,1) both}
+  .lesson-footer.ok .foot-inner,.lesson-footer.bad .foot-inner{animation:ui-foot-up .22s cubic-bezier(.2,1.1,.4,1) both}
+  .opt.wrong{animation:ui-shake .32s ease-in-out}
+  .opt.correct{animation:ui-pop .28s cubic-bezier(.2,1.4,.4,1)}
+  .lesson-progress i{transition:width .45s cubic-bezier(.34,1.56,.64,1)}
+  .result-badge{animation:mascot-pop .35s cubic-bezier(.2,1.4,.4,1) both}
+  .result-stat{animation:ui-rise .3s ease-out both}
+  .result-stat:nth-child(1){animation-delay:.15s}
+  .result-stat:nth-child(2){animation-delay:.25s}
+  .result-stat:nth-child(3){animation-delay:.35s}
+}
+/* Progress bar highlight: a static shine strip, not animated. */
+.lesson-progress i{position:relative}
+.lesson-progress i::after{content:"";position:absolute;left:8px;right:8px;top:3px;height:3px;border-radius:var(--r-pill);background:rgb(255 255 255 / .35)}
+/* ===== UI polish step 2: mascot ===== */
+.empty-state{display:flex;flex-direction:column;align-items:center;gap:var(--s-3);padding:var(--s-6) var(--s-4);text-align:center}
+.empty-state .empty-mascot{display:block}
+.empty-state p{margin:0;max-width:32ch}
+.fb-mascot{width:56px;height:56px;flex:none;display:block}
+@media (max-width:420px){.fb-mascot{display:none}}
+.sheet-mascot{display:block;margin:0 auto var(--s-3)}
+.node-mascot{position:absolute;top:-6px;width:64px;height:64px;pointer-events:none;z-index:2}
+.node-mascot.right{left:calc(50% + 44px)}
+.node-mascot.left{right:calc(50% + 44px)}
+@media (max-width:420px){.node-mascot{width:52px;height:52px}}
+@media (prefers-reduced-motion: no-preference){
+  .node-mascot{animation:mascot-bob 2.4s ease-in-out infinite}
+  .empty-state .empty-mascot,.fb-mascot,.sheet-mascot{animation:mascot-pop .35s cubic-bezier(.2,1.4,.4,1) both}
+}
+/* ===== UI polish step 3: colour ===== */
+html[data-theme="dark"]:not([data-contrast="high"]) .btn-ghost{color:var(--blue-ink)}
+html[data-theme="dark"] .fb.good{color:var(--green-bright)}
+html[data-theme="dark"] .fb.bad{color:#f2a58f}
+/* Live lesson: still distinct, no longer the loudest thing in the sidebar. */
+/* High contrast keeps the solid purple button from the base rule. */
+html:not([data-contrast="high"]) .nav-live{background:var(--purple-tint);color:var(--purple-dark);box-shadow:0 var(--edge-2) 0 var(--border)}
+html[data-theme="dark"]:not([data-contrast="high"]) .nav-live{color:#e2c3e5}
+.nav-live:active{box-shadow:none}
+/* ===== UI polish step 4: layout ===== */
+/* The right rail (quests, league) belongs to the learning screens only. */
+@media(min-width:1100px){
+  .app:is([data-route="grammar"],[data-route="notes"],[data-route="stories"],[data-route="roleplay"],[data-route="friends"],[data-route="notifications"]) .main-inner{grid-template-columns:minmax(0,1fr);max-width:calc(var(--center-w) + 64px)}
+  .app:is([data-route="grammar"],[data-route="notes"],[data-route="stories"],[data-route="roleplay"],[data-route="friends"],[data-route="notifications"]) .main-inner .rail{display:none}
+}
+/* Phones: the unit head's actions wrap under the title instead of being clipped. */
+@media(max-width:767px){
+  .unit-head .uh-row{flex-wrap:wrap}
+}
+.level-card .level-picker,.card > .level-picker{margin-bottom:var(--s-4)}
+.learn-picker-gap{margin-top:var(--s-6)}
+/* ===== UI polish step 5: practice ===== */
+.practice-hero{display:flex;align-items:center;gap:var(--s-5);padding:var(--s-5);margin-bottom:var(--s-6);border-color:var(--green-tint-border);background:var(--green-tint)}
+.practice-hero b{font-size:var(--fs-17)}
+.practice-hero-kicker{font-size:var(--fs-12);font-weight:800;color:var(--green-dark)}
+html[data-theme="dark"] .practice-hero-kicker{color:var(--green-bright)}
+@media(max-width:520px){.practice-hero{flex-wrap:wrap}.practice-hero .btn{width:100%}}
+/* Tiles: two lines for title and description instead of one truncated line. */
+.practice-tile b,.practice-tile > .muted{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.practice-tile > .muted{min-height:calc(2 * 1.4em);line-height:1.4}
+/* Locked: still "not yet", but not a ghost. */
+.practice-tile[data-locked] > span:first-child{filter:grayscale(.6);opacity:.7}
+/* ===== UI polish step 6: path ===== */
+.node-btn{width:76px;height:76px}
+.node-btn .ic svg{width:30px;height:30px}
+.node.current .node-btn{width:84px;height:84px}
+.node.locked .node-btn .ic{opacity:.75}
+.node-label{max-width:150px}
+/* Bigger nodes reach 42px from the centre (44px scaled on hover), so step 2's mascot moves out to 50px. */
+.node-mascot.right{left:calc(50% + 50px)}
+.node-mascot.left{right:calc(50% + 50px)}
+/* ===== UI polish step 7: quick note and small text ===== */
+/* A lifted button keeps its panel on screen. */
+.quick-note-panel{max-height:min(calc(100vh - 220px), calc(100vh - var(--qn-bottom, 0px) - 96px))}
+/* Small helper text reads at 14px. */
+.small{font-size:var(--fs-14)}

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "./fixtures/test";
+import { expect, test, type Locator, type Page } from "./fixtures/test";
+import { createProfile, finishAiSetup, openSettings } from "./fixtures/profile";
 import { readFileSync } from "node:fs";
 import initSqlJs from "sql.js";
 import { ANSWER, BANK, FORM, PAIRS, mockOllama } from "./mockAi";
@@ -31,24 +32,30 @@ async function patchProfileStats(page: Page, patch: (stats: Record<string, unkno
 }
 
 /** First run: create a profile learning Spanish, then save the (mocked) local Ollama model. */
-async function onboard(page: Page) {
+async function onboard(page: Page, choose?: (choice: Locator) => Promise<void>) {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
-  await page.getByLabel("Name").fill("Ada");
-  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
-  await page.getByRole("button", { name: "Create profile" }).click();
+  await createProfile(page);
 
-  const sheet = page.getByRole("dialog");
-  await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await expect(sheet.getByLabel(/Model/)).toHaveValue("mock:latest");
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(sheet.getByRole("radio", { name: /Ollama/ })).toHaveAttribute("aria-checked", "true");
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  // Q3: the style choice comes first (clicked away by autoChoice unless a test drives it), then the AI sheet.
+  if (choose) {
+    const choice = page.getByRole("dialog", { name: "Choose your learning style" });
+    await expect(choice).toBeVisible();
+    await choose(choice);
+    await expect(choice).toBeHidden();
+  }
+  await finishAiSetup(page);
+  await openSettings(page); // the setup ends on Learn; these specs start from Settings
+}
+
+async function openPreferences(page: Page) {
+  await page.locator(".profile-switch").click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Preferences" }).click();
 }
 
 test("onboarding creates a profile and sets up local AI", async ({ page }) => {
   await onboard(page);
+  await page.getByRole("tab", { name: "AI & voice" }).click();
   await expect(page.getByText("Ollama · mock:latest")).toBeVisible();
   await page.reload(); // signed in again, AI still set up
   await page.getByRole("button", { name: "Learn" }).click();
@@ -60,14 +67,13 @@ test.describe("game elements", () => {
   test.use({ autoChoice: false });
 
   test("choosing Plain turns game elements off, keeps progress and is asked once", async ({ page }) => {
-    await onboard(page);
-    const choice = page.getByRole("dialog", { name: "Choose your learning style" });
-    await expect(choice).toBeVisible();
-    await expect(choice.getByRole("radio", { name: /^Playful/ })).toBeChecked();
-    await expect(choice.getByText("You can change this anytime in Settings.")).toBeVisible();
-    await choice.getByRole("radio", { name: /^Plain/ }).click();
-    await expect(choice.getByRole("radio", { name: /^Plain/ })).toBeChecked();
-    await choice.getByRole("button", { name: "Continue" }).click();
+    await onboard(page, async (choice) => {
+      await expect(choice.getByRole("radio", { name: /^Playful/ })).toBeChecked();
+      await expect(choice.getByText("You can change this anytime in Settings.")).toBeVisible();
+      await choice.getByRole("radio", { name: /^Plain/ }).click();
+      await expect(choice.getByRole("radio", { name: /^Plain/ })).toBeChecked();
+      await choice.getByRole("button", { name: "Continue" }).click();
+    });
     await page.getByRole("button", { name: "Learn" }).click();
     const strip = page.locator(".rail-card .stat-strip");
     await expect(strip.getByRole("button", { name: /Open your garden/ })).toBeVisible();
@@ -108,39 +114,33 @@ test.describe("game elements", () => {
   });
 
   test("closing the game style choice keeps the preselected style and asks only once", async ({ page }) => {
-    await onboard(page);
-    const choice = page.getByRole("dialog", { name: "Choose your learning style" });
-    await expect(choice).toBeVisible();
-    await expect(choice.getByRole("radio", { name: /^Playful/ })).toBeChecked();
-    await page.locator(".sheet-scrim").click({ position: { x: 5, y: 5 } });
-    await expect(choice).toBeHidden();
+    await onboard(page, async (choice) => {
+      await expect(choice.getByRole("radio", { name: /^Playful/ })).toBeChecked();
+      await page.locator(".sheet-scrim").click({ position: { x: 5, y: 5 } });
+    });
     await page.reload();
     await expect(page.getByRole("dialog", { name: "Choose your learning style" })).toBeHidden();
-    await page.getByRole("tab", { name: "Preferences" }).click();
+    await openPreferences(page);
     await expect(page.getByRole("switch", { name: "Game elements" })).toHaveAttribute("aria-checked", "true");
     await expect(page.getByRole("button", { name: "Drops settings" })).toBeVisible();
   });
 
   test("dismissing after changing the game style uses the selected style and asks only once", async ({ page }) => {
-    await onboard(page);
-    const choice = page.getByRole("dialog", { name: "Choose your learning style" });
-    await expect(choice).toBeVisible();
-    await choice.getByRole("radio", { name: /^Plain/ }).click();
-    await expect(choice.getByRole("radio", { name: /^Plain/ })).toBeChecked();
-    await page.keyboard.press("Escape");
-    await expect(choice).toBeHidden();
+    await onboard(page, async (choice) => {
+      await choice.getByRole("radio", { name: /^Plain/ }).click();
+      await expect(choice.getByRole("radio", { name: /^Plain/ })).toBeChecked();
+      await page.keyboard.press("Escape");
+    });
     await page.reload();
     await expect(page.getByRole("dialog", { name: "Choose your learning style" })).toBeHidden();
-    await page.getByRole("tab", { name: "Preferences" }).click();
+    await openPreferences(page);
     await expect(page.getByRole("switch", { name: "Game elements" })).toHaveAttribute("aria-checked", "false");
     await expect(page.getByRole("button", { name: "Drops settings" })).toHaveCount(0);
   });
 
   test("a weekly report due on the same launch as the game style choice is not lost", async ({ page }) => {
     await page.clock.install({ time: new Date("2026-11-23T10:00:00") }); // a Monday
-    await onboard(page);
-    const firstChoice = page.getByRole("dialog", { name: "Choose your learning style" });
-    await firstChoice.getByRole("button", { name: "Continue" }).click();
+    await onboard(page, (choice) => choice.getByRole("button", { name: "Continue" }).click());
     await page.getByRole("button", { name: "Learn" }).click();
     await runLesson(page, /Basic Greetings/);
 

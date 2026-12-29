@@ -1,6 +1,7 @@
 // v1.20: the course pickers show review stamps; the onboarding choice also shows accuracy badges. Course YAML and score data are served as
 // per-test fixtures so the bundled courses stay unreviewed and scores stay deterministic.
 import { expect, test, type Page } from "./fixtures/test";
+import { createProfile, toCourseStep, finishAiSetup } from "./fixtures/profile";
 import { readFileSync } from "node:fs";
 import { mockOllama } from "./mockAi";
 
@@ -23,14 +24,8 @@ async function mockReviewedSpanish(page: Page) {
 
 async function onboard(page: Page) {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
-  await page.getByLabel("Name").fill("Ada");
-  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
-  await page.getByRole("button", { name: "Create profile" }).click();
-  const sheet = page.getByRole("dialog");
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await createProfile(page);
+  await finishAiSetup(page);
 }
 
 test("onboarding course choice shows review stamps and accuracy badges", async ({ page }) => {
@@ -39,7 +34,7 @@ test("onboarding course choice shows review stamps and accuracy badges", async (
     { course: "es", model: "qwen3.5:4b", accuracy: 76, items: 154, steps: 18, date: "2026-12-15", evalVersion: 2 },
   ]);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
+  await toCourseStep(page);
   const spanish = page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: "Spanish", exact: true });
   const row = page.locator("label.course-option").filter({ has: page.getByRole("radio", { name: "Spanish", exact: true }) });
   const native = row.getByRole("img", { name: /^Native speaker/ });
@@ -59,12 +54,11 @@ test("onboarding course choice shows review stamps and accuracy badges", async (
 
 test("course radios are one tab stop and ArrowDown changes the selection", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
+  await toCourseStep(page); // focus is on the step heading, just before the picker
   const picker = page.getByRole("radiogroup", { name: "First course" });
   const radios = picker.getByRole("radio");
   const selected = picker.getByRole("radio", { checked: true });
   await expect(selected).toHaveCount(1);
-  await page.getByRole("combobox", { name: /Native language/ }).focus();
   await page.keyboard.press("Tab");
   await expect(selected).toBeFocused();
   const count = await radios.count();

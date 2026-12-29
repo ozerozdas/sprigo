@@ -20,16 +20,19 @@ import { bankMatch, inField, keyAction, type KeyAction, type KeyState } from "./
 import { dirOf, nativeDir } from "./textDir";
 import { MASCOT } from "./mascot";
 import { DropsSheet } from "./Drops";
+import { EmptyState } from "./EmptyState";
+import { AiSheet } from "./screens/Settings";
 
 /** Opens a lesson, or the out-of-hearts sheet (design behaviour). Steps need an AI provider (DECISIONS C6). */
 export function useStartLesson() {
   const { t } = useTranslation();
-  const { s, setS, ai, startLesson, openSheet, closeSheet, go } = useApp();
+  const { s, setS, ai, startLesson, openSheet, closeSheet } = useApp();
   const buy = useBuy();
   return (id: string) => {
     if (!ai && (!id.startsWith("practice-") || id === "practice-conjugate")) return openSheet(<>
+      <img className="sheet-mascot" src={MASCOT.thinking} alt="" aria-hidden="true" width={96} height={96} />
       <h3>{t("ai.needed")}</h3><p>{t("ai.neededDesc")}</p>
-      <button className="btn btn-primary btn-block" onClick={() => { closeSheet(); go("settings"); }}>{t("ai.setUp")}</button>
+      <button className="btn btn-primary btn-block" onClick={() => openSheet(<AiSheet />)}>{t("ai.setUp")}</button>
       <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
     </>);
     if (!dropsActive(s) || s.hearts > 0 || /^(story|episode|chat|call|rehearse|drill|tutor):/.test(id) || TIME_LIMIT[id]) return startLesson(id); // stories, listening, chats and timed games cost no hearts
@@ -380,7 +383,7 @@ export function Lesson({ id }: { id: string }) {
       </div>
     </div>
   );
-  else if (!it) body = <div className="result-wrap"><p className="muted">{t("ai.empty")}</p></div>;
+  else if (!it) body = <div className="result-wrap"><EmptyState text={t("ai.empty")} pose="thinking" /></div>;
   else if (it.kind === "learn") body = (
     <>
       <h2 className="ex-title">{t("lesson.newPhrase")}</h2>
@@ -507,10 +510,10 @@ export function Lesson({ id }: { id: string }) {
             ) : fb ? (
               <>
                 {fb.ok ? (
-                  <span className="fb good"><span className="fb-ico" style={{ color: "var(--green)" }}><Icon name="check" /></span>
+                  <span className="fb good"><img className="fb-mascot" src={fb.ok ? MASCOT.happy : MASCOT.sad} alt="" aria-hidden="true" width={56} height={56} /><span className="fb-ico" style={{ color: "var(--green)" }}><Icon name="check" /></span>
                     <span>{t("lesson.correct")}{fb.note && <small dir={nativeDir(native)}>{fb.note}</small>}</span></span>
                 ) : (
-                  <span className="fb bad"><span className="fb-ico" style={{ color: "var(--red)" }}><Icon name="x" /></span>
+                  <span className="fb bad"><img className="fb-mascot" src={fb.ok ? MASCOT.happy : MASCOT.sad} alt="" aria-hidden="true" width={56} height={56} /><span className="fb-ico" style={{ color: "var(--red)" }}><Icon name="x" /></span>
                     <span>{t("lesson.wrong")}{fb.note && <small dir={nativeDir(native)}>{fb.note}</small>}<small>{t("lesson.answer", { answer: fb.correct })}</small>
                       {fb.verdict && <small role="status">{t("lesson.appealRejected", { reason: fb.verdict })}</small>}</span></span>
                 )}

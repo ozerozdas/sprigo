@@ -1,5 +1,6 @@
 // Accessibility (#34): axe on the main screens, and keyboard focus around sheets and lessons.
 import { expect, test, type Page } from "./fixtures/test";
+import { createProfile, finishAiSetup, openSettings } from "./fixtures/profile";
 import AxeBuilder from "@axe-core/playwright";
 import { mockOllama } from "./mockAi";
 
@@ -26,18 +27,17 @@ async function onboard(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
   expect(await axe(page)).toEqual([]);
-  await page.getByLabel("Name").fill("Ada");
-  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
-  await page.getByRole("button", { name: "Create profile" }).click();
-  const sheet = page.getByRole("dialog", { name: "AI provider" });
-  await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
-  expect(await axe(page)).toEqual([]);
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  const config = page.getByRole("dialog");
-  await expect(config.getByRole("button", { name: "Save", exact: true })).toBeVisible();
-  expect(await page.evaluate(() => !!document.activeElement?.closest(".sheet")), "focus follows a sheet that replaces another").toBe(true);
-  await config.getByRole("button", { name: "Save", exact: true }).click();
-  await config.getByRole("button", { name: "Cancel" }).click();
+  await createProfile(page);
+  await finishAiSetup(page, {
+    onProviders: async () => {
+      await expect(page.getByRole("dialog", { name: "AI provider" })).toBeVisible();
+      expect(await axe(page)).toEqual([]);
+    },
+    onConfig: async () => {
+      expect(await page.evaluate(() => !!document.activeElement?.closest(".sheet")), "focus follows a sheet that replaces another").toBe(true);
+    },
+  });
+  await openSettings(page); // the setup ends on Learn; these specs start from Settings
 }
 
 test("main screens, a sheet and a lesson have no serious axe findings", async ({ page }) => {

@@ -13,6 +13,7 @@ import { checkWriting } from "../lessons";
 import type { Feedback } from "../writing";
 import { useLangName } from "./Profiles";
 import { dirOf, nativeDir } from "../textDir";
+import { EmptyState } from "../EmptyState";
 
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
 
@@ -115,7 +116,7 @@ function Journal() {
           ))}
         </div>
       </>}
-      {!entries.length && <p className="muted small">{t("notes.empty")}</p>}
+      {!entries.length && <EmptyState text={t("notes.empty")} />}
     </>
   );
 }

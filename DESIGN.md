@@ -27,16 +27,18 @@ colors:
     bark-dark: "#6b4a30"
     live: "#ff4d4f"         # the only "live session" dot
   dark:
-    bg: "#161a13"
-    surface: "#21271d"
-    card: "#1b2018"
-    border: "#2f3629"
-    text: "#ece7da"
-    text-muted: "#a7a18f"
-    text-faint: "#938e7c"
-    green: "#5e9a48"
-    green-dark: "#406f31"
+    bg: "#141912"
+    surface: "#1a2017"
+    card: "#232b1f"
+    border: "#3a4632"
+    text: "#efeadd"
+    text-muted: "#b0aa97"
+    text-faint: "#9c9784"
+    green: "#6aab52"
+    green-dark: "#4a7f3a"
+    green-tint: "#28421f"
     green-bright: "#a9d27c"
+    red-tint: "#4f251b"
     blue-ink: "#8cc4e0"
     gold-dark: "#b98318"    # also the gold 3D edge; must stay darker than gold
     on-gold: "#241b09"      # bright accents take dark ink in dark mode

@@ -157,6 +157,7 @@
     "roundsUnmeasured": "— : ölçülmedi (ses analizi kapalı ya da hiç konuşulmadı).",
     "title": "Pratik Merkezi",
     "subtitle": "Zayıf noktalarına odaklanan kişisel tekrar.",
+    "recommended": "Bugün için önerilen",
     "mistakes": "Hatalarını düzelt",
     "mistakesCount_one": "{{count}} soru seni bekliyor",
     "mistakesCount_other": "{{count}} soru seni bekliyor",
@@ -811,7 +812,21 @@
     "listenSlow": "Yavaş dinle",
     "dblClickHint": "Seçili cevabı kontrol etmek için çift tıkla."
   },
+  "setup": {
+    "step": "Adım {{n}} / {{total}}",
+    "next": "İleri",
+    "skip": "Atla",
+    "start": "Öğrenmeye başla"
+  },
   "profiles": {
+    "step": "Adım {{n}} / {{total}}",
+    "next": "İleri",
+    "back": "Geri",
+    "stepYou": "Sana nasıl hitap edelim?",
+    "stepLanguage": "Dillerin",
+    "stepCourse": "Ne öğrenmek istiyorsun?",
+    "stepGoal": "Neden öğreniyorsun?",
+    "stepPin": "Profilini kilitlemek ister misin?",
     "saved": "Profil kaydedildi",
     "name": "Ad",
     "namePlaceholder": "Adın",
@@ -874,6 +889,7 @@
     "examDesc": "Her hata önemlidir. Dilbilgisi, yazım ve doğruluk sıkıca düzeltilir."
   },
   "ai": {
+    "deviceWide": "Model ve ses ayarları bu cihazdaki tüm profiller için geçerli.",
     "title": "Yapay zekâ sağlayıcısı",
     "provider": "Sağlayıcı",
     "baseURL": "Sunucu adresi",

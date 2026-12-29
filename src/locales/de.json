@@ -157,6 +157,7 @@
     "roundsUnmeasured": "— : nicht gemessen (Sprachanalyse aus oder nichts gesagt).",
     "title": "Übungsbereich",
     "subtitle": "Persönliche Wiederholung für deine Schwachstellen.",
+    "recommended": "Heute empfohlen",
     "mistakes": "Fehler korrigieren",
     "mistakesCount_one": "{{count}} Frage wartet auf dich",
     "mistakesCount_other": "{{count}} Fragen warten auf dich",
@@ -819,7 +820,21 @@
     "listenSlow": "Langsam anhören",
     "dblClickHint": "Doppelklicke eine ausgewählte Antwort, um sie zu prüfen."
   },
+  "setup": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "skip": "Skip",
+    "start": "Start learning"
+  },
   "profiles": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "back": "Back",
+    "stepYou": "What should we call you?",
+    "stepLanguage": "Your languages",
+    "stepCourse": "What do you want to learn?",
+    "stepGoal": "Why are you learning?",
+    "stepPin": "Lock your profile?",
     "saved": "Profil gespeichert",
     "name": "Name",
     "namePlaceholder": "Dein Name",
@@ -882,6 +897,7 @@
     "examDesc": "Jeder Fehler zählt. Grammatik, Rechtschreibung und Genauigkeit werden streng korrigiert."
   },
   "ai": {
+    "deviceWide": "Model and voice settings apply to every profile on this device.",
     "title": "KI-Anbieter",
     "provider": "Anbieter",
     "baseURL": "Serveradresse",

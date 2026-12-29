@@ -1,6 +1,7 @@
 // M2: repo tutor import (root index or manifest, direct URL) and manual update, with raw.githubusercontent.com mocked.
 import initSqlJs from "sql.js";
 import { expect, test, type Locator, type Page } from "./fixtures/test";
+import { createProfile, finishAiSetup } from "./fixtures/profile";
 import { mockOllama } from "./mockAi";
 
 const RAW = "https://raw.githubusercontent.com";
@@ -47,15 +48,8 @@ test.beforeEach(async ({ page }) => { await mockOllama(page); });
 
 async function onboard(page: Page) {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
-  await page.getByLabel("Name").fill("Ada");
-  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
-  await page.getByRole("button", { name: "Create profile" }).click();
-  const sheet = page.getByRole("dialog");
-  await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await createProfile(page);
+  await finishAiSetup(page);
 }
 
 async function openImport(page: Page) {

@@ -157,6 +157,7 @@
     "roundsUnmeasured": "— : nincs adat (a hangelemzés ki van kapcsolva, vagy nem hangzott el semmi).",
     "title": "Gyakorlóközpont",
     "subtitle": "Személyre szabott ismétlés, a gyenge pontjaidra összpontosítva.",
+    "recommended": "Mai ajánlat",
     "mistakes": "Javítsd ki a hibáidat",
     "mistakesCount_one": "{{count}} kérdés vár rád",
     "mistakesCount_other": "{{count}} kérdés vár rád",
@@ -819,7 +820,21 @@
     "listenSlow": "Lassú lejátszás",
     "dblClickHint": "Kattints duplán a kiválasztott válaszra az ellenőrzéshez."
   },
+  "setup": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "skip": "Skip",
+    "start": "Start learning"
+  },
   "profiles": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "back": "Back",
+    "stepYou": "What should we call you?",
+    "stepLanguage": "Your languages",
+    "stepCourse": "What do you want to learn?",
+    "stepGoal": "Why are you learning?",
+    "stepPin": "Lock your profile?",
     "saved": "Profil mentve",
     "name": "Név",
     "namePlaceholder": "A neved",
@@ -882,6 +897,7 @@
     "examDesc": "Minden hiba számít. A nyelvtant, a helyesírást és a pontosságot szigorúan javítjuk."
   },
   "ai": {
+    "deviceWide": "Model and voice settings apply to every profile on this device.",
     "title": "MI-szolgáltató",
     "provider": "Szolgáltató",
     "baseURL": "Szervercím",

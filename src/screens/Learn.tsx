@@ -16,6 +16,7 @@ import { cachedTitleTranslations, missingTitles, translateTitles } from "../titl
 import { searchCourse, type Guidebook, type SearchHit, type SearchKind } from "../search";
 import { WrappedCard } from "../WrappedCard";
 import { SurveyCard, FeedbackNudge } from "../FeedbackUi";
+import { MASCOT } from "../mascot";
 import * as db from "../db";
 import { dirOf, nativeDir } from "../textDir";
 
@@ -66,6 +67,11 @@ const ICON: Record<PathNode["kind"], Record<PathNode["state"], IconName>> = {
   step: { done: "check", current: "star", locked: "lock" },
   chest: { done: "check", current: "basket", locked: "basket" },
   checkpoint: { done: "trophy", current: "trophy", locked: "trophy" },
+};
+
+const ACT_ICON: Partial<Record<NonNullable<PathNode["activity"]>, IconName>> = {
+  listen_type: "headphones", listen_select: "headphones", speak: "mic", dialogue: "chat", roleplay: "masks",
+  story: "story", video_call: "video", match: "list-check", word_bank: "list-check", translate: "swap",
 };
 
 function UnitSection({ u, level, subs, native }: { u: PathUnit; level: Cefr; subs: Record<string, string>; native?: string }) {
@@ -132,9 +138,10 @@ function UnitSection({ u, level, subs, native }: { u: PathUnit; level: Cefr; sub
                 title={n.state === "locked" ? t("learn.lockedDesc") : undefined}
               >
                 <NodeShape />
-                <Icon name={gold ? "star" : ICON[n.kind][n.state]} />
+                <Icon name={gold ? "star" : n.kind === "step" && n.state !== "done" && n.activity ? (ACT_ICON[n.activity] ?? ICON[n.kind][n.state]) : ICON[n.kind][n.state]} />
               </button>
               {n.state === "current" && n.kind === "step" && <span className="start-tag">{t("learn.start")}</span>}
+              {n.state === "current" && n.kind === "step" && <img className={`node-mascot ${off > 0 ? "left" : "right"}`} src={MASCOT.happy} alt="" aria-hidden="true" width={64} height={64} />}
               <span className="node-label">{name}{subs[n.title] && <span className="node-sub" lang={native} dir={nativeDir(native)}>{subs[n.title]}</span>}</span>
             </div>
           );
@@ -217,7 +224,7 @@ function LevelSheet() {
   </>;
 }
 
-function LevelCard({ level, remaining, total }: { level: Cefr; remaining: number; total: number }) {
+function LevelCard({ level, remaining, total, picker }: { level: Cefr; remaining: number; total: number; picker: React.ReactNode }) {
   const { t } = useTranslation();
   const { course, done } = useApp();
   const start = useStartLesson();
@@ -227,6 +234,7 @@ function LevelCard({ level, remaining, total }: { level: Cefr; remaining: number
   const hasExam = !!course!.levels[level]!.checkpoint;
   if (!next && (done.has(checkpointId(level)) || (!hasExam && remaining === 0))) return (
     <div className="card" style={{ margin: "var(--s-3) 0 var(--s-6)", textAlign: "center" }}>
+      {picker}
       <h3 style={{ fontWeight: 900, fontSize: "var(--fs-20)" }}>{t("learn.courseDone", { level: name(level) })}</h3>
       <p className="muted small">{t("learn.courseDoneDesc")}</p>
     </div>
@@ -235,6 +243,7 @@ function LevelCard({ level, remaining, total }: { level: Cefr; remaining: number
     : next ? t("learn.lessonsLeft", { count: remaining, level: name(next) }) : t("learn.lessonsLeftFinish", { count: remaining, level: name(level) });
   return (
     <div className="card level-card">
+      {picker}
       <div className="biome-band" aria-hidden="true" dangerouslySetInnerHTML={{ __html: biomeScene(level, 70) }} />
       <h3 style={{ fontWeight: 900, fontSize: "var(--fs-20)" }}>{title}</h3>
       <div className="progress-track" style={{ margin: "var(--s-4) 0 var(--s-4)" }}><div className="progress-fill green" style={{ width: `${((total - remaining) / total) * 100}%` }} /></div>
@@ -285,7 +294,6 @@ function usePinnedHeads() {
   }, []);
 }
 
-let setupOffered = false;
 /** A unit to open Learn on instead of the next lesson (Saved list, #45).
  *  ponytail: valid for a second rather than cleared on use, StrictMode runs the layout effect twice. */
 export const jumpTo = { unit: "", until: 0 };
@@ -358,8 +366,6 @@ export function Learn() {
     const target = saved ?? document.querySelector(".node.current") ?? document.querySelector(".node.locked") ?? [...document.querySelectorAll(".node")].pop();
     target?.scrollIntoView({ block: "center" });
   }, [enrollment?.id, shownLevel, course, done]); // also after a profile switch, the async course load and a finished lesson
-  // First run (DECISIONS C6): offer setup once per launch; the banner stays until a provider is saved.
-  useEffect(() => { if (!ai && !setupOffered) { setupOffered = true; openSheet(<AiSheet />); } }, [ai]);
   // B: unit and step titles keep their English text; the native translation is fetched lazily, one batch per level,
   // and cached per (course, native language). Without AI, or while it is on its way, the path renders as before.
   const native = profile?.native_lang;
@@ -399,6 +405,12 @@ export function Learn() {
   const levels = levelsOf(course);
   const nextLevel = levels[levels.indexOf(level) + 1]; // the goal at the top of this path
   const levelName = (l: Cefr) => t(`levels.${l}`, { defaultValue: course.levels[l]?.title ?? l });
+  const inCard = level === enrollment.level;
+  const picker = (extra?: string) => (
+    <button className={`btn btn-ghost level-picker${extra ? ` ${extra}` : ""}`} onClick={() => openSheet(<LevelSheet />)} aria-haspopup="dialog">
+      {level} · {levelName(level)} <Icon name="down" />
+    </button>
+  );
   return (
     <>
       <LiveButton className="mobile-only" />
@@ -407,10 +419,7 @@ export function Learn() {
       <FeedbackNudge />
       <WrappedCard className="no-rail-only" />
       <SearchBox levelName={levelName} subs={shown} native={native} />
-      <button className="btn btn-ghost" style={{ marginTop: "var(--s-6)" }} onClick={() => openSheet(<LevelSheet />)} aria-haspopup="dialog">
-        {level} · {levelName(level)} <Icon name="down" />
-      </button>
-      {level === enrollment.level && <LevelCard level={level} remaining={remaining} total={total} />}
+      {inCard ? <LevelCard level={level} remaining={remaining} total={total} picker={picker()} /> : picker("learn-picker-gap")}
       <div className="path-stack" style={biomeVars(level)}>
         <div className="biome-ground" aria-hidden="true" dangerouslySetInnerHTML={{ __html: biomeScene(level, 72) }} />
         {units.map((u) => <UnitSection u={u} level={level} subs={shown} native={native} key={u.id} />)}

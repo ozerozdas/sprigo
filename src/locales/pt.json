@@ -161,6 +161,7 @@
     "roundsUnmeasured": "— : não medido (análise da voz desligada ou nada foi dito).",
     "title": "Centro de prática",
     "subtitle": "Revisão pessoal focada nos teus pontos fracos.",
+    "recommended": "Recomendado para hoje",
     "mistakes": "Corrige os teus erros",
     "mistakesCount_one": "{{count}} pergunta à tua espera",
     "mistakesCount_many": "{{count}} perguntas à tua espera",
@@ -851,7 +852,21 @@
     "listenSlow": "Ouvir devagar",
     "dblClickHint": "Faz duplo clique numa resposta selecionada para a verificares."
   },
+  "setup": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "skip": "Skip",
+    "start": "Start learning"
+  },
   "profiles": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "back": "Back",
+    "stepYou": "What should we call you?",
+    "stepLanguage": "Your languages",
+    "stepCourse": "What do you want to learn?",
+    "stepGoal": "Why are you learning?",
+    "stepPin": "Lock your profile?",
     "saved": "Perfil guardado",
     "name": "Nome",
     "namePlaceholder": "O teu nome",
@@ -914,6 +929,7 @@
     "examDesc": "Todos os erros contam. A gramática, a ortografia e a precisão são corrigidas com rigor."
   },
   "ai": {
+    "deviceWide": "Model and voice settings apply to every profile on this device.",
     "title": "Fornecedor de IA",
     "provider": "Fornecedor",
     "baseURL": "Endereço do servidor",

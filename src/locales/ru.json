@@ -165,6 +165,7 @@
     "roundsUnmeasured": "— : не измерено (анализ речи выключен или ничего не сказано).",
     "title": "Центр практики",
     "subtitle": "Личная практика, сосредоточенная на твоих слабых местах.",
+    "recommended": "Рекомендуем на сегодня",
     "mistakes": "Исправь ошибки",
     "mistakesCount_one": "{{count}} вопрос ждёт тебя",
     "mistakesCount_few": "{{count}} вопроса ждут тебя",
@@ -883,7 +884,21 @@
     "listenSlow": "Прослушать медленно",
     "dblClickHint": "Дважды щёлкни выбранный ответ, чтобы проверить его."
   },
+  "setup": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "skip": "Skip",
+    "start": "Start learning"
+  },
   "profiles": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "back": "Back",
+    "stepYou": "What should we call you?",
+    "stepLanguage": "Your languages",
+    "stepCourse": "What do you want to learn?",
+    "stepGoal": "Why are you learning?",
+    "stepPin": "Lock your profile?",
     "saved": "Профиль сохранён",
     "name": "Имя",
     "namePlaceholder": "Твоё имя",
@@ -946,6 +961,7 @@
     "examDesc": "Важна каждая ошибка. Грамматика, орфография и точность исправляются строго."
   },
   "ai": {
+    "deviceWide": "Model and voice settings apply to every profile on this device.",
     "title": "Провайдер ИИ",
     "provider": "Провайдер",
     "baseURL": "Адрес сервера",

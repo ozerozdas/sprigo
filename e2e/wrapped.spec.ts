@@ -1,6 +1,7 @@
 // Year in Review (1.17): the window (Dec 1 – Jan 7), the once-per-year auto-open, the entry card and the deck's
 // keyboard navigation. The date is pinned with page.clock, as the weekly report test does (e2e/app.spec.ts).
 import { expect, test, type Page } from "./fixtures/test";
+import { createProfile, finishAiSetup } from "./fixtures/profile";
 import { ANSWER, BANK, PAIRS, mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => { await mockOllama(page); });
@@ -8,18 +9,9 @@ test.beforeEach(async ({ page }) => { await mockOllama(page); });
 /** First run: create a profile learning Spanish, then save the (mocked) local Ollama model. */
 async function onboard(page: Page) {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
-  await page.getByLabel("Name").fill("Ada");
-  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
-  await page.getByRole("button", { name: "Create profile" }).click();
+  await createProfile(page);
 
-  const sheet = page.getByRole("dialog");
-  await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await expect(sheet.getByLabel(/Model/)).toHaveValue("mock:latest");
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(sheet.getByRole("radio", { name: /Ollama/ })).toHaveAttribute("aria-checked", "true");
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await finishAiSetup(page);
 }
 
 /** Answers whatever exercise is on screen with the mock's right answer; false once the lesson is over. */

@@ -1,5 +1,5 @@
 // Local multi-profile (DECISIONS E4–E5). Not in the design: built from its cards, avatars and sheet.
-import { Fragment, useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../icons";
 import { useApp } from "../store";
@@ -34,15 +34,16 @@ export function CourseFlag({ c }: { c: Course }) {
 }
 
 /** Why the learner studies a course (#283); `value` may be "general" (legacy default), which selects no option. */
-export function LearningGoalPicker({ value, onChange }: { value: LearningGoal | null; onChange: (g: LearningGoal) => void }) {
+/** `compact`: under a heading that already asks the question (profile steps), so no visible title or description. */
+export function LearningGoalPicker({ value, onChange, compact }: { value: LearningGoal | null; onChange: (g: LearningGoal) => void; compact?: boolean }) {
   const { t } = useTranslation();
   const id = useId();
   const set = LEARNING_GOALS.find((g) => g === value);
   return (
-    <div className="od-field">
-      <b id={`${id}-label`}>{t("learningGoal.title")}</b>
-      <span className="muted small">{t("learningGoal.desc")}</span>
-      <div className="seg" role="radiogroup" aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`}>
+    <div className="od-field" style={compact ? gap("var(--s-4)") : undefined}>
+      {!compact && <b id={`${id}-label`}>{t("learningGoal.title")}</b>}
+      {!compact && <span className="muted small">{t("learningGoal.desc")}</span>}
+      <div className="seg" role="radiogroup" {...(compact ? { "aria-label": t("learningGoal.title") } : { "aria-labelledby": `${id}-label` })} aria-describedby={`${id}-hint`}>
         {LEARNING_GOALS.map((g) => (
           <button type="button" key={g} role="radio" aria-checked={value === g} className={`btn ${value === g ? "btn-blue" : "btn-ghost"}`} onClick={() => onChange(g)}>
             {t(`learningGoal.${g}`)}
@@ -53,6 +54,12 @@ export function LearningGoalPicker({ value, onChange }: { value: LearningGoal | 
     </div>
   );
 }
+
+const CREATE_STEPS = ["you", "language", "course", "goal", "pin"] as const;
+type CreateStep = (typeof CREATE_STEPS)[number];
+const STEP_TITLE: Record<CreateStep, string> = {
+  you: "profiles.stepYou", language: "profiles.stepLanguage", course: "profiles.stepCourse", goal: "profiles.stepGoal", pin: "profiles.stepPin",
+};
 
 /** Create (no `initial`) or edit the signed-in profile. */
 export function ProfileForm({ initial, onDone }: { initial?: Profile; onDone?: () => void }) {
@@ -67,9 +74,21 @@ export function ProfileForm({ initial, onDone }: { initial?: Profile; onDone?: (
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const valid = name.trim().length > 0 && /^(\d{4})?$/.test(pin) && (initial || courseIso);
+  // Q2: a new profile is asked one question per screen; editing keeps the single form.
+  const create = !initial;
+  const [step, setStep] = useState(0);
+  const last = !create || step === CREATE_STEPS.length - 1;
+  const stepOk = [name.trim().length > 0, true, !!courseIso, true, /^(\d{4})?$/.test(pin)][step];
+  const show = (id: CreateStep) => !create || CREATE_STEPS[step] === id;
+  const head = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
+  // The first screen focuses the name field; later step changes move focus to the new step's heading.
+  useEffect(() => { if (moved.current) head.current?.focus(); }, [step]);
+  const goTo = (n: number) => { moved.current = true; setStep(n); };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!last) { if (stepOk) goTo(step + 1); return; } // Enter moves on, like Next
     if (!valid || busy) return;
     setBusy(true);
     try {
@@ -85,34 +104,41 @@ export function ProfileForm({ initial, onDone }: { initial?: Profile; onDone?: (
 
   return (
     <form className="od-stack" style={gap("var(--s-4)")} onSubmit={submit}>
-      <div className="od-row" style={gap("var(--s-4)")}>
-        <Avatar p={{ name, color }} size={56} />
-        <label className="od-field od-fill"><b>{t("profiles.name")}</b>
-          <input className="input" value={name} maxLength={24} autoFocus required onChange={(e) => setName(e.target.value)} placeholder={t("profiles.namePlaceholder")} />
-        </label>
-      </div>
-      <div className="od-field"><b>{t("profiles.color")}</b>
-        <div className="od-cluster" role="radiogroup" aria-label={t("profiles.color")} style={gap("var(--s-3)")}>
-          {COLORS.map((c) => (
-            <button type="button" key={c} role="radio" aria-checked={c === color} aria-label={c} className="swatch" style={{ background: c }} onClick={() => setColor(c)} />
-          ))}
+      {create && <div className="od-stack" style={gap("var(--s-2)")}>
+        <p className="muted small" style={{ margin: 0 }}>{t("profiles.step", { n: step + 1, total: CREATE_STEPS.length })}</p>
+        <div className="progress-track" aria-hidden="true"><div className="progress-fill green" style={{ width: `${((step + 1) / CREATE_STEPS.length) * 100}%` }} /></div>
+        <h2 ref={head} tabIndex={-1} style={{ margin: "var(--s-2) 0 0", outline: "none" }}>{t(STEP_TITLE[CREATE_STEPS[step]])}</h2>
+      </div>}
+      {show("you") && <>
+        <div className="od-row" style={gap("var(--s-4)")}>
+          <Avatar p={{ name, color }} size={56} />
+          <label className="od-field od-fill"><b>{t("profiles.name")}</b>
+            <input className="input" value={name} maxLength={24} autoFocus={!moved.current} required onChange={(e) => setName(e.target.value)} placeholder={t("profiles.namePlaceholder")} />
+          </label>
         </div>
-      </div>
-      {!initial && (
+        <div className="od-field"><b>{t("profiles.color")}</b>
+          <div className="od-cluster" role="radiogroup" aria-label={t("profiles.color")} style={gap("var(--s-3)")}>
+            {COLORS.map((c) => (
+              <button type="button" key={c} role="radio" aria-checked={c === color} aria-label={c} className="swatch" style={{ background: c }} onClick={() => setColor(c)} />
+            ))}
+          </div>
+        </div>
+      </>}
+      {!initial && show("language") && (
         <label className="od-field"><b>{t("settings.language")}</b>
           <select className="select" value={i18n.resolvedLanguage} onChange={(e) => i18n.changeLanguage(e.target.value)}>
             {languages.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
           </select>
         </label>
       )}
-      {!initial && (
+      {!initial && show("language") && (
         <label className="od-field"><b>{t("profiles.native")}</b><span className="muted small">{t("profiles.nativeDesc")}</span>
           <select className="select" value={native} onChange={(e) => setNative(e.target.value)}>
             {NATIVE.map((l) => <option key={l} value={l}>{langName(l)}</option>)}
           </select>
         </label>
       )}
-      {!initial && (
+      {!initial && show("course") && (
         <div className="od-field">
           <b id="profile-course-label">{t("profiles.course")}</b>
           {courses.length ? (
@@ -136,17 +162,23 @@ export function ProfileForm({ initial, onDone }: { initial?: Profile; onDone?: (
           ) : <span className="small" style={{ color: "var(--red)" }}>{t("profiles.noCourses")}</span>}
         </div>
       )}
-      {!initial && <LearningGoalPicker value={goal} onChange={setGoal} />}
-      <label className="od-field"><b>{t(initial?.pin_hash ? "profiles.pinChange" : "profiles.pin")}</b><span className="muted small">{t("profiles.pinDesc")}</span>
+      {!initial && show("goal") && <LearningGoalPicker value={goal} onChange={setGoal} compact />}
+      {show("pin") && <label className="od-field"><b>{t(initial?.pin_hash ? "profiles.pinChange" : "profiles.pin")}</b><span className="muted small">{t("profiles.pinDesc")}</span>
         <input className="input" type="password" inputMode="numeric" autoComplete="off" maxLength={4} value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="••••" style={{ maxWidth: 140, letterSpacing: 6 }} />
-      </label>
+      </label>}
       {initial?.pin_hash && (
         <button type="button" className="btn btn-ghost" onClick={async () => { await updateProfile({ pin: null }); toast(t("profiles.pinRemoved")); onDone?.(); }}>
           {t("profiles.pinRemove")}
         </button>
       )}
-      <button className="btn btn-primary btn-block" disabled={!valid || busy}>{t(initial ? "profiles.save" : "profiles.create")}</button>
+      {/* Back sits beside the forward button, so the step's two moves read as one row. */}
+      <div className="od-row" style={gap("var(--s-3)")}>
+        {create && step > 0 && <button type="button" className="btn btn-ghost" onClick={() => goTo(step - 1)}>{t("profiles.back")}</button>}
+        {last
+          ? <button className="btn btn-primary od-fill" disabled={!valid || busy}>{t(initial ? "profiles.save" : "profiles.create")}</button>
+          : <button className="btn btn-primary od-fill" disabled={!stepOk}>{t("profiles.next")}</button>}
+      </div>
       {onDone && <button type="button" className="btn btn-ghost btn-block" onClick={onDone}>{t("sheet.cancel")}</button>}
     </form>
   );

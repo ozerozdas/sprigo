@@ -41,6 +41,7 @@ import { BOOKMARKS_CHANGED, BookmarkButton } from "../BookmarkButton";
 import { GuideSheet, jumpTo } from "./Learn";
 import { TutorsSheet } from "./Tutors";
 import { dirOf, nativeDir } from "../textDir";
+import { EmptyState } from "../EmptyState";
 
 const iconBox = (bg: string, fg: string, size = 48, radius: number | string = "var(--r)"): React.CSSProperties => ({
   width: size, height: size, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: radius, background: bg, color: fg,
@@ -136,6 +137,12 @@ export function Practice() {
   const conjTenses = course && enrollment ? tensesFor(course.iso, enrollment.level) : [];
   const listenLevel = enrollment ? course?.levels[enrollment.level] : undefined;
   const listenUnit = listenLevel ? currentUnit(listenLevel, done) : null;
+  // One suggested next step: fix mistakes, then due words, else a tutor lesson.
+  const hero = mistakes
+    ? { icon: "refresh" as IconName, title: t("practice.mistakes"), desc: t("practice.mistakesCount", { count: mistakes }), run: () => start("practice-mistakes") }
+    : due && words.length >= LISTEN_MIN_WORDS
+    ? { icon: "refresh" as IconName, title: t("practice.due"), desc: t("practice.dueDesc", { count: due }), run: () => start("practice-due") }
+    : { icon: "video" as IconName, title: t("tutor.card"), desc: t("tutor.cardDesc"), run: () => openSheet(<TutorSheet />) };
   // A tile per activity; `locked` = its prerequisite is missing. Tiles always describe the activity; the click toasts why it's locked.
   const card = (onClick: () => void, icon: IconName, bg: string, fg: string, title: string, desc: string, locked = false) => (
     <button className="card practice-tile" data-locked={locked || undefined} onClick={onClick} title={`${title}\n${desc}`}>
@@ -170,6 +177,11 @@ export function Practice() {
       </div>
       <div id="prac-panel" role="tabpanel" aria-labelledby={`prac-tab-${tab}`}>
         {tab === "activities" && <>
+          <div className="card practice-hero">
+            <span style={iconBox("var(--card)", "var(--green)", 56, "var(--r)")}><Icon name={hero.icon} /></span>
+            <span className="od-field od-fill"><span className="practice-hero-kicker">{t("practice.recommended")}</span><b>{hero.title}</b><span className="muted small">{hero.desc}</span></span>
+            <button className="btn btn-primary" onClick={hero.run}>{t("learn.start")}</button>
+          </div>
           {group(t("practice.groups.speak"), [
             <Fragment key="tutor">{card(() => openSheet(<TutorSheet />), "video", "var(--green-tint)", "var(--green)", t("tutor.card"), t("tutor.cardDesc"))}</Fragment>,
             /* Speaking: bundled Whisper (DECISIONS D2). */
@@ -204,7 +216,7 @@ export function Practice() {
           ])}
         </>}
         {tab === "saved" && <>
-          {!savedItems.length && <p className="muted small">{t("practice.savedEmpty")}</p>}
+          {!savedItems.length && <EmptyState text={t("practice.savedEmpty")} />}
           <div className="od-stack" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties}>
             {savedItems.map((x) => (
               <div className="card row-item" key={x.key}>
@@ -429,7 +441,7 @@ export function Shop() {
       <span className="s-icon" style={{ background: bg, color: fg }}><Icon name={ic} /></span>
       <span className="s-body"><h4>{t(`shop.${id}`)}</h4><p className="muted small">{t(`shop.${id}Desc`)}</p></span>
       {owned ? <span className="price-tag owned">{t("shop.owned", { count: owned })}</span> : (
-        <button className="btn btn-blue" onClick={() => buy(id, price)}>
+        <button className="btn btn-gold" onClick={() => buy(id, price)}>
           <span style={{ width: 20, height: 20, display: "inline-flex" }}><Icon name="gem" size={20} /></span>{price}
         </button>
       )}
@@ -935,7 +947,7 @@ export function Friends() {
     <>
       <h1 className="section-title" style={{ marginTop: "var(--s-6)" }}>{t("friends.title")}</h1>
       <p className="muted" style={{ marginBottom: "var(--s-4)" }}>{t("friends.subtitle")}</p>
-      {!friends.length && <p className="muted small">{t("friends.empty")}</p>}
+      {!friends.length && <EmptyState text={t("friends.empty")} />}
       <div className="od-stack" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties}>
         {friends.map((f) => (
           <div className="card od-row" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties} key={f.id}>

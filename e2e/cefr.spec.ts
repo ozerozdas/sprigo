@@ -2,6 +2,7 @@
 // enough turns is asked to talk a little more. Turns are seeded through the app's own db module, as mic.spec.ts
 // imports src/stt.ts, so the test exercises the real query rather than a fixture.
 import { expect, test, type Page } from "./fixtures/test";
+import { createProfile, finishAiSetup } from "./fixtures/profile";
 import { mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => {
@@ -13,14 +14,9 @@ test.beforeEach(async ({ page }) => {
 /** First run: create a profile learning Spanish (or another course), then save the (mocked) local Ollama model. */
 async function onboard(page: Page, course = "es") {
   await page.goto("/");
-  await page.getByLabel("Name").fill("Ada");
   const courseName = new Intl.DisplayNames(["en"], { type: "language" }).of(course) ?? course;
-  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: courseName, exact: true }).click();
-  await page.getByRole("button", { name: "Create profile" }).click();
-  const sheet = page.getByRole("dialog");
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await createProfile(page, { course: courseName, exactCourse: true });
+  await finishAiSetup(page);
 }
 
 /** Twenty scored turns built from four clean B1 Spanish sentences (~23–30 complexity points). */

@@ -157,6 +157,7 @@
     "roundsUnmeasured": "— : not measured (voice analysis off, or nothing was said).",
     "title": "Practice Hub",
     "subtitle": "Personal review focused on your weak spots.",
+    "recommended": "Recommended for today",
     "mistakes": "Fix your mistakes",
     "mistakesCount_one": "{{count}} question waiting for you",
     "mistakesCount_other": "{{count}} questions waiting for you",
@@ -819,7 +820,21 @@
     "listenSlow": "Listen slowly",
     "dblClickHint": "Double-click a selected answer to check it."
   },
+  "setup": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "skip": "Skip",
+    "start": "Start learning"
+  },
   "profiles": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "back": "Back",
+    "stepYou": "What should we call you?",
+    "stepLanguage": "Your languages",
+    "stepCourse": "What do you want to learn?",
+    "stepGoal": "Why are you learning?",
+    "stepPin": "Lock your profile?",
     "saved": "Profile saved",
     "name": "Name",
     "namePlaceholder": "Your name",
@@ -882,6 +897,7 @@
     "examDesc": "Every error counts. Grammar, spelling and accuracy are corrected strictly."
   },
   "ai": {
+    "deviceWide": "Model and voice settings apply to every profile on this device.",
     "title": "AI provider",
     "provider": "Provider",
     "baseURL": "Server address",
