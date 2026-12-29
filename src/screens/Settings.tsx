@@ -14,7 +14,8 @@ import { DEV_MODE, devModeOn, log, setDevMode } from "../devlog";
 import { DevLogsSheet } from "./DevLogs";
 import { monthOf, summarize, type UsageMonth, type UsageRow } from "../usage";
 import { setCompanion, tailscaleStatus, type TailscaleStatus } from "../companion";
-import { CourseFlag, CourseSheet, LearningGoalPicker, NATIVE, ProfileForm, useLangName } from "./Profiles";
+import { CourseFlag, CourseSheet, NATIVE, ProfileForm, useLangName } from "./Profiles";
+import { LEARNING_GOALS, type LearningGoal } from "../learningGoal";
 import { notifyAllowed } from "../notify";
 import { betaOn, findUpdate, UpdateSheet } from "../Update";
 import { DataRow } from "./DataSettings";
@@ -294,6 +295,26 @@ function UsageSheet({ data, month, lang }: { data: UsageMonth; month: string; la
             <p className="muted small" style={{ marginBottom: 0 }}>{t("settings.usage.note")}</p>
           </>}
       <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.close")}</button>
+    </div>
+  );
+}
+
+/** The learning goal as one settings row, like the language rows: the chosen goal's meaning under the title, the goal
+ *  in a select. A legacy "general" goal selects nothing until one is picked. */
+function GoalRow({ value, onChange }: { value: LearningGoal | null; onChange: (g: LearningGoal) => void }) {
+  const { t } = useTranslation();
+  const set = LEARNING_GOALS.find((g) => g === value);
+  return (
+    <div className="od-row" style={gap("var(--s-4)")}>
+      <span className="od-field od-fill">
+        <label htmlFor="learning-goal"><b>{t("learningGoal.title")}</b></label>
+        <span id="learning-goal-hint" className="muted small">{set ? t(`learningGoal.${set}Desc`) : t("learningGoal.unset")}</span>
+      </span>
+      <select id="learning-goal" className="select" value={set ?? ""} aria-describedby="learning-goal-hint"
+        onChange={(e) => onChange(e.target.value as LearningGoal)}>
+        {!set && <option value="" disabled>—</option>}
+        {LEARNING_GOALS.map((g) => <option key={g} value={g}>{t(`learningGoal.${g}`)}</option>)}
+      </select>
     </div>
   );
 }
@@ -616,7 +637,7 @@ export function Settings() {
                 })}</span></span>
               <button className="btn btn-ghost" onClick={() => openSheet(<CourseSheet />)}>{t("settings.change")}</button>
             </div>
-            {enrollment && <LearningGoalPicker value={enrollment.goal} onChange={updateEnrollmentGoal} />}
+            {enrollment && <GoalRow value={enrollment.goal} onChange={updateEnrollmentGoal} />}
             <div className="od-row" style={gap("var(--s-4)")}>
               <label className="od-field od-fill" htmlFor="native-lang"><b>{t("profiles.native")}</b><span className="muted small">{t("profiles.nativeDesc")}</span></label>
               <select id="native-lang" className="select" value={profile!.native_lang} onChange={(e) => updateProfile({ native_lang: e.target.value })}>

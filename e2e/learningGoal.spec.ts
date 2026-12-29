@@ -37,8 +37,7 @@ async function patchGoal(page: Page, goal: string) {
 test("enrollment asks for a goal, a new course asks its own, re-picking a course keeps it", async ({ page }) => {
   await onboard(page, "Travel");
   const panel = page.locator("#set-panel");
-  const goalGroup = panel.getByRole("radiogroup", { name: "Learning goal" });
-  await expect(goalGroup.getByRole("radio", { name: "Travel" })).toBeChecked();
+  await expect(panel.getByRole("combobox", { name: "Learning goal" })).toHaveValue("travel");
 
   await panel.getByRole("button", { name: "Change" }).click();
   const sheet = page.getByRole("dialog");
@@ -56,37 +55,38 @@ test("enrollment asks for a goal, a new course asks its own, re-picking a course
   await inline.getByRole("radio", { name: "Work" }).click();
   await sheet.getByRole("button", { name: "Start", exact: true }).click();
   await expect(sheet).toBeHidden();
-  await expect(goalGroup.getByRole("radio", { name: "Work" })).toBeChecked();
+  await expect(panel.getByRole("combobox", { name: "Learning goal" })).toHaveValue("work");
 
   // Re-selecting an enrolled course switches without asking and leaves each course's goal alone.
   await panel.getByRole("button", { name: "Change" }).click();
   await card("Spanish").click();
   await expect(sheet).toBeHidden();
-  await expect(goalGroup.getByRole("radio", { name: "Travel" })).toBeChecked();
+  await expect(panel.getByRole("combobox", { name: "Learning goal" })).toHaveValue("travel");
   await panel.getByRole("button", { name: "Change" }).click();
   await card("French").click();
   await expect(sheet).toBeHidden();
-  await expect(goalGroup.getByRole("radio", { name: "Work" })).toBeChecked();
+  await expect(panel.getByRole("combobox", { name: "Learning goal" })).toHaveValue("work");
 });
 
 test("Settings edits the goal, and a legacy general enrollment selects nothing until picked", async ({ page }) => {
   await onboard(page, "Everyday");
   const panel = page.locator("#set-panel");
-  const goalGroup = panel.getByRole("radiogroup", { name: "Learning goal" });
-  await goalGroup.getByRole("radio", { name: "Exam" }).click();
-  await expect(goalGroup.getByRole("radio", { name: "Exam" })).toBeChecked();
+  const goal = panel.getByRole("combobox", { name: "Learning goal" });
+  await goal.selectOption("exam");
+  await expect(goal).toHaveValue("exam");
+  await expect(goal).toHaveAccessibleDescription(/^Every error counts/);
   await page.reload();
   await page.getByRole("tab", { name: "Profile" }).click();
-  await expect(goalGroup.getByRole("radio", { name: "Exam" })).toBeChecked();
+  await expect(goal).toHaveValue("exam");
 
   await patchGoal(page, "general");
   await page.reload();
   await page.getByRole("tab", { name: "Profile" }).click();
   await expect(panel.getByText(/Not chosen yet/)).toBeVisible();
-  await expect(goalGroup.getByRole("radio", { checked: true })).toHaveCount(0);
-  await goalGroup.getByRole("radio", { name: "Work" }).click();
-  await expect(goalGroup.getByRole("radio", { name: "Work" })).toBeChecked();
+  await expect(goal).toHaveValue(""); // nothing chosen
+  await goal.selectOption("work");
+  await expect(goal).toHaveValue("work");
   await page.reload();
   await page.getByRole("tab", { name: "Profile" }).click();
-  await expect(goalGroup.getByRole("radio", { name: "Work" })).toBeChecked();
+  await expect(goal).toHaveValue("work");
 });
