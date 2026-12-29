@@ -914,6 +914,7 @@
     "examDesc": "Ogni errore conta. Grammatica, ortografia e precisione vengono corrette con rigore."
   },
   "ai": {
+    "deviceWide": "Model and voice settings apply to every profile on this device.",
     "title": "Fornitore AI",
     "provider": "Fornitore",
     "baseURL": "Indirizzo del server",

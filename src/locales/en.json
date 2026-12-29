@@ -891,6 +891,7 @@
     "examDesc": "Every error counts. Grammar, spelling and accuracy are corrected strictly."
   },
   "ai": {
+    "deviceWide": "Model and voice settings apply to every profile on this device.",
     "title": "AI provider",
     "provider": "Provider",
     "baseURL": "Server address",

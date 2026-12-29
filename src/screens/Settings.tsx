@@ -687,6 +687,7 @@ export function Settings() {
         </>}
 
         {tab === "ai" && <>
+          <p className="muted small" style={{ margin: "0 0 var(--s-3)" }}>{t("ai.deviceWide")}</p>
           <Group>
             <div className="od-row" style={gap("var(--s-4)")}>
               <span className="od-field od-fill"><b>{t("ai.title")}</b>

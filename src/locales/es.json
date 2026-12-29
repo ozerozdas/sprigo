@@ -923,6 +923,7 @@
     "examDesc": "Cada error cuenta. La gramática, la ortografía y la precisión se corrigen con rigor."
   },
   "ai": {
+    "deviceWide": "Model and voice settings apply to every profile on this device.",
     "title": "Proveedor de IA",
     "provider": "Proveedor",
     "baseURL": "Dirección del servidor",

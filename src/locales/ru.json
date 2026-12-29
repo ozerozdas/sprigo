@@ -955,6 +955,7 @@
     "examDesc": "Важна каждая ошибка. Грамматика, орфография и точность исправляются строго."
   },
   "ai": {
+    "deviceWide": "Model and voice settings apply to every profile on this device.",
     "title": "Провайдер ИИ",
     "provider": "Провайдер",
     "baseURL": "Адрес сервера",

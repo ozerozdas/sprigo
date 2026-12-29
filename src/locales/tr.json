@@ -883,6 +883,7 @@
     "examDesc": "Her hata önemlidir. Dilbilgisi, yazım ve doğruluk sıkıca düzeltilir."
   },
   "ai": {
+    "deviceWide": "Model ve ses ayarları bu cihazdaki tüm profiller için geçerli.",
     "title": "Yapay zekâ sağlayıcısı",
     "provider": "Sağlayıcı",
     "baseURL": "Sunucu adresi",

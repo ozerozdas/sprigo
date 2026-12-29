@@ -891,6 +891,7 @@
     "examDesc": "Minden hiba számít. A nyelvtant, a helyesírást és a pontosságot szigorúan javítjuk."
   },
   "ai": {
+    "deviceWide": "Model and voice settings apply to every profile on this device.",
     "title": "MI-szolgáltató",
     "provider": "Szolgáltató",
     "baseURL": "Szervercím",

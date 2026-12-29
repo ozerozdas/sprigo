@@ -891,6 +891,7 @@
     "examDesc": "Jeder Fehler zählt. Grammatik, Rechtschreibung und Genauigkeit werden streng korrigiert."
   },
   "ai": {
+    "deviceWide": "Model and voice settings apply to every profile on this device.",
     "title": "KI-Anbieter",
     "provider": "Anbieter",
     "baseURL": "Serveradresse",

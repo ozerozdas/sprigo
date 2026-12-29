@@ -955,6 +955,7 @@
     "examDesc": "Každá chyba sa počíta. Gramatika, pravopis a presnosť sa opravujú prísne."
   },
   "ai": {
+    "deviceWide": "Model and voice settings apply to every profile on this device.",
     "guide": {
       "good": "Meranie ukázalo, že model je vhodný na živé lekcie.",
       "weak": "Meranie ukázalo, že model je rýchly. Kontrolou však prešlo iba {{pct}} % cvičení.",
