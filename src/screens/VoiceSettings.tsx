@@ -3,7 +3,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useApp } from "../store";
 import { getSetting, isCompanion, isTauri, isWeb, setSetting } from "../db";
-import { elevenVoice, getElevenKey, loadKokoro, loadPiper, localTts, sayWithEleven, sayWithLocal, setElevenKey, speak, speakingWith, TTS_KEY, ttsProvider, ttsSpeaks, useTtsPreparing, ACCENTS, SPEED, ttsAccent, ttsSpeed, type TtsProvider } from "../tts";
+import { elevenVoice, getElevenKey, loadKokoro, loadPiper, localTts, sayWithEleven, sayWithLocal, setElevenKey, speak, speakingWith, TTS_KEY, ttsProvider, ttsSpeaks, useTtsPreparing, ACCENTS, SPEED, ttsAccent, ttsSpeed, useTtsDownload, type TtsProvider } from "../tts";
 import { ELEVEN_VOICES, LOCAL_MALE_VOICE, LOCAL_TTS } from "../ttsCloud";
 import { Icon } from "../icons";
 import { HelpButton } from "../Help";
@@ -80,7 +80,9 @@ export function TtsSheet({ initial, onChange, setup }: { initial: TtsProvider; o
   const lang = course?.iso ?? "en";
   const hello = HELLO[lang] ?? HELLO.en, testing = useTtsPreparing(hello);
   const [v, setV] = useState(initial);
-  const [pct, setPct] = useState<number | null>(null); // a local voice downloading
+  const [own, setPct] = useState<number | null>(null); // a local voice this sheet is downloading
+  const bg = useTtsDownload(); // or one already downloading in the background since launch (#291)
+  const pct = own ?? bg;
   const [err, setErr] = useState("");
   const [hasKey, setHasKey] = useState(false);
   const [hasLocal, setHasLocal] = useState(false); // a local server was set up once
