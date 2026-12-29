@@ -21,17 +21,18 @@ import { dirOf, nativeDir } from "./textDir";
 import { MASCOT } from "./mascot";
 import { DropsSheet } from "./Drops";
 import { EmptyState } from "./EmptyState";
+import { AiSheet } from "./screens/Settings";
 
 /** Opens a lesson, or the out-of-hearts sheet (design behaviour). Steps need an AI provider (DECISIONS C6). */
 export function useStartLesson() {
   const { t } = useTranslation();
-  const { s, setS, ai, startLesson, openSheet, closeSheet, go } = useApp();
+  const { s, setS, ai, startLesson, openSheet, closeSheet } = useApp();
   const buy = useBuy();
   return (id: string) => {
     if (!ai && (!id.startsWith("practice-") || id === "practice-conjugate")) return openSheet(<>
       <img className="sheet-mascot" src={MASCOT.thinking} alt="" aria-hidden="true" width={96} height={96} />
       <h3>{t("ai.needed")}</h3><p>{t("ai.neededDesc")}</p>
-      <button className="btn btn-primary btn-block" onClick={() => { closeSheet(); go("settings"); }}>{t("ai.setUp")}</button>
+      <button className="btn btn-primary btn-block" onClick={() => openSheet(<AiSheet />)}>{t("ai.setUp")}</button>
       <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
     </>);
     if (!dropsActive(s) || s.hearts > 0 || /^(story|episode|chat|call|rehearse|drill|tutor):/.test(id) || TIME_LIMIT[id]) return startLesson(id); // stories, listening, chats and timed games cost no hearts

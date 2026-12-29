@@ -34,7 +34,7 @@ import { Learn } from "./screens/Learn";
 import { Garden } from "./screens/Garden";
 import { Grammar } from "./screens/Grammar";
 import { Notes } from "./screens/Notes";
-import { Settings } from "./screens/Settings";
+import { AiSheet, Settings } from "./screens/Settings";
 import { Avatar, ProfileGate, useLangName } from "./screens/Profiles";
 import { Practice, League, Shop, Profile, Stories, Roleplay, Friends, Notifications, LiveButton } from "./screens/Screens";
 import { Wrapped } from "./WrappedDeck";
@@ -219,7 +219,7 @@ function FutureOrFailed({ e, future }: { e: BootError; future: boolean }) {
 export default function App() {
   const { t, i18n } = useTranslation();
   const { ready, bootError, profile, enrollment, route, sheet, openSheet, closeSheet, toastMsg, toastOn, lessonId, endLesson, s, setS, course, tutors, go } = useApp();
-  const { wrappedEntry, wrappedYear, openWrapped, closeWrapped } = useApp();
+  const { wrappedEntry, wrappedYear, openWrapped, closeWrapped, ai } = useApp();
   const splash = useSplash(ready);
   const langName = useLangName();
   const Screen = SCREENS[!s.gameOn && (route === "shop" || route === "league") ? "learn" : route];
@@ -253,6 +253,7 @@ export default function App() {
   const launchSheet = useRef(false);
   // 1.21: the one-time game style choice is the first launch sheet; on a first run it waits for the AI setup sheet.
   const [choicePending, setChoicePending] = useState(false);
+  const aiOffered = useRef(false);
   // 1.17: the launch check settles here, so the Year in Review can await a slow update check instead of guessing.
   const launchCheck = useRef<Promise<void>>(Promise.resolve());
   const launchSettled = useRef(true);
@@ -343,6 +344,14 @@ export default function App() {
       setS((x) => ({ ...x, gameOn: picked.current === "playful", gameAsked: true }));
     });
   }, [choicePending, ready, profile?.id, profile?.stats.gameAsked, sheet, wrappedYear, openSheet]);
+
+  // First run (DECISIONS C6): offer AI setup once per launch; Learn's banner stays until a provider is saved.
+  // Q3: only after the one-time style choice, and never over another sheet.
+  useEffect(() => {
+    if (ai || aiOffered.current || !ready || !profile || choicePending || profile.stats.gameAsked === false || sheet || wrappedYear !== null) return;
+    aiOffered.current = true;
+    openSheet(<AiSheet />);
+  }, [ai, ready, profile?.id, choicePending, profile?.stats.gameAsked, sheet, wrappedYear, openSheet]);
 
   // 1.21: the league and shop have no page while game elements are off.
   useEffect(() => { if (gameOff(s) && (route === "shop" || route === "league")) go("learn"); }, [s.gameOn, route]);

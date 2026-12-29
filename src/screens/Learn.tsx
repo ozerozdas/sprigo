@@ -294,7 +294,6 @@ function usePinnedHeads() {
   }, []);
 }
 
-let setupOffered = false;
 /** A unit to open Learn on instead of the next lesson (Saved list, #45).
  *  ponytail: valid for a second rather than cleared on use, StrictMode runs the layout effect twice. */
 export const jumpTo = { unit: "", until: 0 };
@@ -367,8 +366,6 @@ export function Learn() {
     const target = saved ?? document.querySelector(".node.current") ?? document.querySelector(".node.locked") ?? [...document.querySelectorAll(".node")].pop();
     target?.scrollIntoView({ block: "center" });
   }, [enrollment?.id, shownLevel, course, done]); // also after a profile switch, the async course load and a finished lesson
-  // First run (DECISIONS C6): offer setup once per launch; the banner stays until a provider is saved.
-  useEffect(() => { if (!ai && !setupOffered) { setupOffered = true; openSheet(<AiSheet />); } }, [ai]);
   // B: unit and step titles keep their English text; the native translation is fetched lazily, one batch per level,
   // and cached per (course, native language). Without AI, or while it is on its way, the path renders as before.
   const native = profile?.native_lang;
