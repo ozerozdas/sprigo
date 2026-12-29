@@ -147,6 +147,27 @@ test("the button sits above the mobile bottom nav and the panel fits a phone", a
   expect(p.y).toBeGreaterThanOrEqual(0);
 });
 
+test("on a phone's Learn path the button rises above the pinned unit head", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await onboard(page);
+  await page.locator(".bottom-nav").getByRole("button", { name: "Learn" }).click();
+  const style = page.getByRole("dialog", { name: "Choose your learning style" });
+  if (await style.isVisible()) await page.keyboard.press("Escape");
+  // Bring the current lesson up so its unit pins its head at the bottom.
+  await page.getByRole("button", { name: "Basic Greetings" }).scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, -200);
+  const head = page.locator(".unit[data-pinned] > .unit-head");
+  await expect(head).toBeVisible();
+  const btn = page.getByTestId("quick-note-btn");
+  await expect(async () => {
+    const q = (await btn.boundingBox())!, h = (await head.boundingBox())!;
+    expect(q.y + q.height).toBeLessThanOrEqual(h.y);
+  }).toPass();
+  await btn.click();
+  const p = (await page.getByRole("dialog", { name: "Quick note" }).boundingBox())!;
+  expect(p.y).toBeGreaterThanOrEqual(0);
+});
+
 test("a full unit note refuses the append accurately, keeps the draft and offers Notes", async ({ page }) => {
   await onboard(page);
   await fillUnitNote(page, "A1:greetings", "x".repeat(2000));

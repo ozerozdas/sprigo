@@ -57,7 +57,7 @@
   /* Scales (phase 0 of the design audit): additive, literals migrate in phase 2. */
   --s-1:2px; --s-2:4px; --s-3:8px; --s-4:12px; --s-5:16px; --s-6:24px; --s-7:32px; --s-8:48px;
   --r-sm:8px; --r-card:16px; --r-sheet:20px; --r-pill:999px;
-  --fs-11:11px; --fs-12:12px; --fs-13:13px; --fs-15:15px; --fs-17:17px; --fs-20:20px; --fs-24:24px; --fs-34:34px;
+  --fs-11:11px; --fs-12:12px; --fs-13:13px; --fs-14:14px; --fs-15:15px; --fs-17:17px; --fs-20:20px; --fs-24:24px; --fs-34:34px;
   --tr-tight:-0.5px; --tr-caps:0.8px; --tr-wide:1px;
   --edge-1:2px; --edge-2:4px; --edge-3:6px; /* offsets for the per-component 0 Npx 0 edge shadows */
   --elev:0 8px 30px rgb(0 0 0 / .22);
@@ -1264,3 +1264,8 @@ html[data-theme="dark"] .practice-hero-kicker{color:var(--green-bright)}
 /* Bigger nodes reach 42px from the centre (44px scaled on hover), so step 2's mascot moves out to 50px. */
 .node-mascot.right{left:calc(50% + 50px)}
 .node-mascot.left{right:calc(50% + 50px)}
+/* ===== UI polish step 7: quick note and small text ===== */
+/* A lifted button keeps its panel on screen. */
+.quick-note-panel{max-height:min(calc(100vh - 220px), calc(100vh - var(--qn-bottom, 0px) - 96px))}
+/* Small helper text reads at 14px. */
+.small{font-size:var(--fs-14)}

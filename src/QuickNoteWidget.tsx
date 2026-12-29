@@ -1,6 +1,6 @@
 // Quick note (#272): a floating note button on every signed-in route except #notes, including over lessons.
 // The draft lives in localStorage per profile; Save appends to the current unit note or today's journal.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "./icons";
 import { useApp } from "./store";
@@ -27,6 +27,7 @@ export function QuickNote() {
   const [errorToNotes, setErrorToNotes] = useState(false);
   const [status, setStatus] = useState("");
   const [footH, setFootH] = useState(0);
+  const [headLift, setHeadLift] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -111,6 +112,26 @@ export function QuickNote() {
     return () => { mo?.disconnect(); ro?.disconnect(); };
   }, [lessonId]);
 
+  // Phones, Learn: the pinned unit head sits where the button does, so the button rises above it.
+  useEffect(() => {
+    if (route !== "learn" || lessonId) { setHeadLift(0); return; }
+    const phone = matchMedia("(max-width: 767px)");
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      const head = phone.matches ? document.querySelector<HTMLElement>(".unit[data-pinned] > .unit-head") : null;
+      const top = head ? head.getBoundingClientRect().top : innerHeight;
+      setHeadLift(top < innerHeight ? Math.ceil(innerHeight - top + 12) : 0);
+    };
+    const queue = () => { if (!raf) raf = requestAnimationFrame(check); };
+    const stack = document.querySelector(".path-stack");
+    const mo = new MutationObserver(queue);
+    if (stack) mo.observe(stack, { subtree: true, attributes: true, attributeFilter: ["data-pinned"] });
+    check();
+    addEventListener("scroll", queue, { passive: true }); addEventListener("resize", queue); phone.addEventListener("change", queue);
+    return () => { mo.disconnect(); removeEventListener("scroll", queue); removeEventListener("resize", queue); phone.removeEventListener("change", queue); cancelAnimationFrame(raf); };
+  }, [route, lessonId]);
+
   const changeDraft = (value: string) => {
     setDraft(value);
     if (draftKeyRef.current) writeDraft(draftKeyRef.current, value);
@@ -160,9 +181,10 @@ export function QuickNote() {
 
   // With a footer, sit just above it; without one, keep the normal CSS position (including the mobile rule).
   const lessonBottom = lessonId && footH ? `${footH + 12}px` : undefined;
+  const bottom = lessonBottom ?? (headLift ? `${headLift}px` : undefined);
 
   return (
-    <div className="quick-note" data-testid="quick-note" ref={rootRef} style={lessonBottom ? { bottom: lessonBottom } : undefined}
+    <div className="quick-note" data-testid="quick-note" ref={rootRef} style={bottom ? ({ bottom, "--qn-bottom": bottom } as CSSProperties) : undefined}
       onKeyDown={(e) => { if (!open && e.key === "Escape") return; e.stopPropagation(); }}>
       {open && (
         <div className="quick-note-panel" data-testid="quick-note-panel" id="quick-note-panel" role="dialog" aria-labelledby="quick-note-title">
