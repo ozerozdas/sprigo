@@ -386,10 +386,20 @@ export const resetTtsNotice = () => { noticed = false; };
 const fellBack = () => { if (!noticed) { noticed = true; fallbackSubs.forEach((f) => f()); } };
 const STILL_LOADING = "Piper voice still loading"; // a first download: the next lines use it, not worth a notice
 
+/** Drops Markdown emphasis marks (*bold*, _italic_, `code`, # headings) so engines don't read them aloud. */
+export function forSpeech(text: string): string {
+  return text
+    .replace(/[*`]+/g, "")
+    .replace(/(^|\s)_+|_+(?=\s|[.,!?;:]|$)/g, "$1")
+    .replace(/^\s*#+\s*/gm, "")
+    .replace(/[ \t]{2,}/g, " ");
+}
+
 /** One voice at a time: a new call cuts the previous one. Resolves when this speech ends or is cut.
  *  Falls back to the system voice if the local engine fails before any audio. `started` gets the time its audio begins.
  *  `speed` overrides the learner's setting (the slow replay). */
 export async function speak(text: string, lang: string, voice?: Voice, started?: (at: number) => void, speed?: number): Promise<void> {
+  text = forSpeech(text);
   stopSpeaking();
   onStart = started;
   const mine = seq;
