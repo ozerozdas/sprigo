@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "./fixtures/test";
-import { createProfile } from "./fixtures/profile";
+import { createProfile, finishAiSetup } from "./fixtures/profile";
 import { readFileSync } from "node:fs";
 import initSqlJs from "sql.js";
 import { ANSWER, BANK, FORM, PAIRS, mockOllama } from "./mockAi";
@@ -43,13 +43,7 @@ async function onboard(page: Page, choose?: (choice: Locator) => Promise<void>) 
     await choose(choice);
     await expect(choice).toBeHidden();
   }
-  const sheet = page.getByRole("dialog");
-  await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await expect(sheet.getByLabel(/Model/)).toHaveValue("mock:latest");
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(sheet.getByRole("radio", { name: /Ollama/ })).toHaveAttribute("aria-checked", "true");
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await finishAiSetup(page);
 }
 
 async function openPreferences(page: Page) {

@@ -1,7 +1,7 @@
 // #225: the character relationship on the roleplay screen — XP ring, level-up toast and the story list.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./fixtures/test";
-import { createProfile } from "./fixtures/profile";
+import { createProfile, finishAiSetup } from "./fixtures/profile";
 import { mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => {
@@ -15,13 +15,7 @@ async function onboard(page: Page) {
   await page.goto("/");
   await createProfile(page);
 
-  const sheet = page.getByRole("dialog");
-  await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await expect(sheet.getByLabel(/Model/)).toHaveValue("mock:latest");
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(sheet.getByRole("radio", { name: /Ollama/ })).toHaveAttribute("aria-checked", "true");
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await finishAiSetup(page);
 }
 
 /** Onboards and opens Mia's first chat, waiting for the mock's opening turn. */

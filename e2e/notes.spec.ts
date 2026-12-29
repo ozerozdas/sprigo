@@ -1,6 +1,6 @@
 // Personal notes and journal (#46): a daily entry and a unit note are kept across a reload, and can be removed.
 import { expect, test, type Page } from "./fixtures/test";
-import { createProfile } from "./fixtures/profile";
+import { createProfile, finishAiSetup } from "./fixtures/profile";
 import { mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => {
@@ -13,10 +13,7 @@ test.beforeEach(async ({ page }) => {
 async function onboard(page: Page) {
   await page.goto("/");
   await createProfile(page);
-  const sheet = page.getByRole("dialog");
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await finishAiSetup(page);
 }
 
 const JOURNAL = "Hoy he estudiado español con mi amiga.";

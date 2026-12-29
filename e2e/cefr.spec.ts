@@ -2,7 +2,7 @@
 // enough turns is asked to talk a little more. Turns are seeded through the app's own db module, as mic.spec.ts
 // imports src/stt.ts, so the test exercises the real query rather than a fixture.
 import { expect, test, type Page } from "./fixtures/test";
-import { createProfile } from "./fixtures/profile";
+import { createProfile, finishAiSetup } from "./fixtures/profile";
 import { mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => {
@@ -16,10 +16,7 @@ async function onboard(page: Page, course = "es") {
   await page.goto("/");
   const courseName = new Intl.DisplayNames(["en"], { type: "language" }).of(course) ?? course;
   await createProfile(page, { course: courseName, exactCourse: true });
-  const sheet = page.getByRole("dialog");
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await finishAiSetup(page);
 }
 
 /** Twenty scored turns built from four clean B1 Spanish sentences (~23–30 complexity points). */

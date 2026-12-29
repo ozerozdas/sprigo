@@ -1,6 +1,6 @@
 // Quick note (#272): floating button on every route but Notes, context-aware append, draft persistence and lesson safety.
 import { expect, test, type Page } from "./fixtures/test";
-import { createProfile } from "./fixtures/profile";
+import { createProfile, finishAiSetup } from "./fixtures/profile";
 import initSqlJs from "sql.js";
 import { mockOllama } from "./mockAi";
 
@@ -12,10 +12,7 @@ test.beforeEach(async ({ page }) => {
 async function onboard(page: Page) {
   await page.goto("/");
   await createProfile(page);
-  const sheet = page.getByRole("dialog");
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await finishAiSetup(page);
 }
 
 const quickBox = (page: Page) => page.getByRole("dialog", { name: "Quick note" }).getByRole("textbox");

@@ -1,7 +1,7 @@
 // Developer mode (#232, step 3): seven taps on the version label unlock it, the log browser itself lives on the
 // desktop. The e2e build is the web one, so the switch is unlocked and stored but never shown.
 import { expect, test, type Page } from "./fixtures/test";
-import { createProfile } from "./fixtures/profile";
+import { createProfile, finishAiSetup } from "./fixtures/profile";
 import { mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => {
@@ -15,13 +15,7 @@ async function onboard(page: Page) {
   await page.goto("/");
   await createProfile(page);
 
-  const sheet = page.getByRole("dialog");
-  await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await expect(sheet.getByLabel(/Model/)).toHaveValue("mock:latest");
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(sheet.getByRole("radio", { name: /Ollama/ })).toHaveAttribute("aria-checked", "true");
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await finishAiSetup(page);
 }
 
 test("seven taps on the version label unlock developer mode; the switch stays a desktop thing", async ({ page }) => {

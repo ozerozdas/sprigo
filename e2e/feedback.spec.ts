@@ -1,7 +1,7 @@
 // #233: feedback and surveys in the dev build, with the Castra API mocked. The real Worker is not deployed yet, so
 // these tests pin the client side of the contract documented in src/feedback.ts.
 import { expect, test, type Page } from "./fixtures/test";
-import { createProfile } from "./fixtures/profile";
+import { createProfile, finishAiSetup } from "./fixtures/profile";
 import { ANSWER, BANK, PAIRS, mockOllama } from "./mockAi";
 import initSqlJs from "sql.js";
 
@@ -43,12 +43,7 @@ test.beforeEach(async ({ page }) => {
 async function onboard(page: Page) {
   await page.goto("/");
   await createProfile(page);
-  const sheet = page.getByRole("dialog");
-  await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await expect(sheet.getByLabel(/Model/)).toHaveValue("mock:latest");
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await finishAiSetup(page);
 }
 
 /** Appends `activity` rows to the browser-preview sql.js database (saved in localStorage), then the test reloads. */

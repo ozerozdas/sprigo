@@ -1,6 +1,6 @@
 // #280: uninterrupted listening — rounds at normal and chosen speed, idea-based grading, reveal with missed ideas and word lookup.
 import { expect, test, type Page } from "./fixtures/test";
-import { createProfile } from "./fixtures/profile";
+import { createProfile, finishAiSetup } from "./fixtures/profile";
 import { mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => {
@@ -43,12 +43,7 @@ test.beforeEach(async ({ page }) => {
 async function onboard(page: Page) {
   await page.goto("/");
   await createProfile(page);
-  const sheet = page.getByRole("dialog");
-  await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await expect(sheet.getByLabel(/Model/)).toHaveValue("mock:latest");
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await finishAiSetup(page);
 }
 
 const rates = (page: Page) => page.evaluate(() => (window as any).__spokenRates as number[]);

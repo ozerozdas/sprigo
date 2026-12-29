@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "./fixtures/test";
-import { createProfile } from "./fixtures/profile";
+import { createProfile, finishAiSetup } from "./fixtures/profile";
 import { ANSWER, BANK, PAIRS, mockOllama } from "./mockAi";
 
 // Chromium's fake microphone (a beeping tone), no permission prompt. Speech goes to a mocked Deepgram, the one
@@ -30,10 +30,7 @@ test.beforeEach(async ({ page }) => {
   });
   await page.goto("/");
   await createProfile(page);
-  const sheet = page.getByRole("dialog");
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await finishAiSetup(page);
   await page.getByRole("tab", { name: "AI & voice" }).click();
   await page.locator("#set-panel .od-row").filter({ has: page.getByText("Speech recognition", { exact: true }) }).getByRole("button", { name: "Change" }).click();
   await page.getByRole("dialog").getByRole("radio", { name: /Deepgram/ }).click();

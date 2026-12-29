@@ -1,7 +1,7 @@
 // v1.20: the course pickers show review stamps; the onboarding choice also shows accuracy badges. Course YAML and score data are served as
 // per-test fixtures so the bundled courses stay unreviewed and scores stay deterministic.
 import { expect, test, type Page } from "./fixtures/test";
-import { createProfile, toCourseStep } from "./fixtures/profile";
+import { createProfile, toCourseStep, finishAiSetup } from "./fixtures/profile";
 import { readFileSync } from "node:fs";
 import { mockOllama } from "./mockAi";
 
@@ -25,10 +25,7 @@ async function mockReviewedSpanish(page: Page) {
 async function onboard(page: Page) {
   await page.goto("/");
   await createProfile(page);
-  const sheet = page.getByRole("dialog");
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await finishAiSetup(page);
 }
 
 test("onboarding course choice shows review stamps and accuracy badges", async ({ page }) => {

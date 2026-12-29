@@ -2,7 +2,7 @@
 // itself after ten minutes. The fake microphone plays a tone/silence loop so the app's own VAD cuts utterances; the
 // recognizer is mocked, and so is the system voice (utterances end at once in headless Chromium).
 import { expect, test, type Page } from "./fixtures/test";
-import { createProfile } from "./fixtures/profile";
+import { createProfile, finishAiSetup } from "./fixtures/profile";
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -64,10 +64,7 @@ test.beforeEach(async ({ page }) => {
 async function onboard(page: Page) {
   await page.goto("/");
   await createProfile(page);
-  const sheet = page.getByRole("dialog");
-  await sheet.getByRole("radio", { name: /Ollama/ }).click();
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await finishAiSetup(page);
   await page.getByRole("tab", { name: "AI & voice" }).click();
   await page.locator("#set-panel .od-row").filter({ has: page.getByText("Speech recognition", { exact: true }) }).getByRole("button", { name: "Change" }).click();
   await page.getByRole("dialog").getByRole("radio", { name: /Deepgram/ }).click();

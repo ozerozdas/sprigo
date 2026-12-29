@@ -6,6 +6,21 @@ export type NewProfile = {
   beforeGoal?: () => Promise<void>;
 };
 
+/** First-run AI setup after the first profile: saves the mocked local Ollama model and closes the setup.
+ *  `onProviders` runs with the provider list on screen, `onConfig` once Ollama's settings opened. */
+export async function finishAiSetup(page: Page, hooks: { onProviders?: () => Promise<void>; onConfig?: () => Promise<void> } = {}) {
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
+  await hooks.onProviders?.();
+  await sheet.getByRole("radio", { name: /Ollama/ }).click();
+  await expect(sheet.getByLabel(/Model/)).toHaveValue("mock:latest");
+  await hooks.onConfig?.();
+  await sheet.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(sheet.getByRole("radio", { name: /Ollama/ })).toHaveAttribute("aria-checked", "true");
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await expect(sheet).toBeHidden();
+}
+
 /** Walks the new-profile steps up to the course picker, for specs that inspect it. */
 export async function toCourseStep(page: Page, name = "Ada") {
   await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
