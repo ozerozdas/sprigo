@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { HF_BASE, PATH_MAP } from "@mintplex-labs/piper-tts-web";
-import { ensurePiperModel } from "./piperCache.ts";
+import { ensurePiperModel, piperUrls, servedFetch } from "./piperCache.ts";
 
 const VOICE = "en_US-hfc_female-medium";
 const path = (PATH_MAP as Record<string, string>)[VOICE];
@@ -262,4 +262,22 @@ test("progress is clamped to 0..1 when Content-Length under-reports the body", a
   assert.ok(progress.length >= 2);
   assert.ok(progress.every((p) => p >= 0 && p <= 1));
   assert.equal(progress.at(-1), 1);
+});
+
+test("servedFetch answers the voice files from memory and passes other URLs through", async () => {
+  const [json, model] = piperUrls(VOICE);
+  assert.equal(json, jsonUrl);
+  assert.equal(model, modelUrl);
+  const seen: string[] = [];
+  const inner = (async (u: string | URL) => { seen.push(String(u)); return new Response("net"); }) as typeof fetch;
+  const f = servedFetch({ [modelUrl]: bytes("onnx").buffer as ArrayBuffer }, inner);
+  const hit = await f(modelUrl);
+  assert.equal(await hit.text(), "onnx");
+  assert.equal(hit.headers.get("Content-Length"), "4");
+  assert.equal(await (await f(new URL(jsonUrl))).text(), "net");
+  assert.deepEqual(seen, [jsonUrl]);
+});
+
+test("piperUrls rejects an unknown voice", () => {
+  assert.throws(() => piperUrls("xx_XX-none"), /Unknown Piper voice/);
 });
