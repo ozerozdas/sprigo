@@ -41,6 +41,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+      - name: Test the standalone Wyoming relay UI
+        run: pnpm test:e2e e2e/wyomingWeb.spec.ts
+        env:
+          VITE_STANDALONE_WEB: "1"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:

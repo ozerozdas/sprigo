@@ -9,11 +9,20 @@ import io
 import json
 import os
 import ssl
+import sys
 import time
 import threading
 import tempfile
 import wave
 from faster_whisper import WhisperModel
+from wyoming_relay import (
+    STT_AUDIO_LIMIT as WYOMING_AUDIO_LIMIT,
+    WyomingError,
+    configured_endpoint,
+    describe as describe_wyoming,
+    synthesize as synthesize_wyoming,
+    transcribe as transcribe_wyoming,
+)
 
 DIST = Path('/app/dist')
 CERTS = Path('/app/certs')
@@ -23,7 +32,20 @@ _WHISPER = None
 _WHISPER_LOCK = threading.Lock()
 MODEL = os.environ.get('MODEL_NAME', 'qwen3.5:4b')
 MAX_BODY = 2 * 1024 * 1024
+MAX_WYOMING_JSON = 64 * 1024
 ALLOWED = {'/api/generate', '/api/chat', '/v1/chat/completions'}
+
+
+def configured_wyoming(name):
+    try:
+        return configured_endpoint(os.environ.get(name, ''))
+    except ValueError:
+        print(f'{name} must be a numeric IP address and port; Wyoming disabled', file=sys.stderr)
+        return None
+
+
+WYOMING_TTS = configured_wyoming('WYOMING_TTS_ADDRESS')
+WYOMING_STT = configured_wyoming('WYOMING_STT_ADDRESS')
 
 
 def wav_from_float32(body):
@@ -77,12 +99,12 @@ class App(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def read_body(self, limit=MAX_BODY):
+    def read_body(self, limit=MAX_BODY, allow_empty=False):
         try:
             size = int(self.headers.get('Content-Length', '0'))
         except ValueError:
             raise ValueError('Missing content length')
-        if size < 1 or size > limit:
+        if size < 0 or (size == 0 and not allow_empty) or size > limit:
             raise ValueError('Request body too large or empty')
         chunks = []
         deadline = time.monotonic() + 15
@@ -91,19 +113,71 @@ class App(SimpleHTTPRequestHandler):
             if remaining <= 0:
                 raise TimeoutError('Request body timed out')
             self.connection.settimeout(min(remaining, 5))
-            chunk = self.rfile.read(min(size, 65536))
+            chunk = self.rfile.read1(min(size, 65536))
             if not chunk:
                 raise ValueError('Incomplete request body')
             chunks.append(chunk)
             size -= len(chunk)
         return b''.join(chunks)
 
+    def wyoming_post(self, path):
+        if self.headers.get('X-Sprigo') != '1':
+            return self.reply(403, b'Wyoming relay header required')
+        query = urlsplit(self.path).query
+        if len(query) > 512:
+            return self.reply(400, b'Invalid Wyoming request')
+        params = parse_qs(query, keep_blank_values=True)
+        content_type = self.headers.get('Content-Type', '').split(';', 1)[0].strip().lower()
+        if path == '/wyoming/describe':
+            kinds = params.get('kind', [])
+            if len(params) != 1 or len(kinds) != 1 or kinds[0] not in ('tts', 'stt'):
+                return self.reply(400, b'Invalid Wyoming request')
+            endpoint = WYOMING_TTS if kinds[0] == 'tts' else WYOMING_STT
+        elif path == '/wyoming/synthesize':
+            if params:
+                return self.reply(400, b'Invalid Wyoming request')
+            endpoint = WYOMING_TTS
+        elif path == '/wyoming/transcribe':
+            if set(params) - {'lang', 'model'} or len(params.get('lang', [])) != 1 or len(params.get('model', [])) > 1:
+                return self.reply(400, b'Invalid Wyoming request')
+            endpoint = WYOMING_STT
+        else:
+            return self.reply(404, b'Not found')
+        if endpoint is None:
+            return self.reply(503, b'Wyoming service is not configured')
+        try:
+            if path == '/wyoming/transcribe':
+                if content_type != 'application/octet-stream':
+                    return self.reply(415, b'Audio required')
+                language = params['lang'][0]
+                model = params.get('model', [None])[0]
+                if not language or len(language) > 32 or (model is not None and len(model) > 256):
+                    return self.reply(400, b'Invalid Wyoming request')
+                body = self.read_body(WYOMING_AUDIO_LIMIT)
+                text = transcribe_wyoming(endpoint, body, language, model)
+                return self.reply(200, text.encode('utf-8'), 'text/plain; charset=utf-8')
+            if content_type != 'application/json':
+                return self.reply(415, b'JSON required')
+            request = json.loads(self.read_body(MAX_WYOMING_JSON))
+            if path == '/wyoming/describe':
+                if request != {}:
+                    return self.reply(400, b'Invalid Wyoming request')
+                data = describe_wyoming(endpoint)
+                return self.reply(200, json.dumps(data, separators=(',', ':')).encode('utf-8'), 'application/json')
+            if not isinstance(request, dict) or set(request) - {'text', 'language', 'voice', 'program', 'speaker'} or 'text' not in request:
+                return self.reply(400, b'Invalid Wyoming request')
+            return self.reply(200, synthesize_wyoming(endpoint, **request), 'audio/wav')
+        except (WyomingError, OSError):
+            return self.reply(502, b'Wyoming service request failed')
+        except ValueError as exc:
+            return self.reply(400, str(exc).encode('utf-8'))
+
     def do_GET(self):
         path = urlsplit(self.path).path
         if path == '/health':
             return self.reply(200, b'{"ok":true}', 'application/json')
         if path == '/web-config':
-            return self.reply(200, json.dumps({'model': MODEL}).encode(), 'application/json')
+            return self.reply(200, json.dumps({'model': MODEL, 'wyoming': {'tts': WYOMING_TTS is not None, 'stt': WYOMING_STT is not None}}).encode(), 'application/json')
         if path == '/ollama/api/tags':
             return self.reply(200, json.dumps({'models': [{'name': MODEL, 'model': MODEL}]}).encode(), 'application/json')
         if path == '/ollama/v1/models':
@@ -123,6 +197,8 @@ class App(SimpleHTTPRequestHandler):
                 return self.reply(403, b'Origin rejected')
             if path.startswith('/ollama/') and self.headers.get('Content-Type', '').split(';', 1)[0].strip().lower() != 'application/json':
                 return self.reply(415, b'JSON required')
+            if path.startswith('/wyoming/'):
+                return self.wyoming_post(path)
             body = self.read_body()
             if path == '/transcribe':
                 language = parse_qs(urlsplit(self.path).query).get('lang', ['en'])[0][:2]

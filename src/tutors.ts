@@ -1,7 +1,7 @@
 // Custom tutors (#167): the package a learner writes themselves or imports from `sprigo-tutor.json`, and the cast side
 // the screens use. Pure so it runs under `node --test`; the tutors table is src/migrations.ts v9, reads and writes in src/db.ts.
 import { z } from "zod";
-import { CHARACTERS, type BuiltinId, type Character, type FaceSpec } from "./characters.ts";
+import { CHARACTERS, type BuiltinId, type Character, type CharacterId, type FaceSpec } from "./characters.ts";
 import { MAX_LEVEL } from "./relationship.ts";
 import { CHARACTER_SVG_MAX, SCENE_SVG_MAX, isSvgDataUrl, svgDataUrl, svgDataUrlProblem } from "./tutorArt.ts";
 
@@ -29,7 +29,7 @@ export const TUTOR_SCENE_MAX = 2 * 1024 * 1024;
 
 /** Tutor rows are `custom:<uuid>`, never a built-in CharacterId; parseTalkId takes a resolver for them. */
 export const TUTOR_ID_PREFIX = "custom:";
-export const isTutorId = (id: string) => id.startsWith(TUTOR_ID_PREFIX) && id.length > TUTOR_ID_PREFIX.length;
+export const isTutorId = (id: string): id is `custom:${string}` => id.startsWith(TUTOR_ID_PREFIX) && id.length > TUTOR_ID_PREFIX.length;
 export const newTutorId = () => `${TUTOR_ID_PREFIX}${crypto.randomUUID()}`;
 
 /** The bust is drawn from a FaceSpec; a tutor with an avatar can leave it out. */
@@ -321,6 +321,14 @@ export function toCharacter(t: CustomTutor & { source?: TutorSource }): Characte
     ...(t.source === "imported" ? { imported: true } : {}),
     ...(t.avatar ? { avatar: t.avatar } : {}), ...(t.scene ? { scene: t.scene } : {}), ...(t.art ? { art: t.art } : {}),
   };
+}
+
+/** Built-ins in cast order, then this profile's saved tutors in their existing order. */
+export function castOf(tutors: readonly (CustomTutor & { source?: TutorSource })[]): { id: CharacterId; ch: Character; tutor?: CustomTutor }[] {
+  return [
+    ...(Object.keys(CHARACTERS) as BuiltinId[]).map((id) => ({ id, ch: CHARACTERS[id] })),
+    ...tutors.flatMap((tutor) => isTutorId(tutor.id) ? [{ id: tutor.id, ch: toCharacter(tutor), tutor }] : []),
+  ];
 }
 
 // ---- Learner-written text in prompts (M5): a tutor's persona, name and topic goal are untrusted data ----

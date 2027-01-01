@@ -1,10 +1,12 @@
 # Experimental, community-supported web edition
 
-This experimental, community-supported Docker Compose deployment serves Sprigo in a browser. It is separate from the Tauri desktop app and its [phone companion](../../docs/MOBILE.md). The browser provides the screen, microphone and speaker; the server runs the UI, a restricted Ollama proxy and CPU-based faster-whisper (`base.en`). Piper runs in the browser and downloads its voice on first use.
+This experimental, community-supported Docker Compose deployment serves Sprigo in a browser. It is separate from the Tauri desktop app and its [phone companion](../../docs/MOBILE.md). The browser provides the screen, microphone and speaker; the server runs the UI, a restricted Ollama proxy and CPU-based faster-whisper (`base.en`). Piper runs in the browser and downloads its voice on first use. Optional Wyoming TTS and STT relays let the server connect to fixed Wyoming TCP services on the LAN.
+
+The browser saves any key you enter for an OpenAI-compatible speech recognition endpoint in local storage for the Sprigo site. Wyoming speech uses the server-side relay configuration.
 
 ## Start
 
-Requires Docker Compose, OpenSSL and an Ollama server reachable from Docker. Pull the configured model in Ollama first (`ollama pull qwen3.5:4b` by default, a 3.3 GB download). That model needs Ollama 0.30.0 or newer; check with `ollama --version` and upgrade before pulling if it is older. Set `SPRIGO_MODEL` in `.env` if you prefer a different installed model. Ollama must be reachable from inside the container; on Linux, the default host gateway URL may require you to configure Ollama to listen beyond `127.0.0.1`, or set `SPRIGO_OLLAMA_URL` to another reachable endpoint. Whisper downloads its model on the first transcription.
+Requires Docker Compose, OpenSSL and an Ollama server reachable from Docker. Pull the configured model in Ollama first (`ollama pull qwen3.5:4b` by default, a 3.3 GB download). That model needs Ollama 0.30.0 or newer; check with `ollama --version` and upgrade before pulling if it is older. Set `SPRIGO_MODEL` in `.env` if you prefer a different installed model. Ollama must be reachable from inside the container; on Linux, the default host gateway URL may require you to configure Ollama to listen beyond `127.0.0.1`, or set `SPRIGO_OLLAMA_URL` to another reachable endpoint. Whisper downloads its model on the first transcription. To use Wyoming, set `SPRIGO_WYOMING_TTS_ADDRESS` and/or `SPRIGO_WYOMING_STT_ADDRESS` in `.env` to the corresponding server-side numeric `IP:port` (or `[IPv6]:port`) and make those TCP services reachable from Docker. Empty values leave that capability disabled. The browser cannot choose or override these destinations.
 
 ```sh
 cd deploy/web
@@ -23,7 +25,7 @@ Open `https://<address>:1431/` (or the configured HTTPS port). A phone's microph
 openssl x509 -in certs/ca.crt -noout -fingerprint -sha256
 ```
 
-If you already have a trusted TLS certificate for the chosen address, place its certificate, key and issuer certificate at `certs/server.crt`, `certs/server.key` and `certs/ca.crt`. The certificate download port is optional. Binding to a LAN or VPN address gives anyone who can reach it access to the app, its configured Ollama model and transcription. This edition has no authentication; restrict network access and never expose it to the public internet.
+If you already have a trusted TLS certificate for the chosen address, place its certificate, key and issuer certificate at `certs/server.crt`, `certs/server.key` and `certs/ca.crt`. The certificate download port is optional. Binding to a LAN or VPN address gives anyone who can reach it access to the app, its configured Ollama model, transcription and any configured Wyoming services. This edition has no authentication; restrict network access and never expose it to the public internet.
 
 ## Data and devices
 

@@ -13,6 +13,7 @@ WORKDIR /app
 RUN pip install --no-cache-dir faster-whisper==1.2.1 av==18.1.0
 COPY --from=build /src/dist /app/dist
 COPY deploy/web/server.py /app/
+COPY deploy/web/wyoming_relay.py /app/
 # Same UID/GID as compose.yaml's default, so ./models stays writable.
 RUN groupadd -g 1000 app && useradd -u 1000 -g app -d /app/models -M app && mkdir -p /app/models && chown app:app /app/models
 USER app

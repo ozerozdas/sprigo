@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CHARACTERS } from "./characters.ts";
-import { artPathProblem, isTutorBundle, mergedTutorOrigin, parseTutorAny, parseTutorManifest, parseTutorOrigin, parseTutorPackage, tutorFileName, tutorPackageOf, tutorSlug, TUTOR_AVATAR_MAX, TUTOR_BUNDLE_JSON_SCHEMA, TUTOR_FACE, TUTOR_JSON_SCHEMA, TUTOR_MANIFEST_JSON_SCHEMA, TUTOR_NAME_MAX, TUTOR_PERSONA_MAX, TUTOR_SCENE_MAX, TUTOR_STORY_MAX, TUTOR_STORY_TEXT_MAX, TUTOR_TOPIC_GOAL_MAX, TUTOR_ART_PATH_MAX, characterOf, goalInPrompt, inlineName, nameInPrompt, personaInPrompt, remembersLearner, sanitizeTutorText, storyInPrompt, toCharacter, tutorData, isTutorId, newTutorId, type CustomTutor } from "./tutors.ts";
+import { artPathProblem, castOf, isTutorBundle, mergedTutorOrigin, parseTutorAny, parseTutorManifest, parseTutorOrigin, parseTutorPackage, tutorFileName, tutorPackageOf, tutorSlug, TUTOR_AVATAR_MAX, TUTOR_BUNDLE_JSON_SCHEMA, TUTOR_FACE, TUTOR_JSON_SCHEMA, TUTOR_MANIFEST_JSON_SCHEMA, TUTOR_NAME_MAX, TUTOR_PERSONA_MAX, TUTOR_SCENE_MAX, TUTOR_STORY_MAX, TUTOR_STORY_TEXT_MAX, TUTOR_TOPIC_GOAL_MAX, TUTOR_ART_PATH_MAX, characterOf, goalInPrompt, inlineName, nameInPrompt, personaInPrompt, remembersLearner, sanitizeTutorText, storyInPrompt, toCharacter, tutorData, isTutorId, newTutorId, type CustomTutor } from "./tutors.ts";
 import { CHARACTER_SVG_MAX, SCENE_SVG_MAX } from "./tutorArt.ts";
 import { MAX_LEVEL } from "./relationship.ts";
 
@@ -133,6 +133,19 @@ test("characterOf resolves built-ins, and a saved tutor as a character", () => {
   assert.equal(characterOf("mia", [ada])?.name, "Mia", "built-ins never need the list");
   assert.equal(characterOf("mia2", [ada]), undefined);
   assert.equal(characterOf("toString", [ada]), undefined, "only real cast keys");
+});
+
+test("the shared cast keeps built-in order and uses the profile tutors' saved IDs", () => {
+  const local: CustomTutor = { ...valid, id: "custom:ada" };
+  const installed = {
+    ...local, id: "custom:installed-ada", source: "imported" as const,
+    origin: { id: "package-ada" }, gender: "m" as const, kokoroVoice: "am_onyx",
+  };
+  const cast = castOf([local, installed]);
+  assert.deepEqual(cast.map(({ id }) => id), [...Object.keys(CHARACTERS), local.id, installed.id]);
+  assert.deepEqual(cast.slice(-2).map(({ ch }) => [ch.name, ch.gender, ch.kokoroVoice, ch.imported]), [
+    ["Ada", "f", "af_bella", undefined], ["Ada", "m", "am_onyx", true],
+  ]);
 });
 
 test("a tutor carries whether it was imported and whether it may write memory", () => {

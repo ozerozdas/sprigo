@@ -134,7 +134,7 @@ function TutorForm({ initial }: { initial?: db.Tutor }) {
     if (preview !== null || testing) return;
     setPreview(0);
     try {
-      await loadKokoro(setPreview); // a first use downloads the model, as picking Kokoro in Settings does
+      await loadKokoro(setPreview); // the first preview downloads the shared Kokoro model
       setPreview(null);
       setTesting(true);
       await sayWithKokoro(VOICE_SAMPLE, voice);

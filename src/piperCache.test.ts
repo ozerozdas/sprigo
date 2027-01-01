@@ -264,6 +264,19 @@ test("progress is clamped to 0..1 when Content-Length under-reports the body", a
   assert.equal(progress.at(-1), 1);
 });
 
+test("a short model response is never marked cached and can be retried", async () => {
+  const { dir, files } = fakeOpfs();
+  seed(files, jsonName, '{"a":1}');
+  const first = fakeFetch({ [modelUrl]: "short" }, () => 20);
+  await assert.rejects(ensurePiperModel(VOICE, { dir, fetch: first.fetch }), /incomplete model download/);
+  assert.equal(files.has(modelName), false);
+  assert.equal(files.has(`${modelName}.ok`), false);
+  const next = fakeFetch({ [modelUrl]: "complete model bytes" });
+  await ensurePiperModel(VOICE, { dir, fetch: next.fetch });
+  assert.deepEqual(next.calls, [modelUrl]);
+  assert.equal(files.has(`${modelName}.ok`), true);
+});
+
 test("servedFetch answers the voice files from memory and passes other URLs through", async () => {
   const [json, model] = piperUrls(VOICE);
   assert.equal(json, jsonUrl);

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { companionTranscribeUrl, transcribeRoute } from "./sttRoute.ts";
+import { companionTranscribeUrl, savedCustomSttProtocol, sttCard, sttTransport, transcribeRoute } from "./sttRoute.ts";
 
 test("the phone always transcribes on the desktop, whichever provider is selected", () => {
   assert.equal(transcribeRoute("deepgram", "phone"), "desktop");
@@ -26,6 +26,31 @@ test("the web build is unchanged: Deepgram in the browser, whisper on its server
 test("the browser preview keeps the dev key path", () => {
   assert.equal(transcribeRoute("deepgram", "browser"), "deepgram");
   assert.equal(transcribeRoute("whisper", "browser"), "whisper");
+});
+
+test("desktop Wyoming uses the bridge and standalone web Wyoming uses the relay", () => {
+  assert.equal(transcribeRoute("wyoming", "desktop"), "wyoming");
+  assert.equal(transcribeRoute("wyoming", "browser"), "whisper");
+  assert.equal(transcribeRoute("wyoming", "phone"), "desktop");
+  assert.equal(transcribeRoute("wyoming", "web"), "wyoming");
+});
+
+test("legacy Wyoming is shown under Custom endpoint but keeps a separate desktop transport", () => {
+  assert.equal(sttCard(sttTransport("wyoming", "desktop")), "custom");
+  assert.equal(transcribeRoute(sttTransport("wyoming", "desktop"), "desktop"), "wyoming");
+  assert.equal(sttTransport("wyoming", "phone"), "whisper");
+  assert.equal(sttTransport("custom", "phone"), "custom");
+  assert.equal(sttTransport("wyoming", "web"), "whisper");
+  assert.equal(sttCard(sttTransport("wyoming", "web", true)), "custom");
+});
+
+test("custom speech keeps the active or previously selected protocol on desktop", () => {
+  assert.equal(savedCustomSttProtocol("wyoming", null, "desktop"), "wyoming");
+  assert.equal(savedCustomSttProtocol("custom", "wyoming", "desktop"), "openai");
+  assert.equal(savedCustomSttProtocol("whisper", "wyoming", "desktop"), "wyoming");
+  assert.equal(savedCustomSttProtocol("deepgram", "openai", "desktop"), "openai");
+  assert.equal(savedCustomSttProtocol("wyoming", "wyoming", "browser"), "openai");
+  assert.equal(savedCustomSttProtocol("wyoming", null, "web", true), "wyoming");
 });
 
 test("the companion request names the provider and the language", () => {

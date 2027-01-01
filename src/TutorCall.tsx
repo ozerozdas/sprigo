@@ -15,7 +15,7 @@ import { listen, sttReady, type Listener } from "./stt";
 import { FREE_CONTEXT, RECENT, baselineOf, learnerState, nextHint, summarize, type LearnerState, type Utterance } from "./speech";
 import { Face, type FaceState } from "./face/Face";
 import { Avatar } from "./screens/Profiles";
-import { type Character, type CharacterId } from "./characters";
+import { characterSpeech, type Character, type CharacterId } from "./characters";
 import { callRecap, judge, learnerFacts, loadPractice, rememberSession, storyCue, tutorTurn } from "./lessons";
 import { courseName } from "./activities";
 import { inlineName, remembersLearner } from "./tutors";
@@ -173,7 +173,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     let fired = false;
     const go = (at = performance.now()) => { if (!fired) { fired = true; setEngine(speakingWith() ?? ""); started?.(at); } };
     c.speaking = true; mic.current?.pause(s.bargeIn); setTalking(true); // the mic would hear the tutor; with barge-in it only listens harder
-    try { await speak(line, lang, { gender: ch.gender, kokoro: ch.kokoroVoice }, go, speed); } catch { /* the caption still shows it */ }
+    try { await speak(line, lang, characterSpeech(ch, who), go, speed); } catch { /* the caption still shows it */ }
     finally {
       go(); // a piece cut before its audio began still reaches the caption/history (#32)
       if (gen !== voiceGen.current) return; // a newer line owns the mic and the caption; this one is over

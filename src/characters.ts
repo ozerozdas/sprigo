@@ -108,6 +108,11 @@ export type BuiltinId = keyof typeof CHARACTERS;
 /** A built-in, or a custom tutor saved by the learner (`tutors` table, src/tutors.ts). */
 export type CharacterId = BuiltinId | `custom:${string}`;
 
+/** Speech uses the stable tutor ID, including for imported and renamed tutors. */
+export function characterSpeech(character: Character, characterId?: CharacterId) {
+  return { gender: character.gender, kokoro: character.kokoroVoice, characterId };
+}
+
 /** Learner messages: the goal can't end a chat before MIN; MAX always ends it. */
 export const CHAT_MIN_TURNS = 6, CHAT_MAX_TURNS = 12;
 

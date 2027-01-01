@@ -81,6 +81,15 @@ export const isTauri = "__TAURI_INTERNALS__" in window;
 /** Opened from a phone through `tailscale serve` (docs/MOBILE.md): data, whisper and Ollama are the desktop's. */
 export const isWeb = import.meta.env.VITE_STANDALONE_WEB === "1";
 export const isCompanion = !isTauri && (location.hostname.endsWith(".ts.net") || isWeb);
+
+let webConfigRequest: Promise<{ model?: string; wyoming?: { stt?: boolean; tts?: boolean } }> | undefined;
+export function webConfig() {
+  return webConfigRequest ??= fetch("/web-config", { cache: "no-store", signal: AbortSignal.timeout(5000) }).then((response) => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }).catch((error) => { webConfigRequest = undefined; throw error; });
+}
+
 function db() {
   return (dbP ??= (async () => {
     if (isCompanion && !isWeb) return remoteDb(); // the desktop already migrated it
@@ -90,9 +99,7 @@ function db() {
       // Keep in sync with RECOMMENDED_OLLAMA in src/modelGuide.ts and the deploy/web default (SPRIGO_MODEL, server.py).
       let model = "qwen3.5:4b";
       try {
-        const response = await fetch("/web-config", { cache: "no-store" });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const config = await response.json();
+        const config = await webConfig();
         if (typeof config.model !== "string" || !config.model.trim()) throw new Error("Missing model");
         model = config.model;
       } catch (error) {
