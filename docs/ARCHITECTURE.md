@@ -121,7 +121,7 @@ Learning loop: teach = `learn` → recognise = `word_select` / `image_select` �
 ## 5. Packaging notes
 
 - `pnpm tauri build` → `src-tauri/target/release/bundle/…`. Most of the size is the bundled whisper model (~57 MB).
-- macOS signing is ad hoc (`bundle.macOS.signingIdentity: "-"`), so other Macs need the one-time `xattr` command from the [README](../README.md#install). Distribution without it needs a Developer ID Application certificate and notarization.
+- macOS release builds are signed with a Developer ID Application certificate (hardened runtime) and notarized in CI (`release.yml`: `APPLE_CERTIFICATE`, `APPLE_API_KEY_P8` secrets). `bundle.macOS.signingIdentity: "-"` stays for local builds, which are ad hoc signed; `APPLE_SIGNING_IDENTITY` overrides it in CI.
 - `[profile.release.build-override] strip = false`: with the macOS 27 linker, stripped proc-macro dylibs (sqlx-macros) fail to load. The app binary is still stripped.
 - Releases are built in CI ([RELEASE.md](RELEASE.md)). The repo must stay public: the updater downloads without signing in.
 - Updater signing key: kept outside the repo; `TAURI_SIGNING_PRIVATE_KEY` in CI. If it is lost, installed apps will not accept new versions, so keep a backup. Since `createUpdaterArtifacts` is on, every local `tauri build` needs it too.

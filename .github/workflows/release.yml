@@ -29,7 +29,7 @@ jobs:
         # edit it before publishing, the app shows it in "What's new" (src/releaseNotes.ts drops the download note).
         run: |
           id=$(gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -F draft=true -F prerelease=$([[ $TAG == *-* ]] && echo true || echo false) -F generate_release_notes=true -f name="Sprigo ${TAG#v}" \
-            -f body="Downloads for macOS, Windows and Linux. The macOS app is not notarized yet: see the README for the one-time \`xattr\` command." --jq .id)
+            -f body="Downloads for macOS, Windows and Linux." --jq .id)
           [ -n "$id" ] || { echo "no release id" >&2; exit 1; }
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
@@ -118,11 +118,29 @@ jobs:
         shell: bash
         run: pnpm fetch-model
 
+      # Developer ID signing + notarization. Tauri imports APPLE_CERTIFICATE into a temporary keychain itself, and
+      # APPLE_SIGNING_IDENTITY overrides tauri.conf.json's ad hoc "-" (kept for local builds).
+      - name: App Store Connect API key
+        if: matrix.platform == 'macos-latest'
+        shell: bash
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          {
+            echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/AuthKey.p8"
+            echo "APPLE_SIGNING_IDENTITY=Developer ID Application: MEHMET OZER OZDAS (SU28764GW5)"
+            echo "APPLE_API_ISSUER=6ddcb232-789a-49ea-80b1-c573e15bba8e"
+            echo "APPLE_API_KEY=L897GQ7M4J"
+          } >> "$GITHUB_ENV"
+
       - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ matrix.platform == 'macos-latest' && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ matrix.platform == 'macos-latest' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
         with:
           releaseId: ${{ needs.release.outputs.id }} # empty on manual runs: build only
           # The `updater` job writes latest.json once all builds are in: per-job merges raced and dropped platforms (v1.23.0-1).

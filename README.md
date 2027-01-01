@@ -48,13 +48,7 @@ macOS or Linux (x86_64 or ARM), without Homebrew:
 curl -fsSL https://raw.githubusercontent.com/ozerozdas/sprigo/master/install.sh | sh
 ```
 
-Both install the latest release and handle the macOS quarantine flag for you. Windows installers (x64 and ARM) and the other packages (`.deb`, `.rpm`) are on the [Releases](https://github.com/ozerozdas/sprigo/releases/latest) page. Step-by-step instructions per system are in the [wiki](https://github.com/ozerozdas/sprigo/wiki/Installation).
-
-If you install the `.dmg` by hand: the app is not notarized yet, so macOS blocks it the first time. Remove the quarantine flag once:
-
-```bash
-xattr -dr com.apple.quarantine /Applications/Sprigo.app
-```
+Both install the latest release. The macOS app is signed and notarized, so the `.dmg` from the [Releases](https://github.com/ozerozdas/sprigo/releases/latest) page opens normally too. Windows installers (x64 and ARM) and the other packages (`.deb`, `.rpm`) are on the same page. Step-by-step instructions per system are in the [wiki](https://github.com/ozerozdas/sprigo/wiki/Installation).
 
 ## Set up an AI model
 
