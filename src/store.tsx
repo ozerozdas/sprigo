@@ -235,11 +235,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ready, bootError, ai,
     setAi: async (c) => {
       const bk = aiBackup?.provider === c.provider ? null : aiBackup; // the new main provider can't be its own backup
-      await saveAiConfig(c); if (bk !== aiBackup) await saveAiBackup(null);
-      await activateConfig(c, bk); setAiState(c); setAiBackupState(bk);
+      await activateConfig(c, bk, async () => {
+        await saveAiConfig(c);
+        if (bk !== aiBackup) await saveAiBackup(null);
+      });
+      setAiState(c); setAiBackupState(bk);
     },
     aiBackup,
-    setAiBackup: async (c) => { await saveAiBackup(c); await activateConfig(ai, c); setAiBackupState(c); },
+    setAiBackup: async (c) => { await activateConfig(ai, c, () => saveAiBackup(c)); setAiBackupState(c); },
     courses, courseErrors, profile, enrollments, enrollment, course, done, legendary, tutors,
     reloadTutors: async () => { if (profile) setTutors(await db.listTutors(profile.id)); },
     relationships, reloadRelationships,
