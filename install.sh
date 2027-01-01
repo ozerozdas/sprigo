@@ -22,7 +22,7 @@ Darwin)
   rm -rf /Applications/Sprigo.app
   ditto "$tmp/mnt/Sprigo.app" /Applications/Sprigo.app
   hdiutil detach -quiet "$tmp/mnt"
-  # The app is not notarized yet; curl adds no quarantine flag, but clear it in case.
+  # Older releases were not notarized; curl adds no quarantine flag, but clear it in case.
   xattr -dr com.apple.quarantine /Applications/Sprigo.app 2>/dev/null || true
   echo "Installed /Applications/Sprigo.app"
   ;;
