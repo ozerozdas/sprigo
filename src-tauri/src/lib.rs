@@ -5,6 +5,7 @@ mod data;
 mod netcheck;
 mod oauth;
 mod repo_http;
+mod wyoming;
 
 /// User-installed courses (DECISIONS B3): `<app data>/courses/*.yml`, returned as (file name, text).
 /// The folder is created on first call so users can find where to drop files.
@@ -185,6 +186,23 @@ fn piper_name_ok(name: &str) -> bool {
     !name.is_empty() && name != "." && name != ".." && name.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c))
 }
 
+fn piper_file_cached(dir: &std::path::Path, name: &str) -> bool {
+    let Ok(file) = std::fs::metadata(dir.join(name)) else { return false; };
+    if !file.is_file() || file.len() == 0 { return false; }
+    match std::fs::read_to_string(dir.join(format!("{name}.ok"))) {
+        Ok(size) => size.trim().parse::<u64>() == Ok(file.len()),
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound, // older versions had no size receipt
+    }
+}
+
+#[tauri::command]
+fn piper_cached(app: tauri::AppHandle, path: String) -> Result<[bool; 2], String> {
+    if !piper_path_ok(&path) { return Err("invalid Piper voice path".into()); }
+    let dir = models_dir(&app)?.join("piper");
+    let model = path.rsplit('/').next().unwrap();
+    Ok([piper_file_cached(&dir, &format!("{model}.json")), piper_file_cached(&dir, model)])
+}
+
 /// Downloads a Piper voice (`path` from the library's PATH_MAP) and its `.json` config into models/piper,
 /// skipping files already there; reports 0..1 of the .onnx on `progress`.
 #[tauri::command]
@@ -198,23 +216,30 @@ async fn piper_download(app: tauri::AppHandle, path: String, progress: tauri::ip
         for rel in [format!("{path}.json"), path.clone()] {
             let file = rel.rsplit('/').next().unwrap().to_string();
             let dest = dir.join(&file);
-            if dest.exists() { continue; } // only a finished download is renamed to its final name
+            if piper_file_cached(&dir, &file) { continue; }
             let report = rel.ends_with(".onnx");
             let mut res = client.get(format!("{PIPER_BASE}/{rel}")).send().and_then(|r| r.error_for_status()).map_err(|e| e.to_string())?;
-            let total = res.content_length().unwrap_or(0) as f64;
+            let total = res.content_length().unwrap_or(0);
             let part = dir.join(format!("{file}.part"));
             let mut out = std::fs::File::create(&part).map_err(|e| e.to_string())?;
-            let (mut buf, mut got, mut sent) = (vec![0u8; 1 << 16], 0f64, 0f64);
+            let (mut buf, mut got, mut sent) = (vec![0u8; 1 << 16], 0u64, 0f64);
             loop {
                 let n = res.read(&mut buf).map_err(|e| e.to_string())?;
                 if n == 0 { break; }
                 out.write_all(&buf[..n]).map_err(|e| e.to_string())?;
-                got += n as f64;
-                if report && total > 0.0 && got / total - sent >= 0.01 { sent = got / total; let _ = progress.send(sent); }
+                got += n as u64;
+                if report && total > 0 && got as f64 / total as f64 - sent >= 0.01 { sent = got as f64 / total as f64; let _ = progress.send(sent); }
             }
             out.sync_all().map_err(|e| e.to_string())?;
             drop(out);
-            if total > 0.0 && got != total { let _ = std::fs::remove_file(&part); return Err(format!("{file}: got {got} of {total} bytes")); }
+            if got == 0 || (total > 0 && got != total) {
+                let _ = std::fs::remove_file(&part);
+                return Err(format!("{file}: incomplete Piper download ({got} bytes)"));
+            }
+            // Publish the size before the file. If a repair is interrupted, the stale file is still a cache miss.
+            let receipt = dir.join(format!("{file}.ok.part"));
+            std::fs::write(&receipt, got.to_string()).map_err(|e| e.to_string())?;
+            std::fs::rename(receipt, dir.join(format!("{file}.ok"))).map_err(|e| e.to_string())?;
             std::fs::rename(&part, &dest).map_err(|e| e.to_string())?;
         }
         Ok(())
@@ -307,6 +332,25 @@ mod tests {
         }
         assert!(super::piper_name_ok("en_US-hfc_female-medium.onnx.json"));
         for bad in ["", ".", "..", "a/b", "a\\b"] { assert!(!super::piper_name_ok(bad), "{bad}"); }
+    }
+
+    #[test]
+    fn piper_cache_rejects_empty_or_truncated_files() {
+        let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("sprigo-piper-cache-{}-{nonce}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let file = dir.join("voice.onnx");
+        let receipt = dir.join("voice.onnx.ok");
+        std::fs::write(&file, []).unwrap();
+        assert!(!super::piper_file_cached(&dir, "voice.onnx"));
+        std::fs::write(&file, b"complete").unwrap();
+        std::fs::write(&receipt, b"8").unwrap();
+        assert!(super::piper_file_cached(&dir, "voice.onnx"));
+        std::fs::write(&file, b"short").unwrap();
+        assert!(!super::piper_file_cached(&dir, "voice.onnx"));
+        std::fs::remove_file(file).unwrap();
+        std::fs::remove_file(receipt).unwrap();
+        std::fs::remove_dir(dir).unwrap();
     }
 
     /// `sentence` spoken by macOS `say` (with `voice`, if given), then transcribed in `lang`.
@@ -527,8 +571,9 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![list_user_courses, check_beta, secret_get, secret_set, stt_ready, stt_models, stt_use, stt_remove, stt_download, piper_download, piper_read, transcribe, speech_span, set_background,
+        .invoke_handler(tauri::generate_handler![list_user_courses, check_beta, secret_get, secret_set, stt_ready, stt_models, stt_use, stt_remove, stt_download, piper_cached, piper_download, piper_read, transcribe, speech_span, set_background,
             repo_http::repo_http_get,
+            wyoming::wyoming_describe, wyoming::wyoming_transcribe, wyoming::wyoming_synthesize,
             oauth::openrouter_signin, oauth::openrouter_cancel,
             companion::companion_set, companion::companion_status, companion::companion_reply,
             data::data_location, data::set_data_dir, data::dir_ok, data::file_exists, data::lock_read, data::lock_write,

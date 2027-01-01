@@ -186,6 +186,9 @@ async function cacheFile(
       loaded = buf.length;
       if (total > 0) onProgress?.(loaded, total);
     }
+    if (!loaded || (url.endsWith(".onnx") && !res.headers.get("Content-Encoding") && total > loaded)) {
+      throw new Error(`incomplete model download: received ${loaded} of ${total || "unknown"} bytes`);
+    }
     await sink.close();
     closed = true;
     const size = (await file.getFile()).size;
@@ -205,6 +208,17 @@ export function piperUrls(voiceId: string): [string, string] {
   const path = (PATH_MAP as Record<string, string>)[voiceId];
   if (!path) throw new Error(`Unknown Piper voice: ${voiceId}`);
   return [`${HF_BASE}/${path}.json`, `${HF_BASE}/${path}`];
+}
+
+/** A metadata-only check. Opening a missing cache never creates files or directories. */
+export async function cachedPiperFiles(voiceId: string, root?: DirHandle): Promise<boolean[]> {
+  const urls = piperUrls(voiceId);
+  try {
+    const dir = await (root ?? await navigator.storage.getDirectory()).getDirectoryHandle(DIR);
+    return await Promise.all(urls.map(async (url) => (await probe(dir, fileName(url))).hit));
+  } catch {
+    return urls.map(() => false);
+  }
 }
 
 /** A fetch that answers `files` (by exact URL) from memory and passes everything else to `inner`.

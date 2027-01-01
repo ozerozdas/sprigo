@@ -27,6 +27,7 @@ test("the setup walks model, voice and microphone, then opens Learn", async ({ p
   await expect(sheet.getByRole("button", { name: "Cancel" })).toHaveCount(0);
   expect(await serious(page)).toEqual([]);
 
+  await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
   await sheet.getByRole("radio", { name: /Ollama/ }).click();
   await sheet.getByRole("button", { name: "Save", exact: true }).click(); // back on step 1, not the plain sheet
   await expect(sheet.getByText("Step 1 of 3")).toBeVisible();
@@ -74,5 +75,6 @@ test("once AI is set up, a reload shows no setup and Settings keeps the plain sh
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByRole("heading", { name: "Text to speech" })).toBeVisible();
   await expect(sheet.getByText(/Step \d of 3/)).toHaveCount(0);
-  await expect(sheet.getByRole("button", { name: "Cancel" })).toBeVisible();
+  await sheet.locator(".sheet-actions").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(sheet).toBeHidden();
 });

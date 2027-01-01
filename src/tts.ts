@@ -1,20 +1,27 @@
-// Text-to-speech: system voices, local Piper (every course language), local Kokoro (English only), ElevenLabs (cloud) or a local speech server; the last two desktop only.
-// Device setting "tts" ("tts.phone" on the phone): "system" | "piper" | "kokoro" | "elevenlabs" | "local". Piper and Kokoro run in workers (src/piper.worker.ts, src/kokoro.worker.ts)
+// Text-to-speech: system voices, local Piper (every course language), local Kokoro (English only), ElevenLabs (cloud), an OpenAI-compatible speech server, or a Wyoming endpoint.
+// Device setting "tts" ("tts.phone" on the phone). Piper and Kokoro run in workers (src/piper.worker.ts, src/kokoro.worker.ts)
 // and stream one sentence at a time, so the first sentence plays while the rest is made. ElevenLabs and a local OpenAI-compatible
 // speech server ("local", e.g. Kokoro-FastAPI) return the whole line as MP3.
 import { useSyncExternalStore } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
-import { HF_BASE } from "@mintplex-labs/piper-tts-web";
+import { HF_BASE, PATH_MAP } from "@mintplex-labs/piper-tts-web";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
-import { getSetting, isCompanion, isTauri } from "./db";
-import { ELEVEN_VOICES, LOCAL_TTS, elevenRequest, localRequest, type ByteRequest, type LocalTts } from "./ttsCloud";
+import { getSetting, isCompanion, isTauri, isWeb, setSetting } from "./db";
+import { ELEVEN_VOICES, elevenRequest, localRequest, type ByteRequest } from "./ttsCloud";
 import { pickSystemVoice } from "./voices";
 import { unlockOnGesture } from "./audioUnlock";
 import { mouthBright, mouthLevel, rememberBounded, zcr } from "./audio";
 import { log } from "./devlog";
-import { piperUrls } from "./piperCache";
+import { cachedPiperFiles, ensurePiperModel, piperUrls } from "./piperCache";
+import { completeDownload, downloadBytes, KOKORO_CORE_FILES, KOKORO_QUANTIZED_URL, KOKORO_VOICE_CACHE, kokoroVoiceUrl } from "./ttsDownloads";
+import { wyomingSetting } from "./wyoming";
+import { describeWyoming, synthesizeWyoming, webWyomingAvailable } from "./wyomingClient";
+import type { CharacterId } from "./characters";
+import { assignedVoice, characterVoice, kokoroVoiceMetadata, languageVoices, LOCAL_SPEECH_DEFAULTS, localSpeechConfig, localSpeechEndpoint, localSpeechVoiceKey, openAiSpeechVoices, readVoiceAssignments, resolvedLocalVoice, restoreWyomingSpeech, speechVoiceOrder, voiceAssignmentsSetting, wyomingSpeechVoices, type LocalSpeechConfig, type LocalSpeechVoice, type VoiceAssignments } from "./localSpeech";
+import { KOKORO_VOICES } from "./tutors";
+export type { VoiceAssignments } from "./localSpeech";
 
-export type Voice = { gender: "f" | "m"; kokoro?: string };
+export type Voice = { gender: "f" | "m"; kokoro?: string; characterId?: CharacterId };
 export type TtsProvider = "system" | "piper" | "kokoro" | "elevenlabs" | "local";
 type Engine = "piper" | "kokoro"; // the worker engines
 type Chunk = { audio: Float32Array; rate: number };
@@ -26,6 +33,8 @@ export const TTS_KEY = isCompanion ? "tts.phone" : "tts";
 const synth: SpeechSynthesis | undefined = typeof speechSynthesis === "undefined" ? undefined : speechSynthesis;
 export const ttsProvider = async (): Promise<TtsProvider> => {
   const v = await getSetting(TTS_KEY);
+  if (v === "wyoming" && isTauri && !isCompanion) return "local";
+  if (v === "local" && isWeb && await webWyomingAvailable("tts")) return "local";
   return ((v === "kokoro" || v === "elevenlabs" || v === "local") && !isCompanion) || v === "piper" ? v : synth ? "system" : "piper";
 };
 
@@ -38,10 +47,85 @@ export async function setElevenKey(value: string | null) {
 }
 /** The learner's ElevenLabs voice ids (device settings "tts.eleven.voice.f/m"), else the defaults. */
 export const elevenVoice = async (gender: "f" | "m" = "f") => (await getSetting(`tts.eleven.voice.${gender}`)) || ELEVEN_VOICES[gender];
-/** The local speech server (device setting "tts.local"). */
-export const localTts = async (): Promise<LocalTts> => ({ ...LOCAL_TTS, ...JSON.parse((await getSetting("tts.local")) ?? "{}") });
+/** Active server, or the last configuration for a protocol when editing the connection. */
+export async function localTts(protocol?: LocalSpeechConfig["protocol"]): Promise<LocalSpeechConfig> {
+  const [raw, provider] = await Promise.all([getSetting("tts.local"), getSetting(TTS_KEY)]);
+  let active = localSpeechConfig(raw);
+  if (isTauri && active.protocol !== "wyoming" && (provider === "wyoming" || (!raw && !protocol))) {
+    const [saved, legacy] = await Promise.all([getSetting("tts.local.wyoming"), getSetting(wyomingSetting("tts"))]);
+    active = restoreWyomingSpeech(active, saved, legacy);
+  }
+  if (isWeb && await webWyomingAvailable("tts")) {
+    return active.protocol === "wyoming" ? { ...active, baseURL: "" } : localSpeechConfig(null, null);
+  }
+  if (active.protocol === "wyoming" && !isTauri) return LOCAL_SPEECH_DEFAULTS;
+  if (!protocol || active.protocol === protocol) return active;
+  const previous = await getSetting(`tts.local.${protocol}`);
+  if (previous) return localSpeechConfig(previous);
+  if (protocol === "openai") {
+    const original = localSpeechConfig(raw);
+    return original.protocol === "openai" ? original : LOCAL_SPEECH_DEFAULTS;
+  }
+  return localSpeechConfig(null, await getSetting(wyomingSetting("tts")));
+}
+
+export async function saveLocalTts(cfg: LocalSpeechConfig, alternateDraft?: LocalSpeechConfig) {
+  const [previous, raw] = await Promise.all([localTts(), getSetting("tts.local")]);
+  const stored = raw ? localSpeechConfig(raw) : undefined;
+  const alternate = alternateDraft ?? (previous.protocol !== cfg.protocol ? previous : stored);
+  if (alternate && alternate.protocol !== cfg.protocol) {
+    await setSetting(`tts.local.${alternate.protocol}`, JSON.stringify(alternate));
+  }
+  await setSetting("tts.local", JSON.stringify(cfg));
+}
 // Read window.fetch lazily so the browser-dev fetch shim (src/dev/netShim.ts) takes effect; identical in the app.
 const http = (isTauri ? tauriFetch : ((...a: Parameters<typeof fetch>) => window.fetch(...a))) as typeof fetch;
+
+async function discoverLocalVoices(cfg: LocalSpeechConfig): Promise<LocalSpeechVoice[]> {
+  const endpoint = localSpeechEndpoint(cfg);
+  if (cfg.protocol === "wyoming" && (endpoint || isWeb)) {
+    return wyomingSpeechVoices(await describeWyoming("tts", endpoint ?? undefined));
+  }
+  if (!endpoint) throw new Error("Invalid speech server address");
+  // Some implementations, including Kokoro-FastAPI, extend the speech API with voice discovery.
+  const res = await http(`${endpoint}/v1/audio/voices`, { headers: { Authorization: "Bearer local" }, signal: AbortSignal.timeout(10_000) });
+  if ([404, 405, 501].includes(res.status)) return [];
+  if (!res.ok) throw new Error(`Voice discovery returned HTTP ${res.status}`);
+  return openAiSpeechVoices(await res.json().catch(() => null), /kokoro/i.test(cfg.model));
+}
+
+function assignmentKey(provider: TtsProvider, lang: string, cfg?: LocalSpeechConfig) {
+  return voiceAssignmentsSetting(TTS_KEY, provider, lang, cfg && `${cfg.protocol}:${localSpeechEndpoint(cfg) ?? cfg.baseURL}`);
+}
+
+async function savedVoiceAssignments(provider: TtsProvider, lang: string, cfg?: LocalSpeechConfig) {
+  const raw = await getSetting(assignmentKey(provider, lang, cfg));
+  if (raw) try { return readVoiceAssignments(JSON.parse(raw)); } catch { /* keep legacy behavior */ }
+  return null;
+}
+
+export async function getVoiceAssignments(provider: TtsProvider, lang: string): Promise<VoiceAssignments> {
+  const cfg = provider === "local" ? await localTts() : undefined;
+  const saved = await savedVoiceAssignments(provider, lang, cfg);
+  if (saved) return saved;
+  if (cfg) return { femaleVoice: cfg.femaleVoice, maleVoice: cfg.maleVoice, characterVoices: cfg.useAllVoices ? cfg.characterVoices : {} };
+  if (provider === "elevenlabs") {
+    const [female, male] = await Promise.all([elevenVoice("f"), elevenVoice("m")]);
+    return { femaleVoice: { name: female }, maleVoice: { name: male }, characterVoices: {} };
+  }
+  return readVoiceAssignments(null);
+}
+
+export async function saveVoiceAssignments(provider: TtsProvider, lang: string, assignments: VoiceAssignments) {
+  const cfg = provider === "local" ? await localTts() : undefined;
+  const normalized = readVoiceAssignments(assignments);
+  if (provider === "piper" || provider === "kokoro") {
+    const voices = [normalized.femaleVoice, normalized.maleVoice, ...Object.values(normalized.characterVoices)];
+    const selected = new Map(voices.flatMap((voice) => voice ? [[voice.name, voice]] : []));
+    for (const voice of selected.values()) await validateBundledVoice(provider, lang, voice);
+  }
+  await setSetting(assignmentKey(provider, lang, cfg), JSON.stringify(normalized));
+}
 
 // ponytail: one voice per language and gender; Turkish has no female Piper voice, dfki is the closest
 const PIPER: Record<string, Record<"f" | "m", string>> = {
@@ -65,6 +149,24 @@ const PIPER_ACCENT: Record<string, Record<"f" | "m", string>> = { "en-GB": { f: 
 const KOKORO_ACCENT: Record<string, Record<"f" | "m", string>> = { "en-GB": { f: "bf_emma", m: "bm_george" } };
 const piperVoice = (lang: string, gender: "f" | "m" = "f", accent?: string) => (accent && PIPER_ACCENT[accent]?.[gender]) || PIPER[lang.slice(0, 2)]?.[gender];
 
+export async function discoverTtsVoices(provider: TtsProvider, lang: string): Promise<LocalSpeechVoice[]> {
+  if (provider === "local") return languageVoices(await discoverLocalVoices(await localTts()), lang);
+  if (provider === "elevenlabs") return [
+    { name: ELEVEN_VOICES.f, label: "Rachel", gender: "f" },
+    { name: ELEVEN_VOICES.m, label: "Adam", gender: "m" },
+  ];
+  if (provider === "kokoro") return languageVoices(KOKORO_VOICES.map((name) => ({ name, ...kokoroVoiceMetadata(name) })), lang);
+  if (provider === "system") return languageVoices((await systemVoices()).map((voice) => ({
+    name: voice.voiceURI, label: voice.name, languages: [voice.lang],
+  })), lang);
+  const known = [PIPER[lang.slice(0, 2)], ...(lang.startsWith("en") ? Object.values(PIPER_ACCENT) : [])];
+  return languageVoices(Object.keys(PATH_MAP).map((name) => {
+    const female = known.some((pair) => pair?.f === name), male = known.some((pair) => pair?.m === name);
+    const gender = female === male ? undefined : female ? "f" : "m";
+    return { name, gender, languages: [name.split("-")[0]] };
+  }), lang);
+}
+
 /** Speech speed, device setting "tts.speed": ElevenLabs' 0.7–1.2, so every engine takes the same range. `slow` is the slow replay. */
 export const SPEED = { min: 0.7, max: 1.2, slow: 0.7 };
 export const ttsSpeed = async () => { const v = Number(await getSetting("tts.speed")); return v >= SPEED.min && v <= SPEED.max ? v : 1; };
@@ -81,23 +183,38 @@ export const ttsSpeaks = (p: TtsProvider, lang: string) => (p === "kokoro" ? lan
 /** Current speech token: it changes when another `speak` or `stopSpeaking` cuts the line that is playing. */
 export const speechToken = () => seq;
 
-/** The engine and its voice for this language, or null for the system voice. */
-async function engineFor(lang: string, voice?: Voice, p?: TtsProvider, accent?: string): Promise<[Exclude<TtsProvider, "system">, string] | null> {
+/** The engine and its candidate voices for this language. System speech resolves registered voices separately. */
+type SpeechEngine = [Engine | "elevenlabs", string] | ["local", LocalSpeechConfig, LocalSpeechVoice | null];
+async function enginesFor(lang: string, voice?: Voice, p?: TtsProvider, accent?: string, draft?: VoiceAssignments): Promise<SpeechEngine[]> {
   p ??= await ttsProvider();
-  if (p === "elevenlabs") return ["elevenlabs", await elevenVoice(voice?.gender)];
-  if (p === "local") return ["local", JSON.stringify(await localTts())];
-  if (p === "kokoro" && lang.startsWith("en")) {
-    const g = voice?.gender ?? "f", region = accent && KOKORO_ACCENT[accent];
-    // A character's own Kokoro voice stays when it already has the accent (its first letter: a = American, b = British).
-    return ["kokoro", region ? (voice?.kokoro?.[0] === region.f[0] ? voice.kokoro : region[g]) : voice?.kokoro ?? (g === "m" ? "am_michael" : "af_heart")];
+  if (p === "system" || !ttsSpeaks(p, lang)) return [];
+  const g = voice?.gender ?? "f";
+  if (p === "local") {
+    const cfg = await localTts();
+    const configured = draft ?? await savedVoiceAssignments(p, lang, cfg);
+    const overrides = configured ?? (cfg.useAllVoices ? cfg : null);
+    const character = overrides && characterVoice(overrides, voice?.characterId);
+    return speechVoiceOrder(resolvedLocalVoice(cfg, configured, g), character).map((selected) => ["local", cfg, selected]);
   }
-  const v = p === "piper" && piperVoice(lang, voice?.gender, accent);
-  return v ? ["piper", v] : null;
+  const configured = draft ?? await savedVoiceAssignments(p, lang);
+  const character = configured && characterVoice(configured, voice?.characterId);
+  const preferred = configured && assignedVoice(configured, g);
+  let fallback: string | undefined;
+  if (p === "elevenlabs") fallback = configured ? ELEVEN_VOICES[g] : await elevenVoice(g);
+  if (p === "kokoro") {
+    const region = accent && KOKORO_ACCENT[accent];
+    // A character's own Kokoro voice stays when it already has the accent (its first letter: a = American, b = British).
+    fallback = region ? (voice?.kokoro?.[0] === region.f[0] ? voice.kokoro : region[g]) : voice?.kokoro ?? (g === "m" ? "am_michael" : "af_heart");
+  }
+  if (p === "piper") fallback = piperVoice(lang, g, accent);
+  const defaultVoice = preferred ?? (fallback ? { name: fallback } : null);
+  return speechVoiceOrder(defaultVoice, character).flatMap((selected) => selected ? [[p, selected.name]] : []);
 }
 
 const workers: Partial<Record<Engine, Worker>> = {};
 const loadListeners: Record<Engine, Set<(m: Msg) => void>> = { kokoro: new Set(), piper: new Set() };
-let pending: { id: number; msg: (m: Msg) => void; cancel: () => void } | undefined; // the one speak a worker is working on
+let nextWorkerRequest = 0;
+let pending: { engine: Engine; id: number; msg: (m: Msg) => void; cancel: () => void } | undefined; // one inference attempt at a time
 
 function worker(e: Engine) {
   let w = workers[e];
@@ -107,12 +224,12 @@ function worker(e: Engine) {
       : new Worker(new URL("./piper.worker.ts", import.meta.url), { type: "module" });
     w.onmessage = ({ data: m }: MessageEvent<Msg>) => {
       if (m.id === undefined) loadListeners[e].forEach((f) => f(m));
-      else if (m.id === pending?.id) pending.msg(m);
+      else if (pending?.engine === e && m.id === pending.id) pending.msg(m);
     };
     w.onerror = (ev) => {
       const m = { type: "error", message: ev.message || `${e} worker failed` };
       loadListeners[e].forEach((f) => f(m));
-      pending?.msg({ ...m, id: pending.id });
+      if (pending?.engine === e) pending.msg({ ...m, id: pending.id });
     };
   }
   return w;
@@ -138,15 +255,20 @@ function persistPiper() {
     (e) => log.warn("tts", "Piper model storage persistence request failed", e),
   );
 }
-/** Desktop: downloads the voice into the app data folder once (Rust, like the Whisper models) and reads it back,
- *  so a launch never depends on OPFS, which WebKitGTK lacks (#282). Returns [config, model]. */
-async function piperFromDisk(voice: string, onProgress: (p: number) => void): Promise<ArrayBuffer[]> {
-  const urls = piperUrls(voice);
+/** Desktop: caches the Piper voice in the app data folder, independent of OPFS. */
+async function downloadPiper(voice: string, onProgress: (p: number) => void) {
   const progress = new Channel<number>();
   progress.onmessage = onProgress;
-  await invoke("piper_download", { path: urls[1].slice(HF_BASE.length + 1), progress });
+  await invoke("piper_download", { path: piperUrls(voice)[1].slice(HF_BASE.length + 1), progress });
+}
+
+async function piperFromDisk(voice: string, onProgress: (p: number) => void): Promise<ArrayBuffer[]> {
+  await downloadPiper(voice, onProgress);
+  const urls = piperUrls(voice);
   return Promise.all(urls.map((u) => invoke<ArrayBuffer>("piper_read", { name: u.split("/").pop() })));
 }
+
+const piperDownloads = new Map<string, Promise<void>>();
 /** Loads (downloads on first use, then cached) an engine's model; `onProgress` gets 0..1 of the first load. */
 function load(e: Engine, voice: string, onProgress: (p: number) => void = () => {}) {
   const key = `${e}:${voice}`;
@@ -166,10 +288,16 @@ function load(e: Engine, voice: string, onProgress: (p: number) => void = () => 
       };
       loadListeners[e].add(f);
       const send = (files?: ArrayBuffer[]) => worker(e).postMessage({ type: "load", voice, files }, files ?? []);
-      if (e === "piper" && isTauri) piperFromDisk(voice, (p) => loadListeners[e].forEach((g) => g({ type: "progress", voice, p }))).then(send, (err) => {
-        log.warn("tts", "Piper disk cache failed, downloading for this session", { message: String(err?.message ?? err) });
-        send();
-      });
+      const prefetch = e === "piper" ? piperDownloads.get(voice) : undefined;
+      if (e === "piper" && isTauri) {
+        (prefetch?.catch(() => {}) ?? Promise.resolve())
+          .then(() => piperFromDisk(voice, (p) => loadListeners[e].forEach((g) => g({ type: "progress", voice, p }))))
+          .then(send, (err) => {
+            log.warn("tts", "Piper disk cache failed, downloading for this session", { message: String(err?.message ?? err) });
+            send();
+          });
+      }
+      else if (prefetch) prefetch.then(() => send(), () => send());
       else send();
     }).catch((err) => { loads.delete(key); throw err; });
     loads.set(key, p);
@@ -178,17 +306,76 @@ function load(e: Engine, voice: string, onProgress: (p: number) => void = () => 
 }
 
 export const loadKokoro = (onProgress?: (p: number) => void) => load("kokoro", "", onProgress);
-/** Loads the Piper voice for a language (the female one unless told otherwise). */
-export const loadPiper = async (lang: string, onProgress?: (p: number) => void, gender?: "f" | "m") => {
-  persistPiper(); // selecting or downloading Piper is the user gesture: ask for persistence before the model lands
-  return load("piper", piperVoice(lang, gender, await ttsAccent(lang)) ?? PIPER.en.f, onProgress);
-};
+async function validateBundledVoice(provider: Engine, lang: string, voice: LocalSpeechVoice) {
+  const available = await discoverTtsVoices(provider, lang);
+  if (!available.some(({ name }) => name === voice.name)) throw new Error("This voice is unavailable for the selected language");
+}
 
-/** Starts loading the local voice this language will use, so the first line is not waiting on the model. */
+type VoiceDownloadInfo = { bytes: number | null; approximate?: boolean };
+
+async function completeKokoroVoice(response: Response | undefined) {
+  if (!response) return false;
+  return completeDownload((await response.arrayBuffer()).byteLength, response.headers.get("content-length"));
+}
+
+export async function voiceDownloadInfo(provider: TtsProvider, lang: string, voice: LocalSpeechVoice): Promise<VoiceDownloadInfo | null> {
+  if (provider !== "piper" && provider !== "kokoro") return null;
+  await validateBundledVoice(provider, lang, voice);
+  if (provider === "kokoro") {
+    const voiceUrl = kokoroVoiceUrl(voice.name);
+    const core = loads.has("kokoro:") ? [] : KOKORO_CORE_FILES;
+    const missing = (await Promise.all([...core, voiceUrl].map(async (url) => {
+      const cached = await globalThis.caches?.match(url).catch(() => undefined);
+      const usable = url === voiceUrl ? await completeKokoroVoice(cached).catch(() => false) : !!cached;
+      return usable ? null : url;
+    }))).filter((url) => url !== null);
+    return missing.length ? downloadBytes(missing, http, KOKORO_QUANTIZED_URL) : null;
+  }
+  if (loads.has(`piper:${voice.name}`) || piperDownloads.has(voice.name)) return null;
+  const urls = piperUrls(voice.name);
+  const cached = isTauri
+    ? await invoke<boolean[]>("piper_cached", { path: urls[1].slice(HF_BASE.length + 1) })
+    : await cachedPiperFiles(voice.name);
+  const missing = urls.filter((_, i) => !cached[i]);
+  return missing.length ? downloadBytes(missing, http, urls[1]) : null;
+}
+
+export async function prepareTtsVoice(provider: TtsProvider, lang: string, voice: LocalSpeechVoice) {
+  if (provider !== "piper" && provider !== "kokoro") return;
+  await validateBundledVoice(provider, lang, voice);
+  if (provider === "kokoro") {
+    const cache = await globalThis.caches?.open(KOKORO_VOICE_CACHE).catch(() => undefined);
+    const url = kokoroVoiceUrl(voice.name);
+    if (cache && !await completeKokoroVoice(await cache.match(url)).catch(() => false)) {
+      const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+      if (!response.ok) throw new Error(`Kokoro voice download returned HTTP ${response.status}`);
+      const bytes = await response.arrayBuffer();
+      if (!completeDownload(bytes.byteLength, response.headers.get("content-length"))) throw new Error("Incomplete Kokoro voice download");
+      await cache.put(url, new Response(bytes, { headers: response.headers }));
+    }
+    return loadKokoro();
+  }
+  const loading = loads.get(`piper:${voice.name}`);
+  if (loading) return loading;
+  persistPiper();
+  let pending = piperDownloads.get(voice.name);
+  if (!pending) {
+    // Prefetch the files. The worker creates an inference session only when the voice speaks.
+    setDownloading(0);
+    pending = (isTauri ? downloadPiper(voice.name, setDownloading) : ensurePiperModel(voice.name, { onProgress: setDownloading }))
+      .finally(() => {
+        piperDownloads.delete(voice.name);
+        if (!piperDownloads.size) setDownloading(null);
+      });
+    piperDownloads.set(voice.name, pending);
+  }
+  return pending;
+}
+
+/** Arm the audio context before the first gesture. Model downloads start with voice selection or playback. */
 export async function prewarm(lang: string, voice?: Voice) {
-  const got = await engineFor(lang, voice, undefined, await ttsAccent(lang));
-  if (got) webAudio = true; // known before the first tap, so the gesture unlock can open the context
-  if (got && (got[0] === "piper" || got[0] === "kokoro")) await load(got[0], got[0] === "kokoro" ? "" : got[1]);
+  const engines = await enginesFor(lang, voice, undefined, await ttsAccent(lang));
+  if (engines.length) webAudio = true; // known before the first tap, so the gesture unlock can open the context
 }
 
 let seq = 0;
@@ -244,23 +431,33 @@ const prep = (text: string | null) => { if (preparing !== text) { preparing = te
 export const useTtsPreparing = (text: string) =>
   useSyncExternalStore((f) => { prepSubs.add(f); return () => { prepSubs.delete(f); }; }, () => preparing) === text;
 
-async function system(text: string, lang: string, gender: "f" | "m" | undefined, mine: number, done: () => void, speed: number, accent?: string) {
-  if (!synth) return done(); // no system voice in this webview: nothing to say it with
+async function system(text: string, lang: string, gender: "f" | "m" | undefined, mine: number, done: () => void, speed: number, accent?: string, voiceId?: string, failed?: (error: Error) => void, defaultId?: string) {
+  if (!synth) return failed ? failed(new Error("System speech is unavailable")) : done();
   const voices = await systemVoices();
   if (mine !== seq) return; // cut while waiting
   const u = new SpeechSynthesisUtterance(text);
   u.lang = accent ?? lang;
-  const { voice, pitch } = pickSystemVoice(voices, lang, gender, accent);
+  const primary = voices.find((v) => v.voiceURI === voiceId);
+  const selected = primary ?? voices.find((v) => v.voiceURI === defaultId);
+  if (voiceId && !selected && failed) return failed(new Error("This system voice is unavailable"));
+  const { voice, pitch } = selected ? { voice: selected, pitch: 1 } : pickSystemVoice(voices, lang, gender, accent);
   if (voice) u.voice = voice;
   u.pitch = pitch;
   u.rate = speed;
-  u.onstart = () => begun();
-  u.onend = u.onerror = done;
+  let played = false;
+  u.onstart = () => { played = true; begun(); };
+  u.onend = done;
+  u.onerror = (event) => {
+    if (failed) { failed(new Error(event.error)); return; }
+    if (!played && mine === seq && primary && defaultId !== undefined) {
+      void system(text, lang, gender, mine, done, speed, accent, defaultId || undefined).catch(done);
+    } else done();
+  };
   synth.speak(u);
 }
 
 /** Queues chunks back to back through the analyser; `end()` once no more will come, then `done` runs when the last one has played. */
-function player(ctx: AudioContext, mine: number, done: () => void) {
+function player(ctx: AudioContext, mine: number, done: () => void, rate = 1) {
   next = 0;
   let left = 0, streaming = true, first = true;
   const play = (c: Chunk) => {
@@ -269,9 +466,10 @@ function player(ctx: AudioContext, mine: number, done: () => void) {
     buf.copyToChannel(c.audio as Float32Array<ArrayBuffer>, 0);
     const src = ctx.createBufferSource();
     src.buffer = buf;
+    src.playbackRate.value = rate;
     src.connect(out(ctx));
     const at = Math.max(ctx.currentTime, next);
-    next = at + buf.duration;
+    next = at + buf.duration / rate;
     left++;
     if (first) { first = false; begun(performance.now() + (at - ctx.currentTime) * 1000); }
     src.onended = () => { if (--left === 0 && !streaming) done(); };
@@ -332,10 +530,18 @@ async function viaWorker(e: Engine, text: string, voice: string, mine: number, d
   if (e === "piper" && !(await Promise.race([loading.then(() => true), new Promise((ok) => setTimeout(ok, 5000, false))]))) throw new Error(STILL_LOADING);
   if (mine !== seq) return;
   const got: Chunk[] = [];
+  // An assigned voice and its fallback share a speech token but must never share worker messages.
+  const id = ++nextWorkerRequest;
   await new Promise<void>((started, failed) => {
-    const timer = setTimeout(() => { pending = undefined; failed(new Error(`${e} timed out`)); }, 30_000);
+    const timer = setTimeout(() => {
+      if (pending?.id !== id) return;
+      pending = undefined;
+      worker(e).postMessage({ type: "cancel" });
+      failed(new Error(`${e} timed out`));
+    }, 30_000);
     pending = {
-      id: mine,
+      engine: e,
+      id,
       cancel: () => { clearTimeout(timer); started(); },
       msg: (m) => {
         if (m.type === "chunk") { clearTimeout(timer); got.push(m as Chunk); play(m as Chunk); started(); }
@@ -347,21 +553,24 @@ async function viaWorker(e: Engine, text: string, voice: string, mine: number, d
         }
       },
     };
-    worker(e).postMessage({ type: "speak", id: mine, text, voice, speed });
+    worker(e).postMessage({ type: "speak", id, text, voice, speed });
   });
 }
 
-/** Plays one line an HTTP engine returns as an audio file (MP3); throws before any audio to fall back. */
-async function viaBytes(cacheKey: string, req: () => Promise<ByteRequest>, mine: number, done: () => void) {
+const requestAudio = async ({ url, headers, body }: ByteRequest) => {
+  const r = await http(url, { method: "POST", headers, body, signal: AbortSignal.timeout(30_000) });
+  if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
+  return r.arrayBuffer();
+};
+
+/** Plays a decoded audio file. An error before playback allows the caller to fall back. */
+async function viaBytes(cacheKey: string, loadAudio: () => Promise<ArrayBuffer>, mine: number, done: () => void, rate = 1) {
   const ctx = await audioCtx(mine);
   if (!ctx) return;
-  const { play, end } = player(ctx, mine, done);
+  const { play, end } = player(ctx, mine, done, rate);
   let hit = cacheKey.startsWith("test:") ? undefined : cache.get(cacheKey); // a test must reach the server
   if (!hit) {
-    const { url, headers, body } = await req();
-    const r = await http(url, { method: "POST", headers, body, signal: AbortSignal.timeout(30_000) });
-    if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
-    const buf = await ctx.decodeAudioData(await r.arrayBuffer());
+    const buf = await ctx.decodeAudioData(await loadAudio());
     hit = [{ audio: buf.getChannelData(0), rate: buf.sampleRate }];
   }
   cacheAudio(cacheKey, hit);
@@ -373,23 +582,75 @@ async function viaBytes(cacheKey: string, req: () => Promise<ByteRequest>, mine:
 const elevenLine = (text: string, lang: string, voice: string, key?: string, speed = 1) => () =>
   (key ? Promise.resolve(key) : getElevenKey()).then((k) => {
     if (!k) throw new Error("No ElevenLabs key");
-    return elevenRequest(k, voice, text, lang, speed);
+    return requestAudio(elevenRequest(k, voice, text, lang, speed));
   });
 
-/** Settings' test for the local server: no fallback, so an unreachable server throws; checks the female and then the male voice. */
-export async function sayWithLocal(text: string, c: LocalTts) {
-  for (const gender of ["f", "m"] as const) {
-    stopSpeaking();
-    await new Promise<void>((ok, no) => {
-      viaBytes(`test:local:${gender}\n${text}`, async () => localRequest(c, text, 1, gender), seq, ok).catch(no);
-    });
+function localLine(cfg: LocalSpeechConfig, voice: LocalSpeechVoice | null, text: string, lang: string, speed: number) {
+  const address = localSpeechEndpoint(cfg);
+  if (cfg.protocol === "wyoming" && (address || isWeb)) return synthesizeWyoming({
+    text, language: lang.replace(/_/g, "-"), voice: voice?.name ?? null,
+    program: voice?.program ?? null, speaker: voice?.speaker ?? null,
+  }, address ?? undefined);
+  if (!address) throw new Error("Invalid speech server address");
+  if (!voice) throw new Error("Missing speech voice");
+  return requestAudio(localRequest({ baseURL: cfg.baseURL, model: cfg.model, voice: voice.name }, text, speed));
+}
+
+/** Decode the response without opening or interrupting the live audio output. */
+async function verifySpeechAudio(bytes: ArrayBuffer) {
+  await new OfflineAudioContext(1, 1, 16_000).decodeAudioData(bytes);
+}
+
+/** Test synthesis with the protocol default, or the existing HTTP voice when available. */
+export async function testLocalSpeech(lang: string, text: string, cfg: LocalSpeechConfig) {
+  const voice = cfg.protocol === "wyoming" ? null : resolvedLocalVoice(cfg, await savedVoiceAssignments("local", lang, cfg));
+  await verifySpeechAudio(await localLine(cfg, voice, text, lang, 1));
+}
+
+async function playSpeechEngine(engine: SpeechEngine, text: string, lang: string, mine: number, done: () => void, rate: number, preview = false) {
+  const prefix = preview ? "test:" : "";
+  if (engine[0] === "elevenlabs") {
+    await viaBytes(`${prefix}elevenlabs:${engine[1]}:${lang}:${rate}\n${text}`, elevenLine(text, lang, engine[1], undefined, rate), mine, done);
+  } else if (engine[0] === "local") {
+    const [, cfg, selected] = engine;
+    const wyoming = cfg.protocol === "wyoming";
+    const key = JSON.stringify([cfg.protocol, cfg.baseURL, wyoming ? lang : cfg.model, selected && localSpeechVoiceKey(selected), wyoming ? 1 : rate]);
+    await viaBytes(`${prefix}local:${key}\n${text}`, () => localLine(cfg, selected, text, lang, rate), mine, done, wyoming ? rate : 1);
+  } else {
+    await viaWorker(engine[0], text, engine[1], mine, done, rate);
   }
 }
 
-/** Settings' test: speaks with this key and voice, no fallback, so a bad key throws; resolves once audio starts. */
-export async function sayWithEleven(text: string, lang: string, key: string, voice: string) {
+export async function previewVoiceDownload(provider: TtsProvider, lang: string, assignments: VoiceAssignments, voice: Voice) {
+  if (provider !== "piper" && provider !== "kokoro") return null;
+  const [engine] = await enginesFor(lang, voice, provider, await ttsAccent(lang), assignments);
+  if (engine?.[0] !== provider) return null;
+  const selected = { name: engine[1] };
+  const info = await voiceDownloadInfo(provider, lang, selected);
+  return info ? { voice: selected, info } : null;
+}
+
+/** Preview the draft selection through its actual provider and report errors without falling back. */
+export async function previewTtsVoice(provider: TtsProvider, lang: string, text: string, assignments: VoiceAssignments, voice: Voice) {
   stopSpeaking();
-  await viaBytes(`test:${voice}\n${text}`, elevenLine(text, lang, voice, key), seq, () => {});
+  const mine = seq;
+  const accent = await ttsAccent(lang);
+  const [engine] = await enginesFor(lang, voice, provider, accent, assignments);
+  if (mine !== seq) return;
+  if (engine?.[0] === "piper") await load("piper", engine[1]);
+  if (mine !== seq) return;
+  await new Promise<void>((ok, no) => {
+    finish = ok;
+    if (engine) playSpeechEngine(engine, text, lang, mine, ok, 1, true).catch(no);
+    else if (provider === "system") {
+      const selected = assignedVoice(assignments, voice.gender, voice.characterId);
+      system(text, lang, voice.gender, mine, ok, 1, accent, selected?.name, no).catch(no);
+    } else no(new Error("This provider does not support the selected language"));
+  });
+}
+
+export async function testElevenSpeech(text: string, lang: string, key: string, voice: string) {
+  await verifySpeechAudio(await elevenLine(text, lang, voice, key)());
 }
 
 /** The tutor form's preview: this Kokoro voice whatever the device's provider or accent is; no fallback, so a missing model throws. */
@@ -432,23 +693,29 @@ export async function speak(text: string, lang: string, voice?: Voice, started?:
   const over = new Promise<void>((ok) => { done = () => { if (mine === seq) prep(null); ok(); }; });
   finish = done;
   const [want, rate, accent] = await Promise.all([ttsProvider(), speed ?? ttsSpeed(), ttsAccent(lang)]);
-  const local = await engineFor(lang, voice, want, accent);
-  if (local) {
+  const engines = await enginesFor(lang, voice, want, accent);
+  let reportFallback = !engines.length && want !== "system";
+  for (const local of engines) {
+    if (mine !== seq) return over;
     webAudio = true;
     try {
       lastEngine = local[0];
-      if (local[0] === "elevenlabs") await viaBytes(`elevenlabs:${local[1]}:${rate}\n${text}`, elevenLine(text, lang, local[1], undefined, rate), mine, done);
-      else if (local[0] === "local") await viaBytes(`local:${local[1]}:${rate}:${voice?.gender ?? "f"}\n${text}`, async () => localRequest(JSON.parse(local[1]), text, rate, voice?.gender), mine, done);
-      else await viaWorker(local[0], text, local[1], mine, done, rate);
+      await playSpeechEngine(local, text, lang, mine, done, rate);
       return over;
     } catch (e) {
       log.error("tts", "the voice engine failed", e);
-      if ((e as Error).message !== STILL_LOADING) fellBack();
+      if ((e as Error).message !== STILL_LOADING) reportFallback = true;
     }
-  } else if (want !== "system") fellBack(); // e.g. Kokoro or Piper has no voice for this language
+  }
+  if (reportFallback) fellBack();
   lastEngine = "system";
   if (mine !== seq) return over;
-  await system(text, lang, voice?.gender, mine, done, rate, accent);
+  const configured = want === "system" ? await savedVoiceAssignments(want, lang) : null;
+  const character = configured && characterVoice(configured, voice?.characterId);
+  const defaultVoice = configured && assignedVoice(configured, voice?.gender);
+  const candidates = speechVoiceOrder(defaultVoice, character);
+  await system(text, lang, voice?.gender, mine, done, rate, accent, candidates[0]?.name, undefined,
+    candidates.length > 1 ? candidates[1]?.name ?? "" : undefined);
   return over;
 }
 

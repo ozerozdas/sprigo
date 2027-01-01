@@ -686,23 +686,28 @@ fn language(lang: &str) -> String {
 
 /// 16-bit mono WAV at 16 kHz, the same bytes as src/wav.ts.
 fn wav16(samples: &[f32]) -> Vec<u8> {
-    let data = (samples.len() * 2) as u32;
-    let mut out = Vec::with_capacity(44 + data as usize);
-    out.extend_from_slice(b"RIFF");
-    out.extend_from_slice(&(36 + data).to_le_bytes());
-    out.extend_from_slice(b"WAVEfmt ");
-    out.extend_from_slice(&16u32.to_le_bytes()); // fmt chunk size
-    out.extend_from_slice(&1u16.to_le_bytes()); // PCM
-    out.extend_from_slice(&1u16.to_le_bytes()); // mono
-    out.extend_from_slice(&16000u32.to_le_bytes());
-    out.extend_from_slice(&32000u32.to_le_bytes()); // byte rate
-    out.extend_from_slice(&2u16.to_le_bytes()); // block align
-    out.extend_from_slice(&16u16.to_le_bytes()); // bits per sample
-    out.extend_from_slice(b"data");
-    out.extend_from_slice(&data.to_le_bytes());
+    let mut out = pcm_wav_header((samples.len() * 2) as u32, 16_000, 2, 1);
     for &s in samples {
         out.extend_from_slice(&((s.clamp(-1.0, 1.0) * 32767.0).round() as i16).to_le_bytes());
     }
+    out
+}
+
+/// PCM WAV header with space reserved for the audio and its word-alignment byte.
+pub(crate) fn pcm_wav_header(data: u32, rate: u32, width: u16, channels: u16) -> Vec<u8> {
+    let block = width * channels;
+    let padding = data % 2;
+    let mut out = Vec::with_capacity(44 + data as usize + padding as usize);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + data + padding).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt \x10\0\0\0\x01\0");
+    out.extend_from_slice(&channels.to_le_bytes());
+    out.extend_from_slice(&rate.to_le_bytes());
+    out.extend_from_slice(&(rate * u32::from(block)).to_le_bytes());
+    out.extend_from_slice(&block.to_le_bytes());
+    out.extend_from_slice(&(width * 8).to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&data.to_le_bytes());
     out
 }
 

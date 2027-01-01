@@ -23,8 +23,8 @@ import { parseWords, toCsv, type CsvError } from "../wordsCsv";
 import { LISTEN_MIN_WORDS, MADNESS_MIN_WORDS } from "../activities";
 import { DOUBLE_XP_MS, rollDay, today } from "../progress";
 import { LEGEND_PRICE, unitGrammar } from "../lessons";
-import { CHARACTERS, talkId, type BuiltinId, type Character, type CharacterId } from "../characters";
-import { isTutorId, toCharacter, type CustomTutor } from "../tutors";
+import { talkId, type Character, type CharacterId } from "../characters";
+import { castOf, isTutorId } from "../tutors";
 import {
   REFERENCE_INPUT_MAX, REFERENCE_MAX, referenceLength, referenceOverCap, rehearseId, trimReference, type Formality,
 } from "../rehearsal";
@@ -46,12 +46,6 @@ import { EmptyState } from "../EmptyState";
 const iconBox = (bg: string, fg: string, size = 48, radius: number | string = "var(--r)"): React.CSSProperties => ({
   width: size, height: size, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: radius, background: bg, color: fg,
 });
-
-/** The built-in cast plus this profile's custom tutors (#167). */
-const castOf = (tutors: CustomTutor[]) => [
-  ...(Object.keys(CHARACTERS) as BuiltinId[]).map((id) => ({ id: id as CharacterId, ch: CHARACTERS[id] as Character, tutor: undefined })),
-  ...tutors.map((tutor) => ({ id: tutor.id as CharacterId, ch: toCharacter(tutor), tutor })),
-];
 
 /** The eye-catching entry to a tutor call: top of the sidebar, and top of Learn on phones. */
 export function LiveButton({ className = "" }: { className?: string }) {

@@ -2,6 +2,7 @@
 // In: { type: "load" } | { type: "speak", id, text, voice } | { type: "cancel" }
 // Out: progress/ready/error for load; chunk (one sentence)/end/error with the speak id.
 import ortWasm from "@kokoro-ort-wasm?url";
+import { completeDownload, KOKORO_CORE_FILES, KOKORO_MODEL } from "./ttsDownloads";
 
 type KokoroModule = typeof import("kokoro-js");
 type Kokoro = KokoroModule["KokoroTTS"]["prototype"];
@@ -29,8 +30,19 @@ function load() {
       post({ type: "progress", p: all.reduce((n, f) => n + f[0], 0) / all.reduce((n, f) => n + f[1], 0) });
     };
     // ponytail: wasm only; kokoro-js wants fp32 (~320 MB) on webgpu, q8 keeps the download at ~90 MB
-    return KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8", device: "wasm", progress_callback });
-  })().catch((e) => { tts = undefined; throw e; }));
+    return KokoroTTS.from_pretrained(KOKORO_MODEL, { dtype: "q8", device: "wasm", progress_callback });
+  })().catch(async (e) => {
+    tts = undefined;
+    // On an initialization failure, invalidate only cache entries with demonstrably incomplete bytes.
+    try {
+      const cache = await globalThis.caches?.open("transformers-cache");
+      if (cache) for (const url of KOKORO_CORE_FILES) {
+        const file = await cache.match(url);
+        if (file && !completeDownload((await file.arrayBuffer()).byteLength, file.headers.get("content-length"))) await cache.delete(url);
+      }
+    } catch { /* retain the original load error */ }
+    throw e;
+  }));
 }
 
 self.onmessage = async ({ data: m }: MessageEvent) => {

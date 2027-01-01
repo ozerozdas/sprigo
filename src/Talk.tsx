@@ -8,7 +8,7 @@ import { onTtsFallback, prewarm, resetTtsNotice, speak, speakingWith, stopSpeaki
 import { MicButton } from "./Mic";
 import { sttReady } from "./stt";
 import { Face, type FaceState } from "./face/Face";
-import { CHAT_MAX_TURNS as CHAT_TURNS, CHAT_MIN_TURNS, FREE_GOAL, type Character, type Talk } from "./characters";
+import { characterSpeech, CHAT_MAX_TURNS as CHAT_TURNS, CHAT_MIN_TURNS, FREE_GOAL, type Character, type Talk } from "./characters";
 import { inlineName, isTutorId, remembersLearner } from "./tutors";
 import { avoidancePass, chatTurn, debrief, learnerFacts, loadStory, rehearseTurn, rememberSession, storyCue, translateReply, type ChatMsg, type Story as StoryData } from "./lessons";
 import { courseName, translationFor } from "./activities";
@@ -345,7 +345,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
   const [engine, setEngine] = useState<string | null>(null); // which voice engine is speaking it, once audio starts
   const say = (text: string, i: number) => {
     setVoicing(i); setEngine(null);
-    speak(text, lang, { gender: ch.gender, kokoro: ch.kokoroVoice }, () => setEngine(speakingWith())).finally(() => setVoicing((v) => v === i ? null : v));
+    speak(text, lang, characterSpeech(ch, rehearse ? undefined : who), () => setEngine(speakingWith())).finally(() => setVoicing((v) => v === i ? null : v));
   };
   usePrewarm(lang, ch.gender);
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);

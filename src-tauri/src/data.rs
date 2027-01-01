@@ -197,7 +197,7 @@ pub fn write_bytes(request: Request<'_>) -> Result<(), String> {
 }
 
 /// `encodeURIComponent` keeps the header ASCII; turn it back into the path's bytes (UTF-8 paths included).
-fn percent_decode(s: &str) -> Option<String> {
+pub(crate) fn percent_decode(s: &str) -> Option<String> {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;

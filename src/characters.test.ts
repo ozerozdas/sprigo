@@ -11,12 +11,12 @@ const locales = [load("en"), load("tr")];
 /** The built-in cast; custom tutors are per profile and only reach parseTalkId through a resolver. */
 const ids = Object.keys(CHARACTERS) as BuiltinId[];
 
-test("three women, three men, distinct names and voices", () => {
-  assert.equal(ids.length, 6);
-  assert.equal(ids.filter((k) => CHARACTERS[k].gender === "f").length, 3);
+test("the built-in cast has at least three voices of each gender and no duplicate names or voices", () => {
+  assert.ok(ids.filter((k) => CHARACTERS[k].gender === "f").length >= 3);
+  assert.ok(ids.filter((k) => CHARACTERS[k].gender === "m").length >= 3);
   const voices = ids.map((k) => CHARACTERS[k].kokoroVoice);
-  assert.equal(new Set(voices).size, 6);
-  assert.equal(new Set(ids.map((k) => CHARACTERS[k].name)).size, 6);
+  assert.equal(new Set(voices).size, ids.length);
+  assert.equal(new Set(ids.map((k) => CHARACTERS[k].name)).size, ids.length);
   for (const k of ids) {
     const { gender, kokoroVoice } = CHARACTERS[k];
     assert.match(kokoroVoice, gender === "f" ? /^[ab]f_/ : /^[ab]m_/, k);

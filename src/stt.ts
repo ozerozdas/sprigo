@@ -5,20 +5,49 @@ import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { isTauri, isCompanion, isWeb, getSetting, setSetting } from "./db";
 import { VAD, VAD_IDLE, concat, cutTo, loudness, resample, rms, vadStep, type VadEvent } from "./audio";
 import { wav16 } from "./wav";
+import { rootLanguage } from "./localSpeech";
 import { CUSTOM_STT, transcribeMultipart, transcribeText, transcribeUrl, type CustomStt } from "./sttCloud";
-import { companionTranscribeUrl, transcribeRoute, type SttMode } from "./sttRoute";
+import { companionTranscribeUrl, savedCustomSttProtocol, sttCard, sttTransport, transcribeRoute, type CustomSttProtocol, type SttMode } from "./sttRoute";
 import { speechMetrics, type Utterance } from "./speech";
+import { wyomingConfig, wyomingSetting } from "./wyoming";
+import { transcribeWyoming, webWyomingAvailable } from "./wyomingClient";
 
 /** Where the app runs, for `transcribeRoute`: the phone companion has no keychain, so its takes go to the desktop. */
 const mode: SttMode = isTauri ? "desktop" : isWeb ? "web" : isCompanion ? "phone" : "browser";
-export type SttProvider = "whisper" | "deepgram" | "custom";
-const PROVIDERS: SttProvider[] = ["whisper", "deepgram", "custom"];
-export const sttProvider = async (): Promise<SttProvider> => {
-  const p = await getSetting("stt");
-  return PROVIDERS.includes(p as SttProvider) ? (p as SttProvider) : "whisper";
+export type { SttProvider } from "./sttRoute";
+const selectedTransport = async () => {
+  const provider = await getSetting("stt");
+  return sttTransport(provider, mode, provider === "wyoming" && await webWyomingAvailable("stt"));
 };
+export const sttProvider = async () => sttCard(await selectedTransport());
 
-// ponytail: the dev browser preview has no keychain, so it keeps the keys in localStorage. Never used in the app.
+export async function customSttProtocol(): Promise<CustomSttProtocol> {
+  if (mode !== "desktop" && mode !== "web") return "openai";
+  const [saved, preference] = await Promise.all([getSetting("stt"), getSetting("stt.custom.protocol")]);
+  return savedCustomSttProtocol(saved, preference, mode, await webWyomingAvailable("stt"));
+}
+
+export async function selectCustomStt(protocol: CustomSttProtocol) {
+  // The companion uses this transport marker to decide where it may send the microphone audio.
+  if (mode === "desktop" || mode === "web") {
+    if (protocol === "wyoming" && mode === "web" && !await webWyomingAvailable("stt")) throw new Error("Wyoming relay is unavailable");
+    await setSetting("stt.custom.protocol", protocol);
+    if (protocol === "wyoming") return setSetting("stt", "wyoming");
+  }
+  await setSetting("stt", "custom");
+}
+
+export async function selectSttProvider(provider: "whisper" | "deepgram") {
+  if (mode === "desktop" || mode === "web") {
+    const active = await selectedTransport();
+    if (active === "wyoming" || active === "custom") {
+      await setSetting("stt.custom.protocol", active === "wyoming" ? "wyoming" : "openai");
+    }
+  }
+  await setSetting("stt", provider);
+}
+
+// Desktop uses the OS keychain, the phone uses the desktop relay, and standalone web/dev use origin-local storage.
 const DEV_KEY = "sprigo.devkey.deepgram", DEV_CUSTOM_KEY = "sprigo.devkey.custom";
 /** The desktop's answer when its keychain has no key (src-tauri/src/companion.rs); also the phone guard below. */
 export const NO_DEEPGRAM_KEY = "No Deepgram key on this computer";
@@ -87,8 +116,9 @@ let ready: Promise<boolean> | undefined;
  *  and model set. Whisper: model present in this build (always false in the browser preview). */
 export const sttReady = () => (ready ??= (async () => {
   if (mode === "phone") return true;
-  const p = await sttProvider();
+  const p = await selectedTransport();
   if (p === "deepgram") return !!(await getDeepgramKey().catch(() => null));
+  if (p === "wyoming") return mode === "web" || !!wyomingConfig(await getSetting(wyomingSetting("stt"))).address;
   if (p === "custom") {
     const c = await customStt();
     return !!(c.baseURL.trim() && c.model.trim());
@@ -198,7 +228,7 @@ export type Recording = ReturnType<typeof startRecording>;
 /** Transcript of raw mic samples at `rate` Hz; under 0.3 s counts as nothing said. */
 async function transcribeSamples(all: Float32Array, rate: number, lang: string): Promise<string> {
   if (all.length < rate * 0.3) return "";
-  const provider = await sttProvider();
+  const provider = await selectedTransport();
   switch (transcribeRoute(provider, mode)) {
     case "desktop": { // phone: the desktop's recognizer (src-tauri/src/companion.rs), raw f32 samples
       const r = await fetch(companionTranscribeUrl(provider, lang), { method: "POST", headers: { "X-Sprigo": "1" }, body: resample(all, rate) as BodyInit });
@@ -207,6 +237,10 @@ async function transcribeSamples(all: Float32Array, rate: number, lang: string):
     }
     case "deepgram": return deepgramTranscribe(wav16(resample(all, rate)), lang);
     case "custom": return customTranscribe(wav16(resample(all, rate)), lang);
+    case "wyoming": {
+      const { address, name } = wyomingConfig(await getSetting(wyomingSetting("stt")));
+      return transcribeWyoming(resample(all, rate), rootLanguage(lang), name, address);
+    }
     default:
       // ponytail: samples go over IPC as JSON numbers (~1 MB for 15 s); raw bytes if it ever feels slow
       return invoke<string>("transcribe", { samples: Array.from(resample(all, rate)), lang });
