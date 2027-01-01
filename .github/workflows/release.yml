@@ -1,5 +1,5 @@
-# Builds macOS (Apple silicon + Intel), Windows and Linux and uploads them with a merged latest.json
-# to a draft GitHub release. Push a tag `v<version>` (matching tauri.conf.json), wait for all jobs,
+# Builds macOS (Apple silicon + Intel), Windows and Linux and uploads them to a draft GitHub release;
+# the `updater` job then writes latest.json once from what was uploaded. Push a tag `v<version>` (matching tauri.conf.json), wait for all jobs,
 # then publish the draft: the in-app updater only sees published releases.
 # Manual runs (workflow_dispatch) just build, as a smoke test, without touching releases.
 # A tag with a pre-release part (v1.8.0-1) makes a pre-release: only beta testers get it (channel.yml).
@@ -125,7 +125,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           releaseId: ${{ needs.release.outputs.id }} # empty on manual runs: build only
-          # ponytail: each job merges latest.json as it finishes; two finishing in the same second could drop a platform. Check it before publishing.
+          # The `updater` job writes latest.json once all builds are in: per-job merges raced and dropped platforms (v1.23.0-1).
+          uploadUpdaterJson: false
           args: ${{ matrix.args }} ${{ env.BUNDLE_ARGS }}
 
       # #138: fail the build if the AppImage lacks the GStreamer plugins WebKitGTK needs for audio.
@@ -159,3 +160,33 @@ jobs:
           flags=$(grep -h -E '^CMAKE_(C|CXX)_FLAGS_RELEASE:' $caches || true)
           echo "$flags"
           [ -n "$flags" ] && ! grep -v -E '[-/]O2' <<< "$flags" || { echo "whisper.cpp is not built with /O2 (#135)" >&2; exit 1; }
+
+  # latest.json, written once from the uploaded bundles and signatures after every build succeeded
+  # (src/updaterManifest.ts). It fails when a platform is missing, so the draft is never published half-updatable.
+  updater:
+    needs: [release, build]
+    if: github.ref_type == 'tag'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: lts/*
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ID: ${{ needs.release.outputs.id }}
+          TAG: ${{ github.ref_name }}
+        # By release id: the draft has no tag yet, so `gh release download <tag>` cannot find it.
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$ID/assets" --jq '.[] | {name, url}' | jq -s . > assets.json
+          mkdir sig
+          jq -r '.[] | select(.name | endswith(".sig")) | "\(.name)\t\(.url)"' assets.json | while IFS=$'\t' read -r name url; do
+            gh api -H "Accept: application/octet-stream" "$url" > "sig/$name"
+          done
+          node scripts/updaterJson.ts assets.json sig "${TAG#v}" "$([[ $TAG == *-* ]] && echo true || echo false)" > latest.json
+          old=$(jq -r '.[] | select(.name == "latest.json") | .url' assets.json)
+          [ -z "$old" ] || gh api -X DELETE "$old"
+          gh api -X POST -H "Content-Type: application/json" --data-binary @latest.json \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$ID/assets?name=latest.json" --jq .name
