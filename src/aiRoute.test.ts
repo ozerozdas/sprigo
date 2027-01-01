@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aiBaseURL, aiRoute } from "./aiRoute.ts";
+import { aiBaseURL, aiRoute, optionalBearerHeaders } from "./aiRoute.ts";
 
 const phone = { origin: "https://mac-mini.tailnet.ts.net:8443", ollama: "https://mac-mini.tailnet.ts.net:8443/ollama" };
 
@@ -43,4 +43,12 @@ test("the desktop, the web build and the browser preview call the provider thems
     aiBaseURL({ route: "direct", baseURL: "", fallback: "https://api.anthropic.com/v1", ...phone }),
     "https://api.anthropic.com/v1",
   );
+});
+
+test("a local endpoint's optional bearer key is sent only on direct calls", () => {
+  assert.deepEqual(optionalBearerHeaders("direct", "test-key"), { Authorization: "Bearer test-key" });
+  assert.deepEqual(optionalBearerHeaders("direct", null), {});
+  assert.deepEqual(optionalBearerHeaders("direct", ""), {});
+  assert.deepEqual(optionalBearerHeaders("relay", "test-key"), {});
+  assert.deepEqual(optionalBearerHeaders("local", "test-key"), {});
 });

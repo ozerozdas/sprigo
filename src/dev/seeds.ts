@@ -9,7 +9,7 @@ import type { ScenarioId } from "./registry.ts";
 
 export const BASE_COURSE = "es";
 export const MOCK_AI = { provider: "ollama", baseURL: "http://localhost:11434", model: "mock:latest" } as const;
-/** ai-nokey: a needsKey provider with no dev key in localStorage (real 401 path). */
+/** ai-nokey: a provider requiring a key, with no dev key in localStorage (real 401 path). */
 export const OPENAI_NO_KEY = { provider: "openai", model: "gpt-4o-mini" } as const;
 
 const BASE_PROFILE = { name: "Dev", color: "#467e39", uiLang: "en", nativeLang: "en", theme: "system" };

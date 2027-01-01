@@ -27,6 +27,7 @@ test("the setup walks model, voice and microphone, then opens Learn", async ({ p
   await expect(sheet.getByRole("button", { name: "Cancel" })).toHaveCount(0);
   expect(await serious(page)).toEqual([]);
 
+  await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
   await sheet.getByRole("radio", { name: /Ollama/ }).click();
   await sheet.getByRole("button", { name: "Save", exact: true }).click(); // back on step 1, not the plain sheet
   await expect(sheet.getByText("Step 1 of 3")).toBeVisible();
@@ -59,6 +60,32 @@ test("skipping every step still ends on Learn, with the setup banner left there"
   await expect(sheet).toBeHidden();
   await expect(page.getByText("Greetings & Introductions")).toBeVisible();
   await expect(page.getByText("Set up an AI provider").first()).toBeVisible();
+});
+
+test("an optional local API key can be saved, restored and cleared", async ({ page }) => {
+  await page.goto("/");
+  await createProfile(page);
+  const sheet = page.getByRole("dialog");
+  const key = sheet.getByLabel(/API key/);
+  const configure = sheet.getByRole("button", { name: "Ollama settings" });
+  const save = sheet.getByRole("button", { name: "Save", exact: true });
+  const fixtureKey = "ollama-test-bearer";
+  await finishAiSetup(page, { onConfig: async () => {
+    await expect(key).toHaveAttribute("type", "password");
+    await expect(key).toHaveValue("");
+    await key.fill(fixtureKey);
+  } });
+
+  await page.reload();
+  await openSettings(page, "AI & voice");
+  await page.locator("#set-panel .od-row").filter({ has: page.getByText("AI provider", { exact: true }) }).getByRole("button", { name: "Change" }).click();
+  await configure.click();
+  await expect(key).toHaveValue(fixtureKey);
+  await key.fill("");
+  await save.click();
+  await configure.click();
+  await expect(key).toBeEditable();
+  await expect(key).toHaveValue("");
 });
 
 test("once AI is set up, a reload shows no setup and Settings keeps the plain sheets", async ({ page }) => {

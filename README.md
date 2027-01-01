@@ -55,10 +55,12 @@ Both install the latest release. The macOS app is signed and notarized, so the `
 On first launch, Sprigo looks for a local model server:
 
 - **[Ollama](https://ollama.com/download)** (recommended): install and start it. If no model is installed yet, Sprigo offers to download `qwen3.5:4b` (about 3.3 GB) for you. The AI settings show what each tested model scored in Sprigo's lesson measurements, and warn about models under 4B.
-- **[LM Studio](https://lmstudio.ai):** start its local server and load a model.
+- **[LM Studio](https://lmstudio.ai):** start its local server and load a model. The same provider can connect to an OpenAI-compatible server such as llama.cpp using its `/v1` base URL.
 - **Cloud:** you can also use OpenAI, Anthropic, Gemini or OpenRouter with your own API key. Pick one in **Settings → AI & voice → AI provider**; each option has a short note on what it is good at.
 
 Model sizes, hardware and the cloud options are explained in [AI Model Setup](https://github.com/ozerozdas/sprigo/wiki/AI-Model-Setup).
+
+In the desktop app, you can manually configure an authenticated Ollama or LM Studio endpoint with a base URL, model, and bearer key. Automatic discovery and model downloads use the stock local API. Keep the key blank for endpoints that allow unauthenticated requests. The phone companion and standalone web edition currently use keyless local AI connections.
 
 ## Documentation
 

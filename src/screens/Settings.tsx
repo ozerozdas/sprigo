@@ -375,14 +375,32 @@ function AiConfigSheet({ provider, models: found, setup }: { provider: ProviderI
   const [baseURL, setBaseURL] = useState(mine?.baseURL ?? PROVIDERS[provider].baseURL);
   const [model, setModel] = useState(mine?.model ?? (found.includes(RECOMMENDED_OLLAMA.model) ? RECOMMENDED_OLLAMA.model : found[0] ?? ""));
   const [key, setKeyState] = useState("");
+  const [keyLoad, setKeyLoad] = useState<{ provider: ProviderId; readable: boolean } | null>(null);
   const [models, setModels] = useState(found);
   const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
-  const needsKey = PROVIDERS[provider].needsKey;
+  const { keyMode } = PROVIDERS[provider];
+  const needsKey = keyMode === "required";
+  const canSetKey = needsKey || (keyMode === "optional" && !isCompanion);
+  const keyPending = canSetKey && keyLoad?.provider !== provider;
   const back = () => openSheet(<AiSheet setup={setup} />);
 
-  useEffect(() => { getKey(provider).then((k) => setKeyState(k ?? "")); }, [provider]);
+  useEffect(() => {
+    if (!canSetKey) return;
+    let live = true;
+    void getKey(provider).then((stored) => {
+      if (!live) return;
+      setKeyState(stored ?? "");
+      setKeyLoad({ provider, readable: true });
+    }).catch((error) => {
+      if (!live) return;
+      setKeyState("");
+      setKeyLoad({ provider, readable: false });
+      setStatus({ ok: false, msg: error instanceof Error ? error.message : String(error) });
+    });
+    return () => { live = false; };
+  }, [canSetKey, provider]);
   // Closing the sheet abandons a sign-in that is still waiting for the browser.
   const attempt = useRef<string | null>(null);
   useEffect(() => () => { if (attempt.current) void cancelOpenRouter(attempt.current); }, []);
@@ -393,9 +411,10 @@ function AiConfigSheet({ provider, models: found, setup }: { provider: ProviderI
   const small = !needsKey && isSmallModel(cfg.model);
 
   const test = async () => {
+    if (keyPending) return;
     setBusy(true); setStatus(null);
     try {
-      const list = await listModels(cfg, key || null);
+      const list = await listModels(cfg, key.trim() || null);
       setModels(list);
       if (!model && list[0]) setModel(list[0]);
       setStatus({ ok: true, msg: t("ai.connected", { count: list.length }) });
@@ -428,13 +447,16 @@ function AiConfigSheet({ provider, models: found, setup }: { provider: ProviderI
     }
   };
   const save = async (asBackup = false) => {
+    if (keyPending) return;
     setBusy(true);
     try {
-      if (needsKey) await setKey(provider, key.trim() || null);
+      const enteredKey = key.trim();
+      // A blank field after a read failure is not a request to delete a saved key.
+      if (canSetKey && (keyLoad?.readable || enteredKey)) await setKey(provider, enteredKey || null);
       await (asBackup ? setAiBackup(cfg) : setAi(cfg));
       toast(t(asBackup ? "ai.backupSaved" : "ai.saved"));
       back();
-    } catch (e) { setStatus({ ok: false, msg: (e as Error).message }); setBusy(false); }
+    } catch (e) { setStatus({ ok: false, msg: e instanceof Error ? e.message : String(e) }); setBusy(false); }
   };
   const unsetBackup = async () => { await setAiBackup(null); toast(t("ai.backupRemoved")); back(); };
 
@@ -445,9 +467,9 @@ function AiConfigSheet({ provider, models: found, setup }: { provider: ProviderI
       <label className="od-field"><b>{t("ai.baseURL")}</b>
         <input className="input" value={baseURL} spellCheck={false} onChange={(e) => setBaseURL(e.target.value)} placeholder={PROVIDERS[provider].baseURL} />
       </label>
-      {needsKey && (
-        <label className="od-field"><b>{t("ai.apiKey")}</b><span className="muted small">{t("ai.apiKeyDesc")}</span>
-          <input className="input" type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKeyState(e.target.value)} />
+      {canSetKey && (
+        <label className="od-field"><b>{t("ai.apiKey")}</b><span className="muted small">{t(needsKey ? "ai.apiKeyDesc" : "voice.customKeyHint")}</span>
+          <input className="input" type="password" autoComplete="off" spellCheck={false} disabled={keyPending} value={key} onChange={(e) => setKeyState(e.target.value)} />
         </label>
       )}
       {provider === "openrouter" && isTauri && (
@@ -472,12 +494,12 @@ function AiConfigSheet({ provider, models: found, setup }: { provider: ProviderI
       {status && <p className="small" role="status" style={{ color: status.ok ? "var(--green)" : "var(--red)", overflowWrap: "anywhere" }}>{status.msg}</p>}
       <div className="od-stack sheet-actions" style={gap("var(--s-3)")}>
         <div className="od-row" style={gap("var(--s-3)")}>
-          <button className="btn btn-ghost" disabled={busy || signingIn || (needsKey && !key.trim())} onClick={test}>{t("ai.test")}</button>
-          <button className="btn btn-primary od-fill" disabled={busy || signingIn || !cfg.model || (needsKey && !key.trim())} onClick={() => save()}>{t("ai.save")}</button>
+          <button className="btn btn-ghost" disabled={busy || signingIn || keyPending || (needsKey && !key.trim())} onClick={test}>{t("ai.test")}</button>
+          <button className="btn btn-primary od-fill" disabled={busy || signingIn || keyPending || !cfg.model || (needsKey && !key.trim())} onClick={() => save()}>{t("ai.save")}</button>
         </div>
         {ai && ai.provider !== provider && (isBackup
           ? <button className="btn btn-ghost btn-block" disabled={busy} onClick={unsetBackup}>{t("ai.removeBackup")}</button>
-          : <button className="btn btn-ghost btn-block" disabled={busy || signingIn || !cfg.model || (needsKey && !key.trim())} onClick={() => save(true)}>{t("ai.saveBackup")}</button>)}
+          : <button className="btn btn-ghost btn-block" disabled={busy || signingIn || keyPending || !cfg.model || (needsKey && !key.trim())} onClick={() => save(true)}>{t("ai.saveBackup")}</button>)}
         <button className="btn btn-ghost btn-block" onClick={back}>{t("sheet.cancel")}</button>
       </div>
     </div>

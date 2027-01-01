@@ -22,3 +22,7 @@ export function aiBaseURL(o: { route: AiRoute; baseURL: string; fallback: string
   const base = o.route === "local" ? o.ollama : o.route === "relay" ? `${o.origin}/ai` : o.baseURL || o.fallback;
   return base.replace(/\/+$/, "");
 }
+
+export function optionalBearerHeaders(route: AiRoute, key: string | null): Record<string, string> {
+  return route === "direct" && key ? { Authorization: `Bearer ${key}` } : {};
+}

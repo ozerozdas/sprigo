@@ -8,20 +8,20 @@ import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
 import { isTauri, isCompanion, isWeb, addAiUsage, getSetting, setSetting } from "./db";
-import { aiBaseURL, aiRoute, type AiMode } from "./aiRoute";
+import { aiBaseURL, aiRoute, optionalBearerHeaders, type AiMode } from "./aiRoute";
 import { extractJson } from "./json";
 import { retry, withBackup } from "./retry";
 import type { AiFeature } from "./usage";
 import { log } from "./devlog";
 
 export type ProviderId = "ollama" | "lmstudio" | "openai" | "anthropic" | "gemini" | "openrouter";
-export const PROVIDERS: Record<ProviderId, { label: string; baseURL: string; needsKey: boolean }> = {
-  ollama: { label: "Ollama", baseURL: isCompanion ? `${location.origin}/ollama` : "http://localhost:11434", needsKey: false },
-  lmstudio: { label: "LM Studio", baseURL: "http://localhost:1234/v1", needsKey: false },
-  openai: { label: "OpenAI", baseURL: "https://api.openai.com/v1", needsKey: true },
-  anthropic: { label: "Anthropic", baseURL: "https://api.anthropic.com/v1", needsKey: true },
-  gemini: { label: "Gemini", baseURL: "https://generativelanguage.googleapis.com/v1beta", needsKey: true },
-  openrouter: { label: "OpenRouter", baseURL: "https://openrouter.ai/api/v1", needsKey: true },
+export const PROVIDERS: Record<ProviderId, { label: string; baseURL: string; keyMode: "optional" | "required" }> = {
+  ollama: { label: "Ollama", baseURL: isCompanion ? `${location.origin}/ollama` : "http://localhost:11434", keyMode: "optional" },
+  lmstudio: { label: "LM Studio", baseURL: "http://localhost:1234/v1", keyMode: "optional" },
+  openai: { label: "OpenAI", baseURL: "https://api.openai.com/v1", keyMode: "required" },
+  anthropic: { label: "Anthropic", baseURL: "https://api.anthropic.com/v1", keyMode: "required" },
+  gemini: { label: "Gemini", baseURL: "https://generativelanguage.googleapis.com/v1beta", keyMode: "required" },
+  openrouter: { label: "OpenRouter", baseURL: "https://openrouter.ai/api/v1", keyMode: "required" },
 };
 export type AiConfig = { provider: ProviderId; baseURL: string; model: string };
 
@@ -74,8 +74,8 @@ export const saveAiBackup = (c: AiConfig | null) => setSetting("ai.backup", c &&
 // ponytail: the dev browser preview has no keychain, so it keeps keys in localStorage. Never used in the app.
 const DEV_KEY = (p: ProviderId) => `sprigo.devkey.${p}`;
 export async function getKey(p: ProviderId): Promise<string | null> {
-  if (!PROVIDERS[p].needsKey) return null;
-  if (routeOf(p) === "relay") return null; // the desktop holds it and adds it (companion.rs `/ai`)
+  const { keyMode } = PROVIDERS[p];
+  if (routeOf(p) !== "direct" || (mode === "web" && keyMode === "optional")) return null;
   return isTauri ? invoke<string | null>("secret_get", { key: `api-key.${p}` }) : localStorage.getItem(DEV_KEY(p));
 }
 export async function setKey(p: ProviderId, value: string | null) {
@@ -103,11 +103,14 @@ function model(c: AiConfig, key: string | null): LanguageModel {
   const baseURL = baseOf(c);
   const apiKey = key ?? "";
   // On the phone a cloud provider's calls go through the desktop relay, which wants the custom header /sql uses.
-  const relay = routeOf(c.provider) === "relay" ? RELAY_HEADERS : {};
+  const route = routeOf(c.provider);
+  const relay = route === "relay" ? RELAY_HEADERS : {};
   switch (c.provider) {
     // Ollama and LM Studio both speak the OpenAI chat API with json_schema structured output.
-    case "ollama": return createOpenAICompatible({ name: "ollama", baseURL: `${baseURL}/v1`, fetch: http, headers: relay, supportsStructuredOutputs: true }).chatModel(c.model);
-    case "lmstudio": return createOpenAICompatible({ name: "lmstudio", baseURL, fetch: http, headers: relay, supportsStructuredOutputs: true }).chatModel(c.model);
+    case "ollama": case "lmstudio": return createOpenAICompatible({
+      name: c.provider, baseURL: c.provider === "ollama" ? `${baseURL}/v1` : baseURL,
+      fetch: http, headers: { ...relay, ...optionalBearerHeaders(route, key) }, supportsStructuredOutputs: true,
+    }).chatModel(c.model);
     case "openai": return createOpenAI({ apiKey, baseURL, fetch: http, headers: relay })(c.model);
     case "anthropic": return createAnthropic({ apiKey, baseURL, fetch: http, headers: { "anthropic-dangerous-direct-browser-access": "true", ...relay } })(c.model);
     case "gemini": return createGoogle({ apiKey, baseURL, fetch: http, headers: relay })(c.model);
@@ -119,15 +122,16 @@ function model(c: AiConfig, key: string | null): LanguageModel {
 /** Model ids offered by the provider; throws with the server's message when unreachable/unauthorized. */
 export async function listModels(c: AiConfig, key: string | null): Promise<string[]> {
   const base = baseOf(c);
-  const relayed = routeOf(c.provider) === "relay"; // the desktop adds the key (companion.rs `/ai`)
+  const route = routeOf(c.provider);
+  const relayed = route === "relay"; // the desktop adds the key (companion.rs `/ai`)
   const get = async (url: string, headers: Record<string, string> = {}) => {
     const r = await http(url, { headers: relayed ? { ...headers, ...RELAY_HEADERS } : headers });
     if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
     return r.json();
   };
   switch (c.provider) {
-    case "ollama": return (await get(`${base}/api/tags`)).models.map((m: any) => m.name);
-    case "lmstudio": return (await get(`${base}/models`)).data.map((m: any) => m.id);
+    case "ollama": return (await get(`${base}/api/tags`, optionalBearerHeaders(route, key))).models.map((m: any) => m.name);
+    case "lmstudio": return (await get(`${base}/models`, optionalBearerHeaders(route, key))).data.map((m: any) => m.id);
     case "openai": case "openrouter": return (await get(`${base}/models`, relayed ? {} : { Authorization: `Bearer ${key}` })).data.map((m: any) => m.id).sort();
     case "anthropic": return (await get(`${base}/models`, relayed ? {} : { "x-api-key": key ?? "", "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" })).data.map((m: any) => m.id);
     case "gemini": return (await get(`${base}/models${relayed ? "" : `?key=${encodeURIComponent(key ?? "")}`}`)).models
@@ -162,11 +166,25 @@ const viaBackup = <T>(cfg: Active | null, fn: (c: Active) => Promise<T>, may?: (
 export function warmUp() {
   if (active?.cfg.provider !== "ollama") return;
   const base = baseOf(active.cfg);
-  http(`${base}/api/generate`, { method: "POST", body: JSON.stringify({ model: active.cfg.model, keep_alive: "10m" }) }).catch(() => {});
+  http(`${base}/api/generate`, {
+    method: "POST", headers: { "Content-Type": "application/json", ...optionalBearerHeaders(routeOf("ollama"), active.key) },
+    body: JSON.stringify({ model: active.cfg.model, keep_alive: "10m" }),
+  }).catch(() => {});
 }
-export async function activateConfig(cfg: AiConfig | null, backupCfg: AiConfig | null = null) {
-  active = cfg && { cfg, key: await getKey(cfg.provider) };
-  backup = cfg && backupCfg && backupCfg.provider !== cfg.provider ? { cfg: backupCfg, key: await getKey(backupCfg.provider) } : null;
+export async function activateConfig(cfg: AiConfig | null, backupCfg: AiConfig | null = null, persist?: () => Promise<void>) {
+  const activeKey = async (provider: ProviderId) => {
+    try { return await getKey(provider); }
+    catch (error) {
+      if (PROVIDERS[provider].keyMode === "required") throw error;
+      return null; // an unavailable keychain must still allow a keyless local server
+    }
+  };
+  // Resolve both credentials before changing saved or active providers.
+  const next = cfg && { cfg, key: await activeKey(cfg.provider) };
+  const nextBackup = cfg && backupCfg && backupCfg.provider !== cfg.provider ? { cfg: backupCfg, key: await activeKey(backupCfg.provider) } : null;
+  if (persist) await persist();
+  active = next;
+  backup = nextBackup;
 }
 
 // The helper itself is pure and tested without a browser: see src/json.ts.
